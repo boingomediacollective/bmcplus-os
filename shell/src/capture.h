@@ -37,6 +37,7 @@ Q_SIGNALS:
 
 private:
     enum State { Off, Starting, On, Finishing };
+    void read(int fd, qint64 size, const QVariantMap &about, bool choose);
     void save(const QImage &img);
     void finish();
     static QString place(QStandardPaths::StandardLocation where, const QString &folder, const QString &stem, const QString &tail);

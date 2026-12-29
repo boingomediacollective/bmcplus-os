@@ -16,6 +16,7 @@
 #include <QThread>
 #include <QtWaylandClient/QWaylandClientExtension>
 #include <fcntl.h>
+#include <poll.h>
 #include <signal.h>
 #include <unistd.h>
 
@@ -76,19 +77,43 @@ void Capture::screen(bool choose)
     m << QVariantMap{{u"native-resolution"_s, true}} << QVariant::fromValue(QDBusUnixFileDescriptor(ends[1]));
     ::close(ends[1]);
     const auto pending = QDBusConnection::sessionBus().asyncCall(m, 8000);
-    m = {};
-    // The picture comes through a pipe, so it is read beside the desktop, never in it.
-    auto bytes = std::make_shared<QByteArray>();
-    auto *reader = QThread::create([bytes, fd = ends[0]] {
-        QFile in;
-        if (in.open(fd, QIODevice::ReadOnly, QFileDevice::AutoCloseHandle))
-            *bytes = in.readAll();
-    });
-    connect(reader, &QThread::finished, this, [this, bytes, reader, pending, choose] {
-        reader->deleteLater();
-        QDBusPendingReply<QVariantMap> r = pending;
-        r.waitForFinished();
+    // The picture's size comes first, then the picture through a pipe. Qt keeps its own copy of the
+    // other end open, so the pipe never says it is done: read exactly as much as was promised.
+    auto *w = new QDBusPendingCallWatcher(pending, this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w, fd = ends[0], choose] {
+        w->deleteLater();
+        const QDBusPendingReply<QVariantMap> r = *w;
         const QVariantMap about = r.isError() ? QVariantMap() : r.value();
+        const qint64 size = qint64(about.value(u"stride"_s).toInt()) * about.value(u"height"_s).toInt();
+        if (size <= 0 || size > (1 << 29)) {
+            ::close(fd);
+            qWarning("screenshot: %s", qPrintable(r.error().message()));
+            Q_EMIT failed(tr("The screenshot didn’t work."));
+            return;
+        }
+        read(fd, size, about, choose);
+    });
+}
+
+// Beside the desktop, never in it.
+void Capture::read(int fd, qint64 size, const QVariantMap &about, bool choose)
+{
+    auto bytes = std::make_shared<QByteArray>();
+    auto *reader = QThread::create([bytes, fd, size] {
+        bytes->resize(size);
+        qint64 have = 0;
+        pollfd ready{fd, POLLIN, 0};
+        while (have < size && poll(&ready, 1, 4000) > 0) {
+            const ssize_t n = ::read(fd, bytes->data() + have, size - have);
+            if (n <= 0)
+                break;
+            have += n;
+        }
+        ::close(fd);
+        bytes->truncate(have);
+    });
+    connect(reader, &QThread::finished, this, [this, bytes, reader, about, choose] {
+        reader->deleteLater();
         const int w = about.value(u"width"_s).toInt(), h = about.value(u"height"_s).toInt(), stride = about.value(u"stride"_s).toInt();
         const auto format = QImage::Format(about.value(u"format"_s).toInt());
         if (w <= 0 || h <= 0 || stride <= 0 || format <= QImage::Format_Invalid || format >= QImage::NImageFormats || bytes->size() < qsizetype(stride) * h) {
@@ -160,9 +185,16 @@ void Capture::record(int screen, bool sound, const QString &mic)
             stopRecording();
             return;
         }
+        if (m_state != Starting)
+            return;
         m_state = Off;
+        m_work.reset();
         Q_EMIT failed(tr("Screen recording couldn’t start."));
     }, Qt::QueuedConnection);
+    QTimer::singleShot(8000, m_cast.get(), [cast = m_cast.get(), this] {
+        if (m_state == Starting)
+            Q_EMIT cast->broke();
+    });
     connect(m_cast.get(), &CastStream::ready, this, [this, sound, mic](uint node) {
         m_video = std::make_unique<PipeWireRecord>();
         m_video->setNodeId(node);
@@ -216,6 +248,8 @@ void Capture::finish()
         p->deleteLater();
     }
     m_sounds.clear();
+    // It reports one last change while it goes away, when there is nothing left to listen for.
+    m_video->disconnect(this);
     m_video.release()->deleteLater();
     m_cast.reset();
 

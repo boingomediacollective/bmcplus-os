@@ -26,6 +26,11 @@ useradd -m -u 1000 -s /bin/bash -G video,render,audio founder
 passwd -l founder >/dev/null
 passwd -l root >/dev/null
 
+# The Terminal asks for its icon by this name.
+rm -f /usr/share/icons/hicolor/*/apps/foot.*
+mkdir -p /usr/share/icons/hicolor/256x256/apps
+cp /usr/share/bmcplus/icons/terminal.png /usr/share/icons/hicolor/256x256/apps/foot.png
+
 mkdir -p /usr/local/share/fonts
 cp /usr/share/bmcplus/fonts/*.ttf /usr/local/share/fonts/
 fc-cache -f

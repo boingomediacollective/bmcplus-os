@@ -51,7 +51,9 @@ shot recorded
 key meta-shift-s
 wait 3
 shot part
-key esc
+drag 400 300 1000 700
+wait 3
+shot part-kept
 key meta-d
 wait 2
 shot show-desktop
