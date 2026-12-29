@@ -1,9 +1,9 @@
 // Runs the app's real write path against a disk image attached as a disk.
-// Used by CI as root, because nobody is there to type a password.
-//   sudo usbmaker-selftest <disk name> <image>
+//   usbmaker-selftest <disk name> <image>
 import Foundation
 import USBMakerCore
 
+setlinebuf(stdout)
 guard CommandLine.arguments.count == 3 else {
     print("usage: usbmaker-selftest <disk name> <image>")
     exit(64)
@@ -58,6 +58,7 @@ Task { @MainActor in
             print("Swapped disk refused, as it should be")
         }
 
+        print("Writing")
         let ejected = try await maker.make(target, from: image, cancel: CancelFlag()) { progress in
             if progress.done == progress.total { print("  finished \(progress.phase)") }
         }

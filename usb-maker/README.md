@@ -25,7 +25,7 @@ Pack it inside the app with `scripts/build-app.sh <folder>`, or run the "USB mak
 Needs a Mac with Xcode, and `pip install dmgbuild` for the DMG.
 
 - `swift test` runs the unit tests.
-- `scripts/ci-write-test.sh` runs the real write path on an attached disk image. It needs `sudo`.
+- `scripts/ci-write-test.sh` runs the real write path on an attached disk image. For CI only, because it lets `authopen` skip the password.
 - `swift run usbmaker-snapshots Resources shots` saves a picture of every screen.
 - `scripts/build-app.sh` makes `build/BMC-USB-Maker-<version>.dmg`.
 
