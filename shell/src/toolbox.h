@@ -70,7 +70,7 @@ private:
     QList<Work> m_queue;
     Work m_now;
     double m_need = 0;
-    bool m_ended = false, m_changed = false;
+    bool m_ended = false, m_changed = false, m_stopping = false;
     QVariantMap m_jobs, m_sizes, m_newSizes;
     QNetworkAccessManager m_net;
     QPointer<QNetworkReply> m_reply;

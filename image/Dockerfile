@@ -13,6 +13,7 @@ FROM tools AS build
 COPY branding /src/branding
 RUN python3 /src/branding/build.py /brand
 COPY tests/test_*.cpp /src/tests/
+COPY image/files/usr/lib/bmcplus/power /src/image/files/usr/lib/bmcplus/power
 COPY shell /src/shell
 RUN cmake -S /src/shell -B /b -G Ninja -DCMAKE_INSTALL_PREFIX=/usr && ninja -C /b && \
     QT_QPA_PLATFORM=offscreen ctest --test-dir /b --output-on-failure && DESTDIR=/out ninja -C /b install
