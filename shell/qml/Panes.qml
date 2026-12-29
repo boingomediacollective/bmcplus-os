@@ -54,7 +54,7 @@ Item {
         }
         T {
             width: parent.width; wrapMode: Text.WordWrap; quiet: true
-            text: ({ auto: "Balances speed and battery by itself.", edit: "Quicker response while you work.", render: "Full speed until you change it back.", live: "Full speed, with the background held still.", quiet: "Cooler, quieter and easier on the battery." })[Sys.mode]
+            text: Shell.powerWords[Sys.mode]
         }
         component Use: Item {
             property string name; property real v; property string text
@@ -64,6 +64,7 @@ Item {
             T { x: 14; text: parent.name; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
             T { text: parent.text; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } }
         }
+        Btn { label: "Choose where it goes"; icon: "sliders"; onClicked: Shell.open("toolbox", "power") }
         T { text: "In use now"; quiet: true }
         Use { name: "Processor"; v: Sys.cpu; text: Math.round(Sys.cpu * 100) + "%" }
         Use { visible: Sys.hasGpu; name: "Graphics"; v: Sys.gpu; text: Math.round(Sys.gpu * 100) + "%" }

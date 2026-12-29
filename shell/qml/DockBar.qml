@@ -76,8 +76,8 @@ Glass {
                     AppIcon {
                         app: cell.modelData.id ?? ""; size: dock.icon; anchors.centerIn: parent
                         transformOrigin: dock.tall ? Item.Left : Item.Bottom
-                        scale: b.down ? 1 : b.hovered ? 1.16 : 1
-                        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        scale: b.down ? 1 : b.hovered && Shell.dockGrows ? 1.16 : 1
+                        Behavior on scale { NumberAnimation { duration: Math.min(140, Theme.quick); easing.type: Easing.OutCubic } }
                     }
                     Rectangle {
                         visible: (dock.openCount, Shell.isOpen(cell.modelData.id ?? ""))

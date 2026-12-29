@@ -1,0 +1,3 @@
+# Installing apps, and what they need to open and save files and share the screen
+flatpak
+xdg-desktop-portal-kde

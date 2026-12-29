@@ -81,6 +81,33 @@ std::optional<Readings::Battery> Readings::battery() const
     return std::nullopt;
 }
 
+double Readings::speedGhz() const
+{
+    double top = 0;
+    for (const QString &p : list(u"/sys/devices/system/cpu/cpufreq"_s))
+        top = qMax(top, read(u"/sys/devices/system/cpu/cpufreq/%1/scaling_cur_freq"_s.arg(p)).toDouble() / 1e6);
+    return top;
+}
+
+double Readings::topSpeedGhz() const
+{
+    double top = 0;
+    for (const QString &p : list(u"/sys/devices/system/cpu/cpufreq"_s))
+        top = qMax(top, read(u"/sys/devices/system/cpu/cpufreq/%1/cpuinfo_max_freq"_s.arg(p)).toDouble() / 1e6);
+    return top;
+}
+
+int Readings::heat() const
+{
+    for (const QString &h : list(u"/sys/class/hwmon"_s)) {
+        const QString base = u"/sys/class/hwmon/"_s + h, name = read(base + u"/name"_s);
+        if (name == "coretemp"_L1 || name == "k10temp"_L1)
+            if (const int t = qRound(read(base + u"/temp1_input"_s).toDouble() / 1000); t > 0 && t < 130)
+                return t;
+    }
+    return 0;
+}
+
 QString Readings::laptop() const
 {
     const QString vendor = read(u"/sys/class/dmi/id/sys_vendor"_s), product = read(u"/sys/class/dmi/id/product_name"_s);

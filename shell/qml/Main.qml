@@ -35,6 +35,7 @@ Parts {
         Desk.guard(guarded)
         Sys.ready()
         Desk.titleBars(Shell.look)
+        Desk.windowMotion(Theme.pace)
         if (Account.ready) Desk.lockOnStart(true)
         if (Shell.startSound && Shell.stage === "intro") sting.start()
     }

@@ -60,6 +60,7 @@ const QHash<QString, QString> &shapes()
         {u"mic"_s, u"M12 15a3.500 3.500 0 0 0 3.500-3.500v-5a3.500 3.500 0 0 0-7 0v5A3.500 3.500 0 0 0 12 15zM5 11a7 7 0 0 0 14 0M12 18v3"_s},
         {u"full"_s, u"M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"_s},
         {u"save"_s, u"M5 4h11l4 4v12H4V4zM8 4v5h7V4M8 20v-6h8v6"_s},
+        {u"motion"_s, u"M9 6h11v12H9zM5 8v8M2 10v4"_s},
         {u"plug"_s, u"M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"_s},
     };
     return s;
