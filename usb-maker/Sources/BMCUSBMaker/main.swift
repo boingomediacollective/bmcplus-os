@@ -1,0 +1,3 @@
+import USBMakerUI
+
+USBMakerApp.main()

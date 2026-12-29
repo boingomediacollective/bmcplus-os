@@ -1,0 +1,67 @@
+name: USB maker
+
+on:
+  push:
+    paths: ["usb-maker/**", ".github/workflows/usb-maker.yml"]
+  workflow_dispatch:
+    inputs:
+      os_release:
+        description: "Release tag holding the BMC+ OS image to pack inside the app (empty for none)"
+        required: false
+
+concurrency:
+  group: usb-maker-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: usb-maker
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Unit tests
+        run: swift test
+
+      - name: Write to a disk image through the real write path
+        run: scripts/ci-write-test.sh
+
+      - name: Pictures of every screen
+        run: |
+          mkdir -p shots
+          swift run usbmaker-snapshots Resources shots
+
+      - name: Get the BMC+ OS image
+        if: inputs.os_release != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.os_release }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'bmcplus-os-*' --dir os-image
+
+      - name: Build the app and DMG
+        env:
+          HAS_IMAGE: ${{ inputs.os_release != '' }}
+        run: |
+          python3 -m venv .venv && .venv/bin/pip install --quiet dmgbuild==1.6.5
+          PATH="$PWD/.venv/bin:$PATH" scripts/build-app.sh $([ "$HAS_IMAGE" = true ] && echo os-image)
+
+      - name: Open the app from the DMG
+        run: scripts/ci-launch-test.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: usb-maker
+          path: |
+            usb-maker/build/*.dmg
+            usb-maker/build/*.sha256
+            usb-maker/shots
+          compression-level: 0
