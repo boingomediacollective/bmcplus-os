@@ -2,6 +2,12 @@
 # Runs as root just before the desktop: opens the two files the desktop may write, and frees the screen.
 install -d -m 755 /run/bmcplus
 for f in power-mode desktop-ready; do [ -e /run/bmcplus/$f ] || install -o founder -m 644 /dev/null /run/bmcplus/$f; done
+# Locked from the start, unless there is nothing to lock yet or the drive's password was just typed.
+start=locked
+[ -e /var/lib/bmcplus/lock/lock.json ] || start=open
+[ -e /run/bmcplus/unlocked ] && start=open
+rm -f /run/bmcplus/unlocked
+echo $start > /run/bmcplus/start
 # The screen's driver may still be loading.
 for i in $(seq 100); do ls /dev/dri/card* >/dev/null 2>&1 && break; sleep .1; done
 plymouth --ping 2>/dev/null && plymouth deactivate

@@ -35,7 +35,7 @@ Parts {
         Desk.guard(guarded)
         Sys.ready()
         Desk.titleBars(Shell.look)
-        
+        if (Account.ready) Desk.lockOnStart(true)
         if (Shell.startSound && Shell.stage === "intro") sting.start()
     }
     // Sound needs a moment after the picture; try once it is there.
@@ -125,7 +125,7 @@ Parts {
         }
     }
 
-    // Setup and the lock screen cover everything and hold the keyboard.
+    // Setup covers everything and holds the keyboard.
     Window {
         id: cover
         visible: !Shell.inside || curtain.opacity > 0; color: "transparent"; title: "bmcOS"
@@ -139,18 +139,10 @@ Parts {
             id: curtain
             anchors.fill: parent; opacity: Shell.inside ? 0 : 1
             Behavior on opacity { enabled: Shell.inside; NumberAnimation { duration: Theme.slow } }
-            Loader {
-                id: face_
-                anchors.fill: parent; focus: true
-                active: cover.visible
-                property bool locked: false
-                Component.onCompleted: locked = Shell.stage === "lock"
-                sourceComponent: Shell.stage === "laptop" ? laptopFace : locked ? lockFace : setupFace
-                Connections { target: Shell; function onStageChanged() { if (!Shell.inside) face_.locked = Shell.stage === "lock" } }
-            }
+            Loader { anchors.fill: parent; focus: true; active: cover.visible; sourceComponent: Shell.stage === "laptop" ? laptopFace : setupFace }
         }
     }
-    Component { id: lockFace; Lock {} }
+
     Component { id: setupFace; Setup {} }
     Component { id: laptopFace; LaptopCare {} }
 
@@ -174,7 +166,6 @@ Parts {
             else if (name === "show-desktop") Programs.clearDesk()
             else if (name === "search") Shell.toggle("find")
             else if (name === "notifications") Shell.toggle("notes")
-            else if (name === "lock") Shell.lock()
             else if (name === "shot-part") Shell.capture("part")
             else if (name === "shot-screen") Shell.capture("screen")
             else if (name === "record") Shell.capture("record")
@@ -184,7 +175,6 @@ Parts {
     Connections {
         target: Sys
         property bool warned: false
-        function onGoingToSleep() { Shell.lock() }
         function onBatteryChanged() {
             const low = Sys.hasBattery && !Sys.charging && Sys.battery <= 15
             if (low && !warned) Shell.notify("plug", "Battery is low", Sys.battery + "% left. Plug the laptop in.")
@@ -235,7 +225,9 @@ Parts {
     Connections {
         target: Shell
         property bool greeted: false
-        function onStageChanged() {
+        function onStageChanged() { greet() }
+        Component.onCompleted: greet()
+        function greet() {
             if (Shell.inside && !greeted) { greeted = true; Desk.lockAfter(Shell.lockAfter); if (Sys.fromUsb) hello.start(); if (Laptop.mode === "desk") Laptop.ask("look") }
         }
     }
