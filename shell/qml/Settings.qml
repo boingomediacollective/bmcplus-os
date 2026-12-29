@@ -44,7 +44,7 @@ Item {
     Component { id: sound; Column {
         Line { first: true; title: "Volume"; info: Audio.available ? "" : "No speakers or headphones found."; Slide { visible: Audio.available; label: "Volume"; width: 220; value: Audio.muted ? 0 : Audio.volume; onMoved: v => Audio.volume = v } }
         Toggle { title: "BMC+ sounds"; info: "Soft sounds for locking, notifications and the trash."; on: Shell.sounds; onFlipped: v => Shell.sounds = v }
-        Line { title: "Startup sound"; info: "Plays once when BMC+ OS starts."; Btn { label: "Listen"; onClicked: Audio.play("startup") } } } }
+        Line { title: "Startup sound"; info: "Plays once when bmcOS starts."; Btn { label: "Listen"; onClicked: Audio.play("startup") } } } }
     Component { id: screen; Column {
         Line { first: true; title: "Brightness"; info: Sys.hasBrightness ? "" : "This screen can’t be dimmed from here."; Slide { visible: Sys.hasBrightness; label: "Brightness"; width: 220; value: Sys.brightness; onMoved: v => Sys.brightness = v } }
         Toggle { title: "24-hour clock"; on: Shell.clock24; onFlipped: v => Shell.clock24 = v } } }
@@ -76,7 +76,7 @@ Item {
         Image { source: Theme.pic("logo/bmc-plus" + (Theme.light ? "-ink" : "") + ".png"); width: 130; height: width * 1526 / 4887; mipmap: true }
         Item { width: 1; height: 16 }
         Repeater {
-            model: [["Version", "BMC+ OS " + Sys.version], ["Edition", "Founders"], ["Running from", Sys.fromUsb ? "USB. Nothing is saved when you turn it off." : "This laptop"], ["Laptop", Sys.hardware.laptop], ["Processor", Sys.hardware.processor], ["Graphics", Sys.hardware.graphics], ["Memory", Sys.hardware.memory + " GB"]]
+            model: [["Version", "bmcOS " + Sys.version], ["Edition", "Founders"], ["Running from", Sys.fromUsb ? "USB. Nothing is saved when you turn it off." : "This laptop"], ["Laptop", Sys.hardware.laptop], ["Processor", Sys.hardware.processor], ["Graphics", Sys.hardware.graphics], ["Memory", Sys.hardware.memory + " GB"]]
             Line { required property var modelData; required property int index; first: index === 0; title: modelData[0]; T { text: parent.parent.modelData[1]; quiet: true } }
         } } }
 }

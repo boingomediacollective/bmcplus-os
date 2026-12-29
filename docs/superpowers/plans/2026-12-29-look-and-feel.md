@@ -1,4 +1,4 @@
-# BMC+ OS stage 1, look and feel: implementation plan
+# bmcOS stage 1, look and feel: implementation plan
 
 **Goal:** A USB image that starts on the Gateway GWTN156-11BL into the BMC+ boot screen, startup animation, sign-in, glass desktop, dock and top bar.
 
@@ -6,7 +6,7 @@
 
 **Tech stack:** Linux 7.0, GRUB, Plymouth, systemd, KWin 6.6 (Wayland), Qt 6.10 / QML / C++20, LayerShellQt, PipeWire, NetworkManager.
 
-**Spec:** BMC+ OS plan (Claude Doc) through Q110, and the design board, page "Design 1, refined".
+**Spec:** bmcOS plan (Claude Doc) through Q110, and the design board, page "Design 1, refined".
 
 ## Global constraints
 

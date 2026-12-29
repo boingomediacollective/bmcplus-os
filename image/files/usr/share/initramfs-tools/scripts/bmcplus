@@ -1,4 +1,4 @@
-# Starts BMC+ OS from the USB: a read-only system with a scratch layer in memory on top.
+# Starts bmcOS from the USB: a read-only system with a scratch layer in memory on top.
 # Nothing is written to the USB, and built-in drives are locked against writing (see 00-bmcplus-guard.rules).
 
 say() {
@@ -39,7 +39,7 @@ mountroot() {
 	mount -t tmpfs -o mode=755,size=70% scratch /run/bmcplus/scratch
 	mkdir /run/bmcplus/scratch/top /run/bmcplus/scratch/work
 	mount -t overlay -o lowerdir=/run/bmcplus/system,upperdir=/run/bmcplus/scratch/top,workdir=/run/bmcplus/scratch/work bmcplus "$rootmnt" ||
-		give_up "BMC+ OS couldn’t start. Make the USB again on your Mac."
+		give_up "bmcOS couldn’t start. Make the USB again on your Mac."
 	: > /run/bmcplus/live
 }
 

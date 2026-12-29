@@ -26,7 +26,7 @@ int main(int argc, char **argv)
     QGuiApplication::setDesktopFileName(u"tv.bmcplus.shell"_s);
     QQuickWindow::setDefaultAlphaBuffer(true);
     QGuiApplication app(argc, argv);
-    app.setApplicationDisplayName(u"BMC+ OS"_s);
+    app.setApplicationDisplayName(u"bmcOS"_s);
     app.setQuitOnLastWindowClosed(false);
     QQuickStyle::setStyle(u"Basic"_s);
 

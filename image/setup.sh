@@ -11,8 +11,8 @@ echo America/New_York > /etc/timezone
 printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
 echo LANG=C.UTF-8 > /etc/default/locale
 cat > /etc/os-release.new <<R
-NAME="BMC+ OS"
-PRETTY_NAME="BMC+ OS $BMC_VERSION Founders Edition"
+NAME="bmcOS"
+PRETTY_NAME="bmcOS $BMC_VERSION Founders Edition"
 VERSION_ID="$BMC_VERSION"
 ID=bmcplus
 ID_LIKE="ubuntu debian"

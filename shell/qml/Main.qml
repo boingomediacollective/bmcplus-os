@@ -124,7 +124,7 @@ Parts {
     // Setup and the lock screen cover everything and hold the keyboard.
     Window {
         id: cover
-        visible: !Shell.inside || curtain.opacity > 0; color: "transparent"; title: "BMC+ OS"
+        visible: !Shell.inside || curtain.opacity > 0; color: "transparent"; title: "bmcOS"
         width: Screen.width; height: Screen.height
         LayerShell.Window.scope: "bmc-cover"
         LayerShell.Window.layer: LayerShell.Window.LayerOverlay

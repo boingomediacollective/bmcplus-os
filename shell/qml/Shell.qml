@@ -10,7 +10,7 @@ QtObject {
     property string stage: Account.resume() ? "lock" : "intro"
     readonly property bool inside: stage === "desk"
     property string pane: ""          // menu, power, find, widgets, notes, wifi or nothing
-    property string ownFront: "BMC+ OS"
+    property string ownFront: "bmcOS"
     readonly property string frontName: Programs.front ? (app(Programs.front)?.name ?? Programs.front) : ownFront
     property bool ownFilled: false
     readonly property bool filled: ownFilled || Programs.filled   // a window fills the screen, so the dock hides

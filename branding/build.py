@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes every picture, startup frame and sound BMC+ OS ships.
+"""Makes every picture, startup frame and sound bmcOS ships.
 
 Usage: build.py OUT_DIR    (needs Pillow, numpy and rsvg-convert)
 """

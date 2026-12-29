@@ -1,5 +1,5 @@
 #!/bin/bash
-# Makes the BMC+ OS USB image.   build.sh OUT_DIR [VERSION]     needs root, docker, mtools, dosfstools, squashfs-tools
+# Makes the bmcOS USB image.   build.sh OUT_DIR [VERSION]     needs root, docker, mtools, dosfstools, squashfs-tools
 # BRAVE=0 leaves Brave out. LEVEL=3 makes a quick, larger image for testing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -29,7 +29,7 @@ cp start/*.pf2 grub/*.png usb/boot/grub/
 cp "$HERE/image/theme.txt" "$HERE/image/menu.cfg" usb/boot/grub/
 sed "s/@ID@/$UUID/g" "$HERE/image/grub.cfg" > usb/boot/grub/grub.cfg
 printf 'search --no-floppy --set=root --fs-uuid %s\nset prefix=($root)/boot/grub\nconfigfile /boot/grub/grub.cfg\n' "$UUID" > usb/EFI/ubuntu/grub.cfg
-echo "BMC+ OS $VERSION. Start your laptop from this USB. Don't change the files on it." > "usb/READ ME.txt"
+echo "bmcOS $VERSION. Start your laptop from this USB. Don't change the files on it." > "usb/READ ME.txt"
 
 NAME=bmcplus-os-$VERSION-x86_64
 MIB=$(( $(du -sm --apparent-size usb | cut -f1) + 48 ))
@@ -39,5 +39,5 @@ echo 'start=2048, type=c, bootable' | sfdisk -q --label dos "$OUT/$NAME.img"
 mkfs.fat -F 32 -n BMCPLUS -i "$ID" -h 2048 --offset 2048 "$OUT/$NAME.img" $((MIB * 1024)) >/dev/null
 mcopy -s -i "$OUT/$NAME.img@@1M" usb/* ::
 SIZE=$(stat -c %s "$OUT/$NAME.img"); SUM=$(sha256sum "$OUT/$NAME.img" | cut -d' ' -f1)
-printf '{"name":"BMC+ OS","version":"%s","file":"%s.img","size":%s,"sha256":"%s"}\n' "$VERSION" "$NAME" "$SIZE" "$SUM" > "$OUT/$NAME.json"
+printf '{"name":"bmcOS","version":"%s","file":"%s.img","size":%s,"sha256":"%s"}\n' "$VERSION" "$NAME" "$SIZE" "$SUM" > "$OUT/$NAME.json"
 cat "$OUT/$NAME.json"; ls -la usb/bmcplus

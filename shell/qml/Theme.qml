@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 import BMC.System
 
-// Colors, sizes and motion for all of BMC+ OS.
+// Colors, sizes and motion for all of bmcOS.
 QtObject {
     readonly property bool light: Shell.look === "light"
     readonly property bool full: Shell.effects === "full"

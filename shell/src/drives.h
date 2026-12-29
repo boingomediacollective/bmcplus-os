@@ -2,7 +2,7 @@
 #include <QObject>
 #include <QVariant>
 
-// USB sticks and drives plugged in while BMC+ OS runs. The laptop's built-in drive never shows here.
+// USB sticks and drives plugged in while bmcOS runs. The laptop's built-in drive never shows here.
 class Drives : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList list MEMBER m_list NOTIFY changed)   // {id, name, size, at}: `at` is empty until it is opened

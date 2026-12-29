@@ -1,4 +1,4 @@
-# The BMC+ OS system. build.sh turns the last stage into the USB image.
+# The bmcOS system. build.sh turns the last stage into the USB image.
 FROM ubuntu:26.04 AS tools
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \

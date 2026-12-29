@@ -1,4 +1,4 @@
-# BMC+ OS on a USB never writes to the laptop's own drives. Anything that isn't plugged in over USB is
+# bmcOS on a USB never writes to the laptop's own drives. Anything that isn't plugged in over USB is
 # made read-only the moment it appears, and hidden from Files.
 ACTION=="remove", GOTO="bmc_end"
 SUBSYSTEM!="block", GOTO="bmc_end"

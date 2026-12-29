@@ -17,7 +17,7 @@ Window {
     minimumWidth: room[2]; minimumHeight: 320
     visible: true
     onClosing: e => { if (body.item?.keepOpen?.()) e.accepted = false; else Shell.closed(key) }
-    onActiveChanged: { if (active) Shell.ownFront = app.name; else if (Shell.ownFront === app.name) Shell.ownFront = "BMC+ OS"; settle() }
+    onActiveChanged: { if (active) Shell.ownFront = app.name; else if (Shell.ownFront === app.name) Shell.ownFront = "bmcOS"; settle() }
     onVisibilityChanged: settle()
     function settle() { if (active || (Shell.ownFilled && fillsLast)) { fillsLast = active && fills; Shell.ownFilled = fillsLast } }
     property bool fillsLast: false

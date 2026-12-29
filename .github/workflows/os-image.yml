@@ -1,4 +1,4 @@
-name: BMC+ OS image
+name: bmcOS image
 # Makes the USB image, starts it in a virtual laptop, and shares it as a release for the USB maker app.
 on:
   push:
@@ -36,9 +36,9 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           (cd shots && zip -q ../pictures.zip *.png *.txt) || true
-          gh release view test-pictures >/dev/null 2>&1 || gh release create test-pictures --draft --title "Test pictures" --notes "Screens from the last start in a virtual laptop. Not a version of BMC+ OS."
+          gh release view test-pictures >/dev/null 2>&1 || gh release create test-pictures --draft --title "Test pictures" --notes "Screens from the last start in a virtual laptop. Not a version of bmcOS."
           gh release upload test-pictures pictures.zip --clobber
       - name: Share it
         if: startsWith(github.ref, 'refs/tags/os-') || inputs.publish
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "os-$(cat VERSION)" out/*.img out/*.json --title "BMC+ OS $(cat VERSION)" --notes "USB image for the BMC+ USB maker app."
+        run: gh release create "os-$(cat VERSION)" out/*.img out/*.json --title "bmcOS $(cat VERSION)" --notes "USB image for the BMC+ USB maker app."

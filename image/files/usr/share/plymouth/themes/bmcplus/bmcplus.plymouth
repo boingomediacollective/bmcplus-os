@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=BMC+
-Description=BMC+ OS startup
+Description=bmcOS startup
 ModuleName=script
 
 [script]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Starts a BMC+ OS image in a virtual laptop, drives it, takes pictures and checks the built-in drive.
+"""Starts a bmcOS image in a virtual laptop, drives it, takes pictures and checks the built-in drive.
 
   vm.py IMAGE OUT_DIR [--secure] [--size 1920x1080] [--memory 4096] [--serial] < commands
 

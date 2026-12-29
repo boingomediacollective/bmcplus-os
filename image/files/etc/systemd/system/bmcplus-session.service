@@ -1,5 +1,5 @@
 [Unit]
-Description=BMC+ OS desktop
+Description=bmcOS desktop
 After=systemd-user-sessions.service dbus.socket systemd-logind.service plymouth-start.service systemd-udev-settle.service
 Wants=dbus.socket systemd-logind.service
 Conflicts=getty@tty1.service

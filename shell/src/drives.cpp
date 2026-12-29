@@ -71,7 +71,7 @@ void Drives::refresh()
                 continue;
             const QString at = firstMount(it.value().value(kFs).value(u"MountPoints"_s));
             if (at.startsWith(u"/run/bmcplus") || block.value(u"IdLabel"_s).toString() == "BMCPLUS"_L1)
-                continue;   // the stick BMC+ OS is running from
+                continue;   // the stick bmcOS is running from
             QString name = block.value(u"IdLabel"_s).toString();
             const QString size = QLocale().formattedDataSize(block.value(u"Size"_s).toULongLong(), 0, QLocale::DataSizeSIFormat);
             if (name.isEmpty())
@@ -110,7 +110,7 @@ void Drives::open(const QString &id)
         w->deleteLater();
         const QDBusPendingReply<QString> r = *w;
         if (r.isError())
-            Q_EMIT failed(tr("That drive couldn’t be opened. It may use a format BMC+ OS doesn’t know, or be damaged."));
+            Q_EMIT failed(tr("That drive couldn’t be opened. It may use a format bmcOS doesn’t know, or be damaged."));
         else
             Q_EMIT opened(r.value());
     });

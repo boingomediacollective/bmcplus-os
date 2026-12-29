@@ -44,7 +44,7 @@ Item {
         Column {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: s.height * .06 } spacing: 6
             opacity: Math.max(0, (intro.go - .9) * 10)
-            T { text: "Welcome to BMC+ OS"; font.pixelSize: 46; font.weight: Font.DemiBold; font.letterSpacing: -1.6; color: "white"; anchors.horizontalCenter: parent.horizontalCenter }
+            T { text: "Welcome to bmcOS"; font.pixelSize: 46; font.weight: Font.DemiBold; font.letterSpacing: -1.6; color: "white"; anchors.horizontalCenter: parent.horizontalCenter }
             T { text: "Founders Edition"; font.pixelSize: 18; color: "#c8d3e8"; anchors.horizontalCenter: parent.horizontalCenter; bottomPadding: 16 }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter; spacing: 12
@@ -88,7 +88,7 @@ Item {
     component Problem: T { text: s.problem || " "; color: Theme.error; font.weight: Font.Medium; width: parent.width; wrapMode: Text.WordWrap; topPadding: 10; bottomPadding: 12; Accessible.role: Accessible.AlertMessage }
 
     Card {
-        name: "check"; title: "Checking this laptop"; about: "BMC+ OS fits itself to the hardware it finds."; width: 480
+        name: "check"; title: "Checking this laptop"; about: "bmcOS fits itself to the hardware it finds."; width: 480
         Repeater {
             model: [["Laptop", Sys.hardware.laptop], ["Processor", Sys.hardware.processor], ["Graphics", Sys.hardware.graphics], ["Memory", Sys.hardware.memory + " GB"],
                     ["Storage", Sys.hardware.storage > 0 ? Sys.hardware.storage + " GB" : "None built in"], ["Screen", Sys.hardware.screen || Screen.width + " by " + Screen.height]]
@@ -178,7 +178,7 @@ Item {
                 transform: Rotation { origin.x: 260; origin.y: 155; axis { x: 0; y: 1; z: 0 } angle: 0; NumberAnimation on angle { running: s.step === "ready"; from: -70; to: 0; duration: Theme.full ? 1300 : 700; easing.type: Easing.OutQuint } }
             }
             T { text: "You’re all set, " + Account.displayName; font.pixelSize: 44; font.weight: Font.DemiBold; font.letterSpacing: -1.5; color: "white"; topPadding: 40; bottomPadding: 22; anchors.horizontalCenter: parent.horizontalCenter }
-            Btn { label: "Enter BMC+ OS"; big: true; main: true; anchors.horizontalCenter: parent.horizontalCenter; onClicked: Shell.enter() }
+            Btn { label: "Enter bmcOS"; big: true; main: true; anchors.horizontalCenter: parent.horizontalCenter; onClicked: Shell.enter() }
         }
     }
 }
