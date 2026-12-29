@@ -15,6 +15,10 @@ ap.add_argument("image"); ap.add_argument("out")
 ap.add_argument("--secure", action="store_true")
 ap.add_argument("--size", default="1920x1080")
 ap.add_argument("--memory", default="4096")
+ap.add_argument("--inner", help="the built-in drive to use, kept as it is afterwards; not checked, because installing changes it")
+ap.add_argument("--no-stick", action="store_true", help="start from the built-in drive, with nothing plugged in")
+ap.add_argument("--second", default="", help="another USB stick to plug in, such as a Windows one")
+ap.add_argument("--vars", help="the laptop's own memory of its start list, kept between starts")
 ap.add_argument("--extra", default="", help="more words for the start line, for finding problems")
 a = ap.parse_args()
 W, H = map(int, a.size.split("x"))
@@ -30,7 +34,7 @@ def digest(p):
     return h.hexdigest()
 
 
-drive = out / "laptop-drive.img"
+drive = pathlib.Path(a.inner) if a.inner else out / "laptop-drive.img"
 if not drive.exists():
     # A Windows-like layout with random contents.
     with open(drive, "wb") as f:
@@ -45,10 +49,11 @@ if a.extra:
     subprocess.run(["mcopy", "-n", "-o", "-i", f"{copy}@@1M", "::boot/grub/grub.cfg", cfg], check=True)
     cfg.write_text(cfg.read_text().replace(" noresume", " noresume " + a.extra))
     subprocess.run(["mcopy", "-o", "-i", f"{copy}@@1M", cfg, "::boot/grub/grub.cfg"], check=True)
-before = {p: digest(p) for p in (drive, a.image)}
+before = {p: digest(p) for p in ([] if a.inner else [drive]) + [a.image] + ([a.second] if a.second else [])}
 
-vars_ = out / "vars.fd"
-shutil.copy(FW / ("OVMF_VARS_4M.ms.fd" if a.secure else "OVMF_VARS_4M.fd"), vars_)
+vars_ = pathlib.Path(a.vars) if a.vars else out / "vars.fd"
+if not (a.vars and vars_.exists()):
+    shutil.copy(FW / ("OVMF_VARS_4M.ms.fd" if a.secure else "OVMF_VARS_4M.fd"), vars_)
 code = FW / ("OVMF_CODE_4M.secboot.fd" if a.secure else "OVMF_CODE_4M.fd")
 sock = out / "qmp"; sock.unlink(missing_ok=True)
 kvm = os.access("/dev/kvm", os.W_OK)
@@ -56,8 +61,9 @@ cmd = ["qemu-system-x86_64", "-machine", "q35" + (",smm=on" if a.secure else "")
        "-accel", "kvm" if kvm else "tcg,thread=multi,tb-size=1024",
        "-cpu", "host,-avx,-avx2,-avx512f" if kvm else "Nehalem,+aes,+sha-ni,+rdrand,+movbe,+pclmulqdq",
        "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={code}", "-drive", f"if=pflash,format=raw,unit=1,file={vars_}",
-       "-device", "qemu-xhci,id=x", "-drive", f"id=stick,if=none,format=raw,file={a.image}", "-device", "usb-storage,bus=x.0,drive=stick,bootindex=0,removable=on",
-       "-drive", f"id=inner,if=none,format=raw,file={drive}", "-device", "nvme,drive=inner,serial=laptop",
+       "-device", "qemu-xhci,id=x", *([] if a.no_stick else ["-drive", f"id=stick,if=none,format=raw,file={a.image}", "-device", "usb-storage,bus=x.0,drive=stick,bootindex=0,removable=on"]),
+       *(["-drive", f"id=second,if=none,format=raw,file={a.second}", "-device", "usb-storage,bus=x.0,drive=second,removable=on"] if a.second else []),
+       "-drive", f"id=inner,if=none,format=raw,file={drive}", "-device", "nvme,drive=inner,serial=laptop,bootindex=1",
        "-device", "usb-tablet,bus=x.0", "-device", "usb-kbd,bus=x.0",
        "-vga", "none", "-device", f"virtio-vga,xres={W},yres={H}", "-display", "none",
        "-audiodev", "none,id=n", "-device", "intel-hda", "-device", "hda-duplex,audiodev=n",
@@ -136,6 +142,13 @@ for line in sys.stdin:
             else: keys([NAMES.get(ch, ch)])
     elif c == "key": keys(["meta_l" if k == "meta" else k for k in w[1].split("-")])
     elif c == "hold": keys(["meta_l" if k == "meta" else k for k in w[1].split("-")], int(float(w[2]) * 1000))
+    elif c == "still":  # still SECONDS LIMIT: until the picture has not changed for that long
+        last, since, end = None, time.time(), time.time() + float(w[2])
+        while time.time() < end and time.time() - since < float(w[1]):
+            p = out / "f.ppm"; do("screendump", filename=str(p)); d = hashlib.md5(p.read_bytes()).digest()
+            if d != last: last, since = d, time.time()
+            time.sleep(.5)
+        print(f"{time.time() - start:6.1f}s  still", flush=True)
     elif c == "film":   # film NAME SECONDS EVERY: pictures only when something changed
         last = None; end = time.time() + float(w[2]); n = 0
         while time.time() < end:

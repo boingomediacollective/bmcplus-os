@@ -103,7 +103,7 @@ Item {
         width: parent.width; height: Math.max(44, words.implicitHeight + 20)
         Rectangle { width: parent.width; height: 1; color: Theme.fill2 }
         Glyph { id: g; name: parent.icon; size: 18; color: parent.tone; anchors.verticalCenter: parent.verticalCenter }
-        T { x: 32; width: 92; text: parent.name; quiet: true; anchors.verticalCenter: parent.verticalCenter }
+        T { x: 32; width: 88; elide: Text.ElideRight; text: parent.name; quiet: true; anchors.verticalCenter: parent.verticalCenter }
         T { id: words; x: 124; width: parent.width - x; text: parent.text; wrapMode: Text.WordWrap; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
     }
     component Choice: Press {
@@ -159,7 +159,7 @@ Item {
         Row_ {
             readonly property string kind: s.stick.kind ?? ""
             icon: kind === "full" ? "check" : kind === "repair" ? "warn" : "usb"; tone: kind === "full" ? Theme.good : kind === "repair" ? "#ffd27a" : Theme.ink
-            name: "Windows USB"
+            name: "Second USB"
             text: kind === "full" ? "Found. It can reinstall Windows. Take it out and keep it safe." : kind === "repair" ? "Found, but it can only repair Windows, not reinstall it. Make it again with “Back up system files” ticked." : s.stick.sticks ? "There’s a USB, but no Windows on it" : "Not plugged in"
         }
         Gap {}
@@ -169,7 +169,7 @@ Item {
         Timer { interval: 2500; repeat: true; running: s.step === "windows" && s.stick.kind !== "full"; onTriggered: Laptop.ask("windows_usb") }
     }
     Card {
-        name: "erase"; back: true; title: s.disk && s.disk.windows ? "Erase Windows and everything on it?" : "Erase everything on this laptop?"
+        name: "erase"; back: true; title: s.disk && s.disk.windows ? "Erase Windows and all files?" : "Erase everything on this laptop?"
         about: s.recovery ? "This deletes every file, app and account on this laptop for good, then sets bmcOS up as new." : "This deletes every file, photo, app and account on this laptop’s own drive for good. It can’t be undone."
         Row_ { icon: "laptop"; name: "Drive"; text: s.disk ? s.gb + (s.disk.name ? ", " + s.disk.name : "") : "None found" }
         Row_ { visible: !s.recovery; icon: "trash"; name: "On it now"; text: !s.disk ? "" : (s.disk.windows ? "Windows, " : s.disk.bmcos ? "bmcOS, " : "") + s.disk.parts.length + (s.disk.parts.length === 1 ? " section" : " sections") }
