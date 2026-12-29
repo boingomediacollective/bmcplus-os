@@ -1,0 +1,29 @@
+[package]
+name = "bmc-drive-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+iroh.workspace = true
+log.workspace = true
+postcard = { version = "1", features = ["use-std"] }
+cap-std = "3.4"
+fs4 = "0.13"
+argon2 = { version = "0.6", default-features = false, features = ["alloc"] }
+hmac = "0.13"
+sha2 = "0.11"
+getrandom = "0.4"
+notify = "9"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+
+[features]
+pretend = []
+
+[dev-dependencies]
+tempfile = "3"

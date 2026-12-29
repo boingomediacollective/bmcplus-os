@@ -1,0 +1,9 @@
+[package]
+name = "bmc-drive-host"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[dependencies]
+bmc-drive-core.workspace = true
