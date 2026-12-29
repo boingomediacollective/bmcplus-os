@@ -25,7 +25,7 @@ HubPageBody {
                 readonly property bool on: h.cards.some(c => c.id === modelData.id)
                 label: modelData.name; icon: on ? "check" : "plus"; opacity: on ? 1 : .7
                 Accessible.role: Accessible.CheckBox; Accessible.checked: on
-                onClicked: h.cards = on ? h.cards.filter(c => c.id !== modelData.id) : h.cards.concat([{ id: modelData.id, name: modelData.name, wide: modelData.wide }])
+                onClicked: h.cards = on ? h.cards.filter(c => c.id !== modelData.id) : h.cards.concat([{ id: modelData.id, name: modelData.name, file: modelData.file ?? "", wide: modelData.wide }])
             }
         }
     }
@@ -69,10 +69,11 @@ HubPageBody {
                         visible: h.arranging; spacing: 6; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         Btn { label: ""; icon: "back"; enabled: card.index > 0; Accessible.name: "Move " + card.modelData.name + " earlier"; onClicked: h.put(card.modelData.id, card.index - 1) }
                         Btn { label: ""; icon: "next"; enabled: card.index < h.cards.length - 1; Accessible.name: "Move " + card.modelData.name + " later"; onClicked: h.put(card.modelData.id, card.index + 1) }
-                        Btn { visible: !flow.single; label: card.modelData.wide ? "Half" : "Wide"; onClicked: h.cards = h.cards.map(c => c.id === card.modelData.id ? { id: c.id, name: c.name, wide: !c.wide } : c) }
+                        Btn { visible: !flow.single; label: card.modelData.wide ? "Half" : "Wide"; onClicked: h.cards = h.cards.map(c => c.id === card.modelData.id ? Object.assign({}, c, { wide: !c.wide }) : c) }
                     }
                 }
-                Loader { id: inner; x: 18; y: head.height + 18; width: parent.width - 36; enabled: !h.arranging; opacity: h.arranging ? .5 : 1; sourceComponent: ({ todo: todo, views: views, watch: watch, coming: coming, titles: titles, uploads: uploads, live: live, scripts: scripts, places: places, log: log })[card.modelData.id] }
+                Loader { id: inner; x: 18; y: head.height + 18; width: parent.width - 36; enabled: !h.arranging; opacity: h.arranging ? .5 : 1; readonly property var built: ({ todo: todo, views: views, watch: watch, coming: coming, titles: titles, uploads: uploads, live: live, scripts: scripts, places: places, log: log })[card.modelData.id]
+                    Component.onCompleted: { if (built) sourceComponent = built; else setSource(card.modelData.file, { app: h.app }) } }
             }
         }
     }

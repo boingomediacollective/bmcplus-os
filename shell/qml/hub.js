@@ -181,7 +181,7 @@ function matches(query, words) {
     return String(query).trim().toLowerCase().split(/\s+/).every(w => text.includes(w))
 }
 
-// The dashboard: which cards are on, their order, and whether each is wide. Kept as "id:wide" words.
+// The dashboard: which cards are on, their order, and whether each is wide. A card with a `file` is that file (a Column, with `property var app` and maybe `property string side`). Kept as "id:wide" words.
 const CARDS = [
     { id: "todo", name: "Needs doing", wide: true }, { id: "views", name: "Views", wide: true }, { id: "watch", name: "Most watched", wide: false },
     { id: "coming", name: "Coming up", wide: false }, { id: "titles", name: "Shows and movies", wide: true },
@@ -191,10 +191,17 @@ const CARDS = [
 const FIRST_CARDS = ["todo:wide", "views:wide", "watch:half", "coming:half", "titles:wide"]
 function cards(saved) {
     const seen = {}
-    return saved.map(w => String(w).split(":")).map(p => { const c = CARDS.find(x => x.id === p[0]); return c && !seen[c.id] ? (seen[c.id] = { id: c.id, name: c.name, wide: p[1] === "wide" }) : null }).filter(c => c)
+    return saved.map(w => String(w).split(":")).map(p => { const c = CARDS.find(x => x.id === p[0]); return c && !seen[c.id] ? (seen[c.id] = { id: c.id, name: c.name, file: c.file || "", wide: p[1] === "wide" }) : null }).filter(c => c)
 }
 function keep(list) { return list.map(c => c.id + ":" + (c.wide ? "wide" : "half")) }
+// Every page in the sidebar. A page is a file with `property var app`, which is HubApp: app.go(id), app.edit(...),
+// app.confirm(title, body, yes, then), app.browse(url), app.narrow. Say things with HubData.said(text, bad, undo).
+// To add one, add a line here and its file; `group` is where it stands. badge(data) may return a number, or -1 for a red dot.
+const GROUPS = { "": "", site: "bmcplus.tv", make: "Production", team: "Team" }
 const PAGES = [
-    { id: "home", name: "Overview", icon: "home" }, { id: "shows", name: "Shows", icon: "film" },
-    { id: "uploads", name: "Uploads", icon: "upload" }, { id: "live", name: "Live", icon: "live" },
-    { id: "scripts", name: "Scripts", icon: "script" }, { id: "places", name: "Locations", icon: "place" }]
+    { id: "home", group: "", name: "Overview", icon: "home", file: "HubHome.qml" },
+    { id: "shows", group: "site", name: "Shows", icon: "film", file: "HubShows.qml" },
+    { id: "uploads", group: "site", name: "Uploads", icon: "upload", file: "HubUploads.qml", badge: d => d.uploads.filter(u => u.state !== "done").length },
+    { id: "live", group: "site", name: "Live", icon: "live", file: "HubLive.qml", badge: d => d.onAir.length ? -1 : 0 },
+    { id: "scripts", group: "make", name: "Scripts", icon: "script", file: "HubScripts.qml" },
+    { id: "places", group: "make", name: "Locations", icon: "place", file: "HubPlaces.qml" }]

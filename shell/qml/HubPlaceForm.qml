@@ -30,7 +30,7 @@ HubSheet {
             width: parent.width; spacing: 8
             component Shot: Item { id: sh; property string source; signal out(); width: 96; height: 70
                 HubStill { anchors.fill: parent; radius: 7; glyph: "picture"; source: sh.source }
-                Press { width: 24; height: 24; radius: 12; label: "Take this photo out"; anchors { right: parent.right; top: parent.top; margins: 4 } onClicked: sh.out(); Rectangle { anchors.fill: parent; radius: 12; color: "#cc07101f" } Glyph { name: "close"; size: 13; color: "#ffffff"; anchors.centerIn: parent } } }
+                Press { solid: true; width: 24; height: 24; radius: 12; label: "Take this photo out"; anchors { right: parent.right; top: parent.top; margins: 4 } onClicked: sh.out(); Rectangle { anchors.fill: parent; radius: 12; color: "#cc07101f" } Glyph { name: "close"; size: 13; color: "#ffffff"; anchors.centerIn: parent } } }
             Repeater { model: (f.row?.photos ?? []).filter(p => !f.dropped.includes(p.id)); Shot { required property var modelData; source: HubData.links[modelData.path] ?? ""; onOut: { f.dropped = f.dropped.concat([modelData.id]); f.dirty = true } } }
             Repeater { model: f.added; Shot { required property string modelData; source: Desk.fileUrl(modelData); onOut: f.added = f.added.filter(x => x !== modelData) } }
         }

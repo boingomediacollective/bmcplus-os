@@ -11,14 +11,15 @@ FocusScope {
     property string place              // the location that is open
     readonly property string title: "BMC Hub"
     readonly property bool narrow: width < 900
+    property Item over: null           // the page under the mouse, named beside the icons when there is no room for names
     focus: true
     onPageChanged: Desk.save("hub/page", page)
     Component.onCompleted: HubData.load()
     onVisibleChanged: if (visible) HubData.load()
     Timer { interval: 60000; repeat: true; running: Session.signedIn && hub.Window.active && !hub.form; onTriggered: HubData.load() }
     Shortcut { sequences: ["F5", "Ctrl+R"]; onActivated: HubData.load() }
-    // Ctrl and 1 to 6 switch pages.
-    Repeater { model: Words.PAGES; Item { required property var modelData; required property int index; Shortcut { sequence: "Ctrl+" + (index + 1); enabled: !hub.form && Session.signedIn; onActivated: hub.go(modelData.id) } } }
+    // Ctrl and 1 to 9 switch pages.
+    Repeater { model: Words.PAGES.slice(0, 9); Item { required property var modelData; required property int index; Shortcut { sequence: "Ctrl+" + (index + 1); enabled: !hub.form && Session.signedIn; onActivated: hub.go(modelData.id) } } }
 
     function go(id) { page = id; place = "" }
     // Opens whatever a line on the dashboard is about.
@@ -51,24 +52,38 @@ FocusScope {
     Item {
         id: side
         visible: Session.signedIn; width: hub.narrow ? 64 : 208; height: parent.height
-        Column {
-            x: 10; y: 14; width: parent.width - 20; spacing: 4
-            T { visible: !hub.narrow; text: "bmcplus.tv"; quiet: true; font.pixelSize: 13; leftPadding: 10; bottomPadding: 4 }
-            Repeater {
-                model: Words.PAGES
-                Press {
-                    id: tab
-                    required property var modelData
-                    readonly property bool on: hub.page === modelData.id
-                    readonly property int badge: modelData.id === "uploads" ? HubData.uploads.filter(u => u.state !== "done").length : 0
-                    width: parent.width; height: 38; radius: 8; label: modelData.name; ringInside: true
-                    Accessible.role: Accessible.PageTab; Accessible.checked: on
-                    onClicked: hub.go(modelData.id)
-                    Rectangle { anchors.fill: parent; radius: 8; color: tab.on ? Theme.on : tab.hovered ? Theme.fill2 : "transparent" }
-                    Glyph { name: tab.modelData.icon; x: 12; size: 19; color: tab.on ? Theme.pickInk : Theme.ink; anchors.verticalCenter: parent.verticalCenter }
-                    T { visible: !hub.narrow; text: tab.label; x: 43; font.pixelSize: 15; font.weight: Font.Medium; color: tab.on ? Theme.pickInk : Theme.ink; anchors.verticalCenter: parent.verticalCenter }
-                    T { visible: tab.badge > 0 && !hub.narrow; text: tab.badge; quiet: !tab.on; color: tab.on ? Theme.pickInk : Theme.quiet; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } }
-                    Rectangle { visible: tab.modelData.id === "live" && HubData.onAir.length > 0; width: 9; height: 9; radius: 5; color: "#ff5d6c"; anchors { right: parent.right; rightMargin: hub.narrow ? 6 : 13; verticalCenter: parent.verticalCenter; verticalCenterOffset: hub.narrow ? -10 : 0 } }
+        Flickable {
+            anchors { fill: parent; topMargin: 10; bottomMargin: hub.narrow ? 10 : 56 } clip: true; contentHeight: tabs.height + 6; boundsBehavior: Flickable.StopAtBounds
+            Column {
+                id: tabs
+                x: 10; width: parent.width - 20; spacing: 2
+                Repeater {
+                    model: Words.PAGES
+                    Column {
+                        id: slot
+                        required property var modelData
+                        required property int index
+                        readonly property string group: Words.GROUPS[modelData.group] ?? ""
+                        readonly property bool opens: group !== "" && Words.PAGES[index - 1]?.group !== modelData.group
+                        width: parent.width
+                        Item { visible: slot.opens; width: 1; height: hub.narrow ? 13 : 32
+                            T { visible: !hub.narrow; text: slot.group; quiet: true; font.pixelSize: 13; x: 10; anchors { bottom: parent.bottom; bottomMargin: 4 } }
+                            Rectangle { visible: hub.narrow; width: slot.width; height: 1; y: 6; color: Theme.fill2 } }
+                        Press {
+                            id: tab
+                            readonly property bool on: hub.page === slot.modelData.id
+                            readonly property int badge: slot.modelData.badge ? slot.modelData.badge(HubData) : 0
+                            width: parent.width; height: 36; radius: 8; label: slot.modelData.name; ringInside: true
+                            Accessible.role: Accessible.PageTab; Accessible.checked: on
+                            onClicked: hub.go(slot.modelData.id)
+                            onHoveredChanged: if (hovered) hub.over = tab; else if (hub.over === tab) hub.over = null
+                            Rectangle { anchors.fill: parent; radius: 8; color: tab.on ? Theme.on : tab.hovered ? Theme.fill2 : "transparent" }
+                            Glyph { name: slot.modelData.icon; x: 12; size: 19; color: tab.on ? Theme.pickInk : Theme.ink; anchors.verticalCenter: parent.verticalCenter }
+                            T { visible: !hub.narrow; text: tab.label; x: 43; font.pixelSize: 15; font.weight: Font.Medium; color: tab.on ? Theme.pickInk : Theme.ink; anchors.verticalCenter: parent.verticalCenter }
+                            T { visible: tab.badge > 0 && !hub.narrow; text: tab.badge; quiet: !tab.on; color: tab.on ? Theme.pickInk : Theme.quiet; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } }
+                            Rectangle { visible: tab.badge < 0 || (tab.badge > 0 && hub.narrow); width: 9; height: 9; radius: 5; color: tab.badge < 0 ? "#ff5d6c" : Theme.main; anchors { right: parent.right; rightMargin: hub.narrow ? 6 : 13; verticalCenter: parent.verticalCenter; verticalCenterOffset: hub.narrow ? -10 : 0 } }
+                        }
+                    }
                 }
             }
         }
@@ -93,12 +108,17 @@ FocusScope {
             id: body
             anchors { fill: parent; topMargin: trouble.height }
             active: Session.signedIn && HubData.ready
-            source: ({ home: "HubHome.qml", shows: "HubShows.qml", uploads: "HubUploads.qml", live: "HubLive.qml", scripts: "HubScripts.qml", places: "HubPlaces.qml" })[hub.page] ?? "HubHome.qml"
+            source: (Words.PAGES.find(p => p.id === hub.page) ?? Words.PAGES[0]).file
             onLoaded: item.app = hub
         }
     }
 
     // ---- On top ----
+    Rectangle {
+        visible: hub.narrow && hub.over !== null; z: 50; x: side.width + 4; y: visible ? hub.over.mapToItem(hub, 0, 4).y : 0
+        width: tip.width + 20; height: 28; radius: 7; color: Theme.solid; border.color: Theme.ring
+        T { id: tip; text: hub.over?.label ?? ""; anchors.centerIn: parent }
+    }
     Rectangle {
         id: note
         property var undo
@@ -108,7 +128,7 @@ FocusScope {
         x: side.width + (main.width - width) / 2; anchors { bottom: parent.bottom; bottomMargin: 20 }
         Behavior on opacity { NumberAnimation { duration: Theme.quick } }
         T { id: line; x: 18; width: parent.width - (note.undo ? 110 : 36); wrapMode: Text.WordWrap; color: Theme.light ? "#ffffff" : "#07101f"; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
-        Press { visible: !!note.undo; width: 64; height: 32; label: "Undo"; anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } onClicked: { const u = note.undo; note.undo = null; note.opacity = 0; u() }
+        Press { solid: true; visible: !!note.undo; width: 64; height: 32; label: "Undo"; anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } onClicked: { const u = note.undo; note.undo = null; note.opacity = 0; u() }
             Rectangle { anchors.fill: parent; radius: 7; color: Theme.light ? Qt.rgba(1, 1, 1, .16) : Qt.rgba(0, 0, 0, .1) } T { text: "Undo"; color: line.color; font.weight: Font.DemiBold; anchors.centerIn: parent } }
         Timer { id: fade; interval: note.undo ? 9000 : note.bad ? 7000 : 3500; onTriggered: note.opacity = 0 }
         Accessible.role: Accessible.AlertMessage; Accessible.name: line.text

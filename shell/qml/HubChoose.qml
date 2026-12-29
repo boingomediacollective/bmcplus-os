@@ -29,7 +29,7 @@ Rectangle {
                 id: f
                 required property var modelData
                 readonly property bool on: c.chosen.includes(modelData.path)
-                width: ListView.view.width; height: 44; label: modelData.name; radius: 8; ringInside: true
+                width: ListView.view.width; height: 44; label: modelData.name; radius: 8; ringInside: true; solid: true
                 onClicked: modelData.folder ? shelf.go(modelData.path) : c.several ? (c.chosen = on ? c.chosen.filter(p => p !== modelData.path) : c.chosen.concat([modelData.path])) : c.done([modelData.path])
                 Rectangle { anchors.fill: parent; radius: 8; color: f.on ? Theme.on : f.hovered ? Theme.fill2 : "transparent" }
                 FileFace { x: 8; size: 32; kind: f.modelData.kind; path: f.modelData.path; name: f.modelData.name; anchors.verticalCenter: parent.verticalCenter }

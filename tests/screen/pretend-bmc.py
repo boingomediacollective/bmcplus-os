@@ -47,6 +47,7 @@ if os.environ.get("BARE"):
     FILES, TRASH, STATS = [], [], []
 LOCK = threading.Lock()
 SENT = {}
+KEPT = {}   # pictures and scripts that were added
 
 
 class Bmc(http.server.BaseHTTPRequestHandler):
@@ -73,6 +74,7 @@ class Bmc(http.server.BaseHTTPRequestHandler):
                 return self.reply(200, dict(admin_watch_stats=STATS, admin_account_stats=[dict(accounts=41, watched_this_week=18)] if STATS else [dict(accounts=2, watched_this_week=0)], watching_now=12).get(path.split("/")[-1], []))
             if path.startswith("/rest/v1/"): return self.table(verb, path.split("/")[-1], q, body)
             if path.startswith("/storage/v1/object/sign/"): return self.reply(200, [dict(path=p, signedURL="/object/signed/" + p) for p in body["paths"]])
+            if path.startswith("/storage/v1/") and verb == "POST": KEPT[os.path.basename(path)] = raw
             if path.startswith("/storage/v1/"): return self.reply(200, raw if verb == "GET" else {"Key": path})
             if path == "/video/library": return self.library(verb, q, body, raw)
         self.reply(404, {"message": "no such thing"})
@@ -89,6 +91,7 @@ class Bmc(http.server.BaseHTTPRequestHandler):
 
     def art(self, path):
         folder = os.environ.get("ART", ""); file = os.path.join(folder, os.path.basename(path))
+        if os.path.basename(path) in KEPT: return self.reply(200, KEPT[os.path.basename(path)], "image/jpeg")
         if not folder or not os.path.isfile(file): return self.reply(404, {})
         with open(file, "rb") as f: self.reply(200, f.read(), "image/jpeg")
 

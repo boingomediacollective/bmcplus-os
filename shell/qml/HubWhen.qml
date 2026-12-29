@@ -55,7 +55,7 @@ Column {
                         required property int index
                         readonly property int day: index - cal.lead + 1
                         readonly property bool on: w.at > 0 && new Date(cal.month.getFullYear(), cal.month.getMonth(), day).toDateString() === w.day.toDateString()
-                        enabled: day > 0; activeFocusOnTab: day > 0; width: 34; height: 32; label: day > 0 ? Qt.formatDate(new Date(cal.month.getFullYear(), cal.month.getMonth(), day), "MMMM d") : ""
+                        solid: true; enabled: day > 0; activeFocusOnTab: day > 0; width: 34; height: 32; label: day > 0 ? Qt.formatDate(new Date(cal.month.getFullYear(), cal.month.getMonth(), day), "MMMM d") : ""
                         onClicked: { w.set(d => d.setFullYear(cal.month.getFullYear(), cal.month.getMonth(), day)); cal.close() }
                         Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 7; color: b.on ? Theme.on : b.hovered && b.day > 0 ? Theme.fill2 : "transparent" }
                         T { text: b.day > 0 ? b.day : ""; anchors.centerIn: parent; color: b.on ? Theme.pickInk : Theme.ink }

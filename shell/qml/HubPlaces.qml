@@ -17,7 +17,7 @@ HubPageBody {
         const id = oneId
         if (id) HubData.ask("GET", "rest/v1/location_photos?select=*&order=position,created_at&location_id=eq." + id, null, (bad, v) => { if (!bad && id === oneId) { photos = v; HubData.sign(v.map(x => x.path)) } })
     }
-    readonly property var gallery: one ? [one.cover_path].concat(photos.map(x => x.path)).filter(x => x) : []
+    readonly property var gallery: one ? [one.cover_path].concat(photos.map(x => x.path)).filter((x, i, l) => x && l.indexOf(x) === i) : []
 
     // ---- All ----
     HubHead { visible: !p.one; title: "Locations"; Btn { height: 38; label: "Add a location"; main: true; onClicked: p.app.edit("place") } }
