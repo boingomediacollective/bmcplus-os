@@ -7,5 +7,6 @@
   "BraveTalkDisabled": true,
   "MetricsReportingEnabled": false,
   "DefaultBrowserSettingEnabled": false,
-  "BackgroundModeEnabled": false
+  "BackgroundModeEnabled": false,
+  "DiskCacheSize": 67108864
 }
