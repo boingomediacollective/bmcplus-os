@@ -7,6 +7,7 @@
 #include "files.h"
 #include "glow.h"
 #include "glyphs.h"
+#include "hub.h"
 #include "network.h"
 #include "programs.h"
 #include "session.h"
@@ -49,6 +50,7 @@ int main(int argc, char **argv)
     programs.connectWindows();
     Drives drives;
     Capture capture;
+    Hub hub(&session);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Account", &account);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Sys", &system);
@@ -59,6 +61,7 @@ int main(int argc, char **argv)
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Programs", &programs);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Capture", &capture);
+    qmlRegisterSingletonInstance("BMC.System", 1, 0, "Hub", &hub);
     qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");
 
     QQmlApplicationEngine engine;

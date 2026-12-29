@@ -59,7 +59,7 @@ QtObject {
     // `page` is the app's own file, such as "HubApp.qml", and `size` its window: [width, height, least width].
     // `later` says plainly what a not-yet-built app will do and when it comes.
     readonly property var apps: [
-        { id: "hub", name: "BMC Hub", group: 0, later: "Runs bmcplus.tv from your desktop: uploads, lives, scripts and shows.", when: "Arrives in stage 4" },
+        { id: "hub", name: "BMC Hub", group: 0, page: "HubApp.qml", size: [1120, 700, 780] },
         { id: "files", name: "Files", group: 0 },
         { id: "toolbox", name: "BMC+ Toolbox", group: 0, later: "Installs apps and controls power and motion.", when: "Arrives in stage 5" },
         { id: "settings", name: "Settings", group: 0 },
