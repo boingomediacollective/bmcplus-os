@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs Windows programs. Each one gets a space of its own: a separate C: drive under ~/.local/share/bmcplus/windows.
+# Runs Windows programs. Each one gets a space of its own: a separate C: drive under ROOT/windows.
 #   windows run FILE           opens an .exe, .msi or .bat and picks its space
 #   windows open SPACE FILE    starts a program that is installed in a space (used by the entries below)
 #   windows remove ENTRY       takes away an installed program, and its space when nothing else is in it
@@ -13,8 +13,12 @@ trap '' PIPE
 WINE=${BMC_WINE:-/usr/lib/bmcplus/wine}
 FRESH=${BMC_WINDOWS_START:-/usr/lib/bmcplus/windows-start}
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}
-SPACES=$DATA/bmcplus/windows
-NOTES=$DATA/bmcplus/windows-notes
+# Big things live in the roomy folder: unused space on the USB stick, or a normal folder on an installed laptop.
+# It is ready a few seconds after bmcOS starts.
+if [ -d /run/bmcplus ]; then for _ in {1..40}; do [ -e /run/bmcplus/space ] && break; sleep .5; done; fi
+ROOT=/var/lib/bmcplus/space; [ -w "$ROOT" ] || ROOT=$DATA/bmcplus
+SPACES=$ROOT/windows
+NOTES=$ROOT/windows-notes
 ENTRIES=$DATA/applications
 SELF=$(readlink -f "$0")
 
@@ -54,7 +58,7 @@ box() {
 		--ro-bind /usr /usr --ro-bind /etc /etc --symlink usr/lib /lib --symlink usr/lib64 /lib64 --symlink usr/bin /bin --symlink usr/sbin /sbin
 		--proc /proc --dev-bind /dev /dev --ro-bind /sys /sys --bind "$NOTES/$space.tmp" /tmp --tmpfs /run --tmpfs /home --dir "$HOME"
 		--bind "$SPACES/$space" "$SPACES/$space" --bind "$DATA/Trash" "$DATA/Trash" --ro-bind-try /run/systemd/resolve /run/systemd/resolve
-		--bind-try /run/media /run/media --bind-try /media /media --ro-bind-try /tmp/.X11-unix /tmp/.X11-unix
+		--ro-bind-try /var/cache/fontconfig /var/cache/fontconfig --bind-try /run/media /run/media --bind-try /media /media --ro-bind-try /tmp/.X11-unix /tmp/.X11-unix
 		--unsetenv DBUS_SESSION_BUS_ADDRESS --unsetenv WAYLAND_DISPLAY)
 	for f in "${FOLDERS[@]}"; do [ -L "$HOME/$f" ] || a+=(--bind-try "$HOME/$f" "$HOME/$f"); done
 	[ -n "${XDG_RUNTIME_DIR:-}" ] && a+=(--ro-bind-try "$XDG_RUNTIME_DIR/pulse" "$XDG_RUNTIME_DIR/pulse")
@@ -122,7 +126,7 @@ keep() {
 		[ -e "$ENTRIES/$id.desktop" ] && [ ! "$from" -nt "$ENTRIES/$id.desktop" ] && continue
 		icon=$(value "$from" Icon); best=/usr/share/bmcplus/icons/program.png
 		for f in 256x256 128x128 64x64 48x48 32x32 16x16; do
-			[ -n "$icon" ] && [ -e "$at/menu/icons/hicolor/$f/apps/$icon.png" ] && { best=$at/menu/icons/hicolor/$f/apps/$icon.png; break; }
+			[ -n "$icon" ] && [ -e "$at/menu/icons/hicolor/$f/apps/$icon.png" ] && { mkdir -p "$DATA/icons/bmcwin"; best=$DATA/icons/bmcwin/$id.png; cp -f "$at/menu/icons/hicolor/$f/apps/$icon.png" "$best"; break; }
 		done
 		[ -e "$ENTRIES/$id.desktop" ] && new=0 || new=1
 		sed -n '/^Exec=/{s/^Exec=.* wine "/"/; s/^Exec=wine "/"/; p; q}' "$from" > "$NOTES/entries/$id"
@@ -182,10 +186,10 @@ remove)
 		if [ -n "$key" ]; then box "$space" "$WINELOADER" uninstaller --remove "$key" >/dev/null 2>&1; else box "$space" "$WINELOADER" uninstaller >/dev/null 2>&1; fi
 		box "$space" "$WINESERVER" -w
 		[ -e "$NOTES/entries/$id" ] && find "$SPACES/$space/menu/applications" "$SPACES/$space/menu/desktop" -name "$name.desktop" | grep -q . && exit 1
-		rm -f "$ENTRIES/$id.desktop" "$NOTES/entries/$id"
+		rm -f "$ENTRIES/$id.desktop" "$NOTES/entries/$id" "$DATA/icons/bmcwin/$id.png"
 	else
 		box "$space" "$WINESERVER" -k; box "$space" "$WINESERVER" -w
-		entries_of "$space" | while IFS= read -r f; do rm -f "$f"; done
+		entries_of "$space" | while IFS= read -r f; do rm -f "$f" "$DATA/icons/bmcwin/$(basename "$f" .desktop).png"; done
 		rm -rf "${SPACES:?}/$space" "${NOTES:?}/$space".* "$NOTES/entries/bmcwin-$space-"*
 	fi
 	echo "removed $id" ;;

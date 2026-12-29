@@ -12,9 +12,11 @@
 using namespace Qt::StringLiterals;
 
 namespace {
-QString spaces()
+// The same place image/parts/windows uses: the roomy folder when there is one.
+QString root()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/bmcplus/windows/"_s;
+    const QString roomy = u"/var/lib/bmcplus/space"_s;
+    return QFileInfo(roomy).isWritable() ? roomy : QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/bmcplus"_s;
 }
 }
 
@@ -68,7 +70,7 @@ void Windows::run(const QString &path)
         return void(Q_EMIT failed(name, tr("This version of bmcOS can’t open Windows programs.")));
     if (const QString why = problemWith(path); !why.isEmpty())
         return void(Q_EMIT failed(name, why));
-    if (!m_trusted.contains(markOf(path)) && !f.canonicalFilePath().startsWith(spaces()))
+    if (!m_trusted.contains(markOf(path)) && !f.canonicalFilePath().startsWith(root() + u"/windows/"))
         return void(Q_EMIT ask(path, name));
     go({u"run"_s, f.canonicalFilePath()}, name);
 }
@@ -94,7 +96,7 @@ void Windows::stopAll()
 
 QString Windows::room() const
 {
-    return QLocale().formattedDataSize(QStorageInfo(QDir::homePath()).bytesAvailable(), 1, QLocale::DataSizeTraditionalFormat);
+    return QLocale().formattedDataSize(qMax<qint64>(0, QStorageInfo(QDir(root()).exists() ? root() : QDir::homePath()).bytesAvailable()), 1, QLocale::DataSizeTraditionalFormat);
 }
 
 void Windows::go(const QStringList &words, const QString &name, const QString &id)

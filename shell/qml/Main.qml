@@ -234,7 +234,7 @@ Parts {
         Ask {
             shown: trust.visible; title: "Open " + trust.name + "?"; yes: "Open"
             body: "Only open Windows programs from people or companies you trust. It can change files in your Desktop, Documents, Downloads, Music, Pictures and Videos, but not the rest of bmcOS. Not every Windows program works here."
-                + (Sys.fromUsb && trust.visible ? "\n\nYou’re running from the USB, so programs are kept in memory. There is room for about " + Windows.room() + ", and they’re gone when you turn the laptop off." : "")
+                + (Sys.fromUsb && trust.visible ? "\n\nYou’re running from the USB, so anything you install is gone when you turn the laptop off. There is room for about " + Windows.room() + "." : "")
             onAnswered: ok => { const p = trust.path; trust.path = ""; if (ok) Windows.trust(p) }
         }
     }
