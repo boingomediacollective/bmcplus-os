@@ -1,0 +1,65 @@
+#include "glyphs.h"
+#include <QHash>
+#include <QPainter>
+#include <QSvgRenderer>
+
+using namespace Qt::StringLiterals;
+
+namespace {
+const QHash<QString, QString> &shapes()
+{
+    static const QHash<QString, QString> s{
+        {u"search"_s, u"M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5"_s},
+        {u"bell"_s, u"M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"_s},
+        {u"wifi"_s, u"M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5h.01"_s},
+        {u"wifi-off"_s, u"M2 9a15 15 0 0 1 6-3.6M12 5a15 15 0 0 1 10 4M9 16a5 5 0 0 1 6 0M12 19.5h.01M4 3l16 18"_s},
+        {u"cable"_s, u"M4 5h16v10H4zM9 19h6M12 15v4"_s},
+        {u"sound"_s, u"M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"_s},
+        {u"mute"_s, u"M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5"_s},
+        {u"sun"_s, u"M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19"_s},
+        {u"sliders"_s, u"M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"_s},
+        {u"grid"_s, u"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"_s},
+        {u"lock"_s, u"M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"_s},
+        {u"back"_s, u"M15 5l-7 7 7 7"_s},
+        {u"next"_s, u"M9 5l7 7-7 7"_s},
+        {u"restart"_s, u"M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4"_s},
+        {u"power"_s, u"M12 4v8M7 6.8a7.5 7.5 0 1 0 10 0"_s},
+        {u"sleep"_s, u"M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.500z"_s},
+        {u"minimize"_s, u"M6 18h12"_s},
+        {u"maximize"_s, u"M5 5h14v14H5z"_s},
+        {u"close"_s, u"M6 6l12 12M18 6L6 18"_s},
+        {u"plus"_s, u"M12 5v14M5 12h14"_s},
+        {u"check"_s, u"M5 12.5l4.500 4.500L19 7.500"_s},
+        {u"trash"_s, u"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"_s},
+        {u"erase"_s, u"M9 6h11v12H9l-6-6zM12.5 9.5l5 5M17.5 9.5l-5 5"_s},
+        {u"paint"_s, u"M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.6-1.600.3-2.800 2-2.800H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10zM7.5 11h.01M11 7.5h.01M15.5 8.5h.01"_s},
+        {u"dock"_s, u"M3 5h18v14H3zM7 15.500h10"_s},
+        {u"touchpad"_s, u"M4 5h16v14H4zM4 14h16M12 14v5"_s},
+        {u"keyboard"_s, u"M3 7h18v11H3zM7 11h.01M11 11h.01M15 11h.01M8 14.500h8"_s},
+        {u"info"_s, u"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01"_s},
+        {u"clock"_s, u"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"_s},
+        {u"usb"_s, u"M9 9h6v11H9zM10 4h4v5h-4z"_s},
+        {u"plug"_s, u"M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"_s},
+    };
+    return s;
+}
+}
+
+bool Glyphs::has(const QString &name) { return shapes().contains(name); }
+
+QImage Glyphs::requestImage(const QString &id, QSize *size, const QSize &requested)
+{
+    const QString name = id.section(u'/', 0, 0), color = id.section(u'/', 1, 1);
+    const int side = requested.width() > 0 ? requested.width() : 24;
+    QImage img(side, side, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::transparent);
+    if (size)
+        *size = img.size();
+    const QString svg = u"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path fill=\"none\" stroke=\"#%1\" "
+                        "stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"%2\"/></svg>"_s
+                            .arg(color, shapes().value(name));
+    QSvgRenderer r(svg.toUtf8());
+    QPainter p(&img);
+    r.render(&p);
+    return img;
+}

@@ -1,0 +1,4 @@
+{
+    "KPlugin": { "Id": "tv.bmcplus.titlebar", "Name": "BMC+", "Description": "BMC+ OS window title bar" },
+    "org.kde.kdecoration3": { "blur": false, "kcmodule": false }
+}

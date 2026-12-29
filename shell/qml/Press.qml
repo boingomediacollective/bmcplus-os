@@ -1,0 +1,29 @@
+import QtQuick
+// Anything that can be clicked: mouse, keyboard and screen reader behave the same everywhere.
+FocusScope {
+    id: p
+    property string label
+    property bool hovered: hover.hovered
+    property bool down: tap.pressed
+    property real radius: 7
+    property bool ringInside: false
+    signal clicked()
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: label
+    Accessible.onPressAction: clicked()
+    Keys.onReturnPressed: clicked()
+    Keys.onEnterPressed: clicked()
+    Keys.onSpacePressed: clicked()
+    property bool byKey: false
+    Keys.onPressed: e => { byKey = true; e.accepted = false }
+    onActiveFocusChanged: byKey = activeFocus && (Qt.platform.os !== "") && !tap.pressed && !hover.hovered
+    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+    TapHandler { id: tap; onTapped: p.clicked() }
+    Rectangle {
+        visible: p.activeFocus && p.byKey
+        anchors.fill: parent; anchors.margins: p.ringInside ? 1 : -3
+        radius: p.radius + (p.ringInside ? 0 : 3); color: "transparent"
+        border.width: 2; border.color: Theme.focus; z: 9
+    }
+}

@@ -1,0 +1,154 @@
+#include "desk.h"
+#include <KGlobalAccel>
+#include <KIdleTime>
+#include <KWindowEffects>
+#include <QAction>
+#include <QDBusConnection>
+#include <QDBusInterface>
+#include <QDBusMessage>
+#include <QDBusPendingCall>
+#include <QDBusReply>
+#include <QIcon>
+#include <QUrl>
+#include <QPainterPath>
+#include <QRegion>
+#include <QSettings>
+
+using namespace Qt::StringLiterals;
+
+namespace {
+const QString kKWin = u"org.kde.KWin"_s;
+const QString kDevice = u"org.kde.KWin.InputDevice"_s;
+
+QDBusMessage kwinCall(const QString &path, const QString &iface, const QString &method)
+{
+    return QDBusMessage::createMethodCall(kKWin, path, iface, method);
+}
+}
+
+Desk::Desk(QObject *parent) : QObject(parent)
+{
+    if (preview())
+        return;
+    auto bus = QDBusConnection::sessionBus();
+    bus.registerService(u"tv.bmcplus.Shell"_s);
+    bus.registerObject(u"/Shell"_s, this, QDBusConnection::ExportScriptableSlots);
+    shortcut(u"lock"_s, tr("Lock"), {Qt::META | Qt::Key_L});
+    shortcut(u"search"_s, tr("Search"), {Qt::META | Qt::Key_S, Qt::META | Qt::Key_Q});
+    shortcut(u"settings"_s, tr("Settings"), {Qt::META | Qt::Key_I});
+    shortcut(u"files"_s, tr("Files"), {Qt::META | Qt::Key_E});
+    shortcut(u"notifications"_s, tr("Notifications"), {Qt::META | Qt::Key_N, Qt::META | Qt::Key_A});
+    shortcut(u"power"_s, tr("Power options"), {Qt::META | Qt::Key_X});
+    shortcut(u"volume-up"_s, tr("Louder"), {Qt::Key_VolumeUp});
+    shortcut(u"volume-down"_s, tr("Quieter"), {Qt::Key_VolumeDown});
+    shortcut(u"mute"_s, tr("Mute"), {Qt::Key_VolumeMute});
+    shortcut(u"brighter"_s, tr("Brighter"), {Qt::Key_MonBrightnessUp});
+    shortcut(u"dimmer"_s, tr("Dimmer"), {Qt::Key_MonBrightnessDown});
+    connect(KIdleTime::instance(), &KIdleTime::timeoutReached, this, [this](int id) {
+        if (id == m_idleId)
+            Q_EMIT idle();
+    });
+}
+
+QString Desk::brand() const
+{
+    return u"file://"_s + qEnvironmentVariable("BMC_BRAND", u"/usr/share/bmcplus"_s);
+}
+
+void Desk::shortcut(const QString &name, const QString &label, const QList<QKeySequence> &keys)
+{
+    auto *a = new QAction(label, this);
+    a->setObjectName(name);
+    connect(a, &QAction::triggered, this, [this, name] { Q_EMIT action(name); });
+    KGlobalAccel::self()->setShortcut(a, keys, KGlobalAccel::NoAutoloading);
+}
+
+void Desk::blur(QWindow *window, qreal x, qreal y, qreal w, qreal h, qreal radius)
+{
+    if (!window)
+        return;
+    if (w <= 0 || h <= 0) {
+        KWindowEffects::enableBlurBehind(window, false);
+        return;
+    }
+    QPainterPath path;
+    path.addRoundedRect(QRectF(x, y, w, h), radius, radius);
+    KWindowEffects::enableBlurBehind(window, true, QRegion(path.toFillPolygon().toPolygon()));
+}
+
+void Desk::windowIcon(QWindow *window, const QString &file)
+{
+    if (window)
+        window->setIcon(QIcon(QUrl(file).toLocalFile()));
+}
+
+void Desk::lockAfter(int minutes)
+{
+    if (preview())
+        return;
+    if (m_idleId >= 0)
+        KIdleTime::instance()->removeIdleTimeout(m_idleId);
+    m_idleId = minutes > 0 ? KIdleTime::instance()->addIdleTimeout(minutes * 60 * 1000) : -1;
+}
+
+void Desk::showDesktop()
+{
+    auto m = QDBusMessage::createMethodCall(u"org.kde.kglobalaccel"_s, u"/component/kwin"_s,
+                                            u"org.kde.kglobalaccel.Component"_s, u"invokeShortcut"_s);
+    m << u"Show Desktop"_s;
+    QDBusConnection::sessionBus().asyncCall(m);
+}
+
+void Desk::overview()
+{
+    auto m = QDBusMessage::createMethodCall(u"org.kde.kglobalaccel"_s, u"/component/kwin"_s,
+                                            u"org.kde.kglobalaccel.Component"_s, u"invokeShortcut"_s);
+    m << u"Overview"_s;
+    QDBusConnection::sessionBus().asyncCall(m);
+}
+
+QStringList Desk::touchpads() const
+{
+    QDBusInterface all(kKWin, u"/org/kde/KWin/InputDevice"_s, u"org.kde.KWin.InputDeviceManager"_s);
+    QStringList out;
+    for (const QString &name : all.property("devicesSysNames").toStringList()) {
+        const QString path = u"/org/kde/KWin/InputDevice/"_s + name;
+        if (QDBusInterface(kKWin, path, kDevice).property("touchpad").toBool())
+            out << path;
+    }
+    return out;
+}
+
+QVariant Desk::touchpad(const QString &property) const
+{
+    const QStringList pads = touchpads();
+    return pads.isEmpty() ? QVariant() : QDBusInterface(kKWin, pads.first(), kDevice).property(property.toLatin1());
+}
+
+void Desk::setTouchpad(const QString &property, const QVariant &value)
+{
+    for (const QString &path : touchpads())
+        QDBusInterface(kKWin, path, kDevice).setProperty(property.toLatin1(), value);
+}
+
+void Desk::save(const QString &key, const QVariant &value) { QSettings().setValue(key, value); }
+
+QVariant Desk::load(const QString &key, const QVariant &fallback) const
+{
+    const QVariant v = QSettings().value(key, fallback);
+    // The settings file stores everything as text, so give back the type that was asked for.
+    QVariant out = v;
+    if (fallback.isValid() && out.metaType() != fallback.metaType() && fallback.typeId() != QMetaType::QVariantList)
+        out.convert(fallback.metaType());
+    return out;
+}
+
+void Desk::titleBars(const QString &look)
+{
+    if (preview())
+        return;
+    QSettings s(QSettings::IniFormat, QSettings::UserScope, u"BMC"_s, u"titlebar"_s);
+    s.setValue(u"look"_s, look);
+    s.sync();
+    QDBusConnection::sessionBus().asyncCall(kwinCall(u"/KWin"_s, u"org.kde.KWin"_s, u"reconfigure"_s));
+}

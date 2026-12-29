@@ -1,0 +1,128 @@
+#include "files.h"
+#include <QDateTime>
+#include <QStandardPaths>
+#include <QTextStream>
+#include <QUrl>
+
+using namespace Qt::StringLiterals;
+
+Files::Files(QObject *parent, const QString &desktop, const QString &trash)
+    : QObject(parent)
+    , m_desktop(desktop.isEmpty() ? QDir::homePath() + u"/Desktop"_s : desktop)
+    , m_trash(trash.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/Trash"_s : trash)
+{
+    m_desktop.mkpath(u"."_s);
+    m_trash.mkpath(u"files"_s);
+    m_trash.mkpath(u"info"_s);
+    m_watch.addPaths({m_desktop.path(), m_trash.filePath(u"files"_s)});
+    connect(&m_watch, &QFileSystemWatcher::directoryChanged, this, &Files::changed);
+}
+
+bool Files::plain(const QString &name)
+{
+    return !name.isEmpty() && name != u"." && name != u".." && !name.contains(u'/') && !name.contains(QChar(0));
+}
+
+QString Files::freeName(const QDir &dir, const QString &name)
+{
+    if (!dir.exists(name))
+        return name;
+    const QFileInfo f(name);
+    const QString tail = f.completeSuffix().isEmpty() ? QString() : u'.' + f.completeSuffix();
+    for (int i = 2;; ++i)
+        if (const QString n = u"%1 %2%3"_s.arg(f.baseName()).arg(i).arg(tail); !dir.exists(n))
+            return n;
+}
+
+QVariantList Files::items() const
+{
+    QVariantList out;
+    for (const QFileInfo &f : m_desktop.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot, QDir::DirsFirst | QDir::Name))
+        out << QVariantMap{{u"name"_s, f.fileName()}, {u"folder"_s, f.isDir()}};
+    return out;
+}
+
+QVariantList Files::trashed() const
+{
+    QVariantList out;
+    const QDir files(m_trash.filePath(u"files"_s));
+    for (const QFileInfo &f : files.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot, QDir::Time))
+        out << QVariantMap{{u"name"_s, f.fileName()}, {u"folder"_s, f.isDir()}};
+    return out;
+}
+
+QString Files::newFolder()
+{
+    const QString name = freeName(m_desktop, tr("New folder"));
+    if (!m_desktop.mkdir(name))
+        return {};
+    Q_EMIT changed();
+    return name;
+}
+
+QString Files::rename(const QString &from, const QString &raw)
+{
+    const QString to = raw.trimmed();
+    if (to == from)
+        return {};
+    if (!plain(to) || !plain(from))
+        return tr("A name can’t be empty or contain /.");
+    if (to.toUtf8().size() > 255)
+        return tr("That name is too long.");
+    if (m_desktop.exists(to))
+        return tr("There is already something called %1.").arg(to);
+    if (!m_desktop.rename(from, to))
+        return tr("Couldn’t rename it.");
+    Q_EMIT changed();
+    return {};
+}
+
+bool Files::moveToTrash(const QString &name)
+{
+    if (!plain(name) || !m_desktop.exists(name))
+        return false;
+    const QString spot = freeName(QDir(m_trash.filePath(u"files"_s)), name);
+    QFile info(m_trash.filePath(u"info/"_s + spot + u".trashinfo"_s));
+    if (!info.open(QIODevice::WriteOnly))
+        return false;
+    QTextStream(&info) << "[Trash Info]\nPath=" << QUrl::toPercentEncoding(m_desktop.absoluteFilePath(name), "/")
+                       << "\nDeletionDate=" << QDateTime::currentDateTime().toString(u"yyyy-MM-ddTHH:mm:ss"_s) << '\n';
+    info.close();
+    if (!QFile::rename(m_desktop.absoluteFilePath(name), m_trash.filePath(u"files/"_s + spot))) {
+        info.remove();
+        return false;
+    }
+    Q_EMIT changed();
+    return true;
+}
+
+bool Files::putBack(const QString &name)
+{
+    if (!plain(name))
+        return false;
+    // Everything on this desktop goes back to the desktop, under its first name.
+    QFile info(m_trash.filePath(u"info/"_s + name + u".trashinfo"_s));
+    QString first = name;
+    if (info.open(QIODevice::ReadOnly))
+        for (const QByteArray &line : info.readAll().split('\n'))
+            if (line.startsWith("Path="))
+                first = QFileInfo(QUrl::fromPercentEncoding(line.mid(5))).fileName();
+    if (!plain(first))
+        first = name;
+    if (!QFile::rename(m_trash.filePath(u"files/"_s + name), m_desktop.absoluteFilePath(freeName(m_desktop, first))))
+        return false;
+    info.close();
+    info.remove();
+    Q_EMIT changed();
+    return true;
+}
+
+void Files::emptyTrash()
+{
+    for (const QString &part : {u"files"_s, u"info"_s}) {
+        QDir(m_trash.filePath(part)).removeRecursively();
+        m_trash.mkpath(part);
+    }
+    m_watch.addPath(m_trash.filePath(u"files"_s));
+    Q_EMIT changed();
+}

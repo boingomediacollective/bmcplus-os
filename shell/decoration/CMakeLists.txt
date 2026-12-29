@@ -1,0 +1,5 @@
+find_package(KDecoration3 6 REQUIRED)
+add_library(tv.bmcplus.titlebar MODULE titlebar.cpp)
+target_link_libraries(tv.bmcplus.titlebar PRIVATE KDecoration3::KDecoration Qt6::Gui Qt6::Core KF6::CoreAddons)
+set_target_properties(tv.bmcplus.titlebar PROPERTIES PREFIX "")
+install(TARGETS tv.bmcplus.titlebar DESTINATION ${CMAKE_INSTALL_LIBDIR}/qt6/plugins/org.kde.kdecoration3)
