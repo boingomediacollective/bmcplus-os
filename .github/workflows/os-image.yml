@@ -36,9 +36,9 @@ jobs:
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          (cd shots && zip -q ../pictures.zip *.png *.txt) || true
+          (cd shots && zip -q "../pictures-${GITHUB_REF_NAME##*/}.zip" *.png *.txt) || true
           gh release view test-pictures >/dev/null 2>&1 || gh release create test-pictures --draft --title "Test pictures" --notes "Screens from the last start in a virtual laptop. Not a version of bmcOS."
-          gh release upload test-pictures pictures.zip --clobber
+          gh release upload test-pictures "pictures-${GITHUB_REF_NAME##*/}.zip" --clobber
       - name: Share it
         if: startsWith(github.ref, 'refs/tags/os-') || inputs.publish
         env: { GH_TOKEN: "${{ github.token }}" }

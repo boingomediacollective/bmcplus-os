@@ -2,7 +2,7 @@
 # Runs the shell on a pretend screen and drives it like a person would, for quick looks and tests.
 # The window manager here is sway, because KWin needs a graphics device; tests/boot runs the real thing.
 #   session.sh WIDTH HEIGHT SCALE < commands
-# Commands: double X Y | click X Y [right] | move X Y | scroll N | drag X1 Y1 X2 Y2 [picture before letting go] | key [ctrl+]NAME | type TEXT | wait SECONDS | shot FILE
+# Commands: double X Y | click X Y [right] | move X Y | scroll N | drag X1 Y1 X2 Y2 [picture before letting go] | key [ctrl+]NAME | type TEXT | ctrl down|up | wait SECONDS | shot FILE
 set -u
 W=$1 H=$2 SCALE=$3; HERE=$(cd "$(dirname "$0")"; pwd); OUT=${OUT:-/work}
 if [ "$HERE/poke.c" -nt "$OUT/hand" ]; then
