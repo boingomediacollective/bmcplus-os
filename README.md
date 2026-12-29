@@ -19,4 +19,4 @@ Start it in a virtual laptop and take pictures:
 
 The "bmcOS image" workflow does both. Run it with "Share it as a release" ticked to publish the version in `VERSION` for the USB maker app.
 
-Sign-in uses a built-in test account. Nothing here connects to live BMC+ accounts.
+`shell/src/session.*` is the one connection to BMC+ accounts. Set `BMC_API=http://127.0.0.1:PORT` to use a pretend one while testing. Pieces that add packages or system files go in `image/parts/`.

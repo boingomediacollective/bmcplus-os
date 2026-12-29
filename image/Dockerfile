@@ -12,7 +12,7 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
 FROM tools AS build
 COPY branding /src/branding
 RUN python3 /src/branding/build.py /brand
-COPY tests/test_core.cpp /src/tests/
+COPY tests/test_*.cpp /src/tests/
 COPY shell /src/shell
 RUN cmake -S /src/shell -B /b -G Ninja -DCMAKE_INSTALL_PREFIX=/usr && ninja -C /b && \
     QT_QPA_PLATFORM=offscreen ctest --test-dir /b --output-on-failure && DESTDIR=/out ninja -C /b install
@@ -24,7 +24,8 @@ RUN printf 'path-exclude=/usr/share/doc/*\npath-include=/usr/share/doc/*/copyrig
     printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d && \
     mkdir -p /etc/initramfs-tools/conf.d && printf 'MODULES=list\nCOMPRESS=zstd\nCOMPRESSLEVEL=12\nRESUME=none\n' > /etc/initramfs-tools/conf.d/bmcplus
 COPY image/packages.txt /tmp/
-RUN apt-get update -qq && grep -v '^#' /tmp/packages.txt | xargs apt-get install -y --no-install-recommends > /tmp/apt.log 2>&1 || (tail -40 /tmp/apt.log; false)
+COPY image/parts/ /tmp/parts/
+RUN apt-get update -qq && cat /tmp/packages.txt $(find /tmp/parts -name packages.txt | sort) | grep -v '^#' | xargs apt-get install -y --no-install-recommends > /tmp/apt.log 2>&1 || (tail -40 /tmp/apt.log; false)
 
 # Brave comes straight from Brave. BRAVE=0 leaves it out, for test images made where its site can't be reached.
 ARG BRAVE=1
@@ -39,4 +40,8 @@ COPY --from=build /out/usr/ /usr/
 COPY --from=build /brand/ /usr/share/bmcplus/
 ARG BMC_VERSION=0.1.1
 COPY image/setup.sh /tmp/
+# Each folder in image/parts is one piece: packages.txt, files/ and setup.sh, all optional.
+COPY image/parts/ /tmp/parts/
+RUN for p in /tmp/parts/*/; do [ ! -d "$p/files" ] || cp -a --no-preserve=ownership "$p/files/." /; done; \
+    for s in /tmp/parts/*/setup.sh; do [ ! -e "$s" ] || (cd "$(dirname "$s")" && sh -e ./setup.sh) || exit 1; done
 RUN BMC_VERSION=$BMC_VERSION sh /tmp/setup.sh && rm -rf /tmp/* /var/tmp/*

@@ -89,6 +89,7 @@ int main(int argc, char **argv)
             while ((q = strchr(s, '+'))) { *q = 0; m |= !strcmp(s, "shift") ? 1 : !strcmp(s, "ctrl") ? 4 : !strcmp(s, "alt") ? 8 : 64; s = q + 1; }
             stroke(xkb_keysym_from_name(s, 0), m); nap(.2);
         } else if (!strcmp(w[0], "shot")) { char c[600]; snprintf(c, sizeof c, "grim '%s'", w[1]); nap(0); if (system(c)) fprintf(stderr, "no picture\n"); }
+        else if (!strcmp(w[0], "ctrl")) { int on = !strcmp(w[1], "down"); zwp_virtual_keyboard_v1_key(k, now(), 29, on); zwp_virtual_keyboard_v1_modifiers(k, on ? 4 : 0, 0, 0, 0); nap(.15); }
         else fprintf(stderr, "unknown: %s\n", all);
     }
     return 0;

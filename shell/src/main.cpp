@@ -9,6 +9,7 @@
 #include "glyphs.h"
 #include "network.h"
 #include "programs.h"
+#include "session.h"
 #include "system.h"
 #include <QFontDatabase>
 #include <QGuiApplication>
@@ -38,6 +39,7 @@ int main(int argc, char **argv)
     app.setFont(font);
 
     Account account;
+    Session session;
     System system;
     Network network;
     Audio audio;
@@ -48,6 +50,7 @@ int main(int argc, char **argv)
     Drives drives;
     Capture capture;
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Account", &account);
+    qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Sys", &system);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Net", &network);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Audio", &audio);
