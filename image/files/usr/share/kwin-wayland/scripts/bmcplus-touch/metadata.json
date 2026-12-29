@@ -1,0 +1,6 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": { "Id": "bmcplus-touch", "Name": "BMC+ touchpad", "Description": "Three-finger swipes", "EnabledByDefault": true, "License": "Proprietary" },
+    "X-Plasma-API": "declarativescript",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

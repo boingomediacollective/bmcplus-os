@@ -61,6 +61,8 @@ def pictures():
         if name in SHIPPED:
             box = (round(i * cell), 0, round((i + 1) * cell), sheet.height)
             sheet.crop(box).resize((192, 192), Image.LANCZOS).save(icons / f"{name}.png")
+    for f in (HERE / "icons/metal").glob("*.webp"):
+        Image.open(f).save(icons / f"{f.stem}.png")
     for f in (HERE / "icons").glob("*.svg"):
         svg(f, 160).save(icons / f"{f.stem}.png")
     art = folder("art")
@@ -74,6 +76,7 @@ def pictures():
     dark = Image.new("RGBA", svg(HERE / "logo/bmc-plus.svg", 480).size, (11, 42, 110, 255))
     dark.putalpha(svg(HERE / "logo/bmc-plus.svg", 480).getchannel("A"))
     dark.save(logo / "bmc-plus-ink.png")
+    svg(HERE / "logo/bmc-plus-white.svg", 416).save(logo / "bmc-plus-white.png")
     platinum(760).save(logo / "platinum.png")
     fonts = folder("fonts")
     for f in (HERE / "fonts").iterdir():

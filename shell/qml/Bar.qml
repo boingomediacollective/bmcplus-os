@@ -30,6 +30,15 @@ Glass {
     Row {
         anchors { right: parent.right; rightMargin: 8 } height: parent.height; spacing: 4
         Tab {
+            visible: Capture.recording || Capture.finishing
+            label: Capture.finishing ? "Saving the recording" : "Stop recording"; width: rr.implicitWidth + 20; onClicked: if (Capture.recording) Capture.stopRecording()
+            Row {
+                id: rr; anchors.centerIn: parent; spacing: 8
+                Rectangle { width: 10; height: 10; radius: Capture.recording ? 5 : 2; color: "#ff3448"; anchors.verticalCenter: parent.verticalCenter }
+                T { text: Capture.finishing ? "Saving…" : Math.floor(Capture.seconds / 60) + ":" + ("0" + Capture.seconds % 60).slice(-2); font.weight: Font.Medium }
+            }
+        }
+        Tab {
             id: pw
             readonly property var names: ({ auto: "Automatic", edit: "Edit", render: "Render", live: "Live", quiet: "Quiet" })
             label: "Power: " + names[Sys.mode]; width: pr.implicitWidth + 20; open: Shell.pane === "power"; onClicked: Shell.toggle("power")

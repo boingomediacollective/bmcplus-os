@@ -6,7 +6,7 @@ Item {
     property string app
     property int size: 50
     property bool bare: false
-    readonly property bool ours: ["hub", "files", "toolbox", "settings", "shared", "trash"].includes(app)
+    readonly property bool ours: ["hub", "files", "toolbox", "settings", "shared", "trash", "text", "photos", "player", "calc", "terminal", "recorder"].includes(app)
     width: size; height: size
     Rectangle {
         visible: a.ours && !a.bare

@@ -1,4 +1,5 @@
 import QtQuick
+import BMC.System
 // The dock itself. Its window (or the setup preview) decides where it sits.
 Glass {
     id: dock
@@ -17,7 +18,7 @@ Glass {
         }
         return out
     }
-    property int openCount: Shell.openApps.count
+    property var openCount: [Shell.openApps.count, Programs.open]
     readonly property int icon: Math.round(50 * unit)
     radius: 20 * unit
     live: !preview

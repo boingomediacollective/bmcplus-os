@@ -74,6 +74,7 @@ int main(int argc, char **argv)
         if (!n || w[0][0] == '#') continue;
         if (!strcmp(w[0], "wait")) nap(atof(w[1]));
         else if (!strcmp(w[0], "move")) { move(atoi(w[1]), atoi(w[2])); nap(.15); }
+        else if (!strcmp(w[0], "double")) { move(atoi(w[1]), atoi(w[2])); for (int i = 0; i < 2; i++) { button(0x110, 1); nap(.03); button(0x110, 0); nap(.08); } nap(.3); }
         else if (!strcmp(w[0], "click")) { int b = n > 3 ? 0x111 : 0x110; move(atoi(w[1]), atoi(w[2])); button(b, 1); button(b, 0); nap(.35); }
         else if (!strcmp(w[0], "scroll")) { zwlr_virtual_pointer_v1_axis(p, now(), 0, wl_fixed_from_int(atoi(w[1]))); zwlr_virtual_pointer_v1_frame(p); nap(.3); }
         else if (!strcmp(w[0], "drag")) {

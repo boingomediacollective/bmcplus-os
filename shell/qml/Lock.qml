@@ -27,7 +27,10 @@ Item {
         else if (e.key === Qt.Key_Backspace) typed = typed.slice(0, -1)
     }
     Image { anchors.fill: parent; source: Theme.pic("art/welcome.jpg"); sourceSize.width: 1920; fillMode: Image.PreserveAspectCrop }
+    T { x: l.width * .061; y: l.height * .08; text: "Founders Edition"; font.pixelSize: 24; font.weight: Font.DemiBold; font.letterSpacing: -.4; color: "#f6f8fc" }
+    Image { source: Theme.pic("logo/bmc-plus-white.png"); width: 104; height: width * sourceSize.height / Math.max(1, sourceSize.width); mipmap: true; anchors { left: hi.left; bottom: hi.top; bottomMargin: 36 } }
     T {
+        id: hi
         x: l.width * .061; width: l.width * .5; anchors.verticalCenter: parent.verticalCenter
         text: "Welcome back,\n" + Account.displayName; elide: Text.ElideRight
         font.pixelSize: Math.min(76, l.width * .053); font.weight: Font.DemiBold; font.letterSpacing: -3; lineHeight: 1.02; color: "#f6f8fc"

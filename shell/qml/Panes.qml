@@ -1,4 +1,5 @@
 import QtQuick
+import QtMultimedia
 import BMC.System
 // Everything that drops from the top bar. Click outside or press Escape to close.
 Item {
@@ -128,12 +129,15 @@ Item {
             const q = query.text.trim().toLowerCase()
             const all = Shell.apps.map(a => ({ name: a.name, kind: "App", go: () => Shell.open(a.id) }))
                 .concat(find.pages.map(s => ({ name: s[0], kind: "Setting", go: () => Shell.open("settings", s[1]) })))
-                .concat(Files.items.map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", go: () => Shell.open("files") })))
+                .concat(Files.items.map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", go: () => Shell.openFile(f.path, f.kind) })))
+                .concat(q && seek.query ? seek.items.filter(f => !Files.items.some(d => d.path === f.path)).map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", go: () => Shell.openFile(f.path, f.kind) })) : [])
                 .concat([{ name: "Lock", kind: "Action", go: () => Shell.lock() }, { name: "Restart", kind: "Action", go: () => Sys.restart() }, { name: "Shut down", kind: "Action", go: () => Sys.powerOff() }])
             const hit = q ? all.filter(x => x.name.toLowerCase().includes(q)) : all.slice(0, 5)
             return hit.sort((a, b) => q ? (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) : 0).slice(0, 7)
         }
-        onShownChanged: if (shown) { query.text = ""; at = 0; query.forceActiveFocus() }
+        Browser { id: seek }
+        Timer { id: soon; interval: 250; onTriggered: seek.search(query.text) }
+        onShownChanged: if (!shown) seek.search(""); else { query.text = ""; at = 0; query.forceActiveFocus() }
         Item {
             width: parent.width; height: 26
             Glyph { name: "search"; size: 16; anchors.verticalCenter: parent.verticalCenter }
@@ -141,7 +145,7 @@ Item {
                 id: query
                 x: 26; width: parent.width - 26; anchors.verticalCenter: parent.verticalCenter; color: Theme.ink; font.family: "Geist"; font.pixelSize: 15; clip: true
                 Accessible.name: "Search apps, files and settings"
-                onTextChanged: find.at = 0
+                onTextChanged: { find.at = 0; soon.restart() }
                 Keys.onDownPressed: find.at = Math.min(find.at + 1, find.hits.length - 1)
                 Keys.onUpPressed: find.at = Math.max(find.at - 1, 0)
                 onAccepted: { const h = find.hits[find.at]; if (h) { Shell.pane = ""; h.go() } }
@@ -163,6 +167,38 @@ Item {
             }
         }
         T { visible: find.hits.length === 0; quiet: true; text: "Nothing matches. Try an app or a setting." }
+    }
+
+    Sheet {
+        id: rec
+        name: "record"; x: (parent.width - width) / 2; width: 400
+        property int screen: 0
+        MediaDevices { id: gear }
+        Head { text: "Capture"; bottomPadding: 10 }
+        Grid {
+            columns: 2; spacing: 8; bottomPadding: 6
+            component Take: Press {
+                property string icon
+                width: 180; height: 74; radius: 10
+                Rectangle { anchors.fill: parent; radius: 10; color: parent.hovered ? Theme.fill2 : Theme.fill }
+                Glyph { name: parent.icon; size: 22; anchors.horizontalCenter: parent.horizontalCenter; y: 14 }
+                T { text: parent.label; font.weight: Font.Medium; anchors.horizontalCenter: parent.horizontalCenter; y: 44 }
+            }
+            Take { icon: "crop"; label: "Part of the screen"; onClicked: Shell.capture("part") }
+            Take { icon: "desktop"; label: "Whole screen"; onClicked: Shell.capture("screen") }
+        }
+        T { text: "Recording"; quiet: true; topPadding: 8; bottomPadding: 2 }
+        Line { visible: Qt.application.screens.length > 1; first: true; title: "Screen"; Chips { options: Qt.application.screens.map((s, i) => ({ id: "" + i, name: "" + (i + 1) })); value: "" + rec.screen; onPicked: id => rec.screen = parseInt(id) } }
+        Line { first: true; title: "Computer sound"; Switch { label: "Computer sound"; on: Shell.recSound; onFlipped: v => Shell.recSound = v } }
+        Line { title: "Microphone"; info: gear.audioInputs.length ? "Kept on its own track." : "No microphone found."; Switch { visible: gear.audioInputs.length > 0; label: "Microphone"; on: Shell.recMic !== ""; onFlipped: v => Shell.recMic = v ? "default" : "" } }
+        Column {
+            width: parent.width; visible: Shell.recMic !== "" && gear.audioInputs.length > 1; bottomPadding: 6
+            Repeater { model: gear.audioInputs; MenuLine { required property var modelData; readonly property string own: "" + modelData.id; icon: Shell.recMic === own || (Shell.recMic === "default" && modelData.isDefault) ? "check" : "mic"; label: modelData.description; onClicked: Shell.recMic = own } }
+        }
+        Item {
+            width: parent.width; height: 52
+            Btn { big: true; main: true; width: parent.width; anchors.bottom: parent.bottom; enabled: !Capture.finishing; label: Capture.recording ? "Stop recording" : Capture.finishing ? "Saving…" : "Start recording"; onClicked: { Shell.recordScreen = rec.screen; Shell.capture("record") } }
+        }
     }
 
     Sheet {

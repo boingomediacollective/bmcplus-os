@@ -2,4 +2,5 @@
 Description=End the startup animation
 [Service]
 Type=oneshot
+ExecCondition=/usr/bin/test -s /run/bmcplus/desktop-ready
 ExecStart=-/usr/bin/plymouth quit --retain-splash

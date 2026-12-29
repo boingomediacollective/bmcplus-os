@@ -7,8 +7,9 @@ Item {
     readonly property real side: width - 264 - 16
     Timer { interval: 1000; running: d.visible; repeat: true; onTriggered: { const n = new Date(); if (n.getMinutes() !== d.now.getMinutes()) d.now = n } }
 
-    TapHandler { onTapped: { Shell.pane = ""; menu.visible = false; grid.chosen = "" } }
-    TapHandler { acceptedButtons: Qt.RightButton; onTapped: e => menu.show(e.position.x, e.position.y, "") }
+    property string hot
+    TapHandler { onTapped: { if (d.hot) return; Shell.pane = ""; menu.visible = false; grid.chosen = "" } }
+    TapHandler { acceptedButtons: Qt.RightButton; onTapped: e => { if (!d.hot) menu.show(e.position.x, e.position.y, "") } }
 
     readonly property var stack: {
         let y = 78, out = {}
@@ -91,11 +92,11 @@ Item {
                 required property var modelData
                 width: 96; height: 100
                 Rectangle { anchors.fill: parent; radius: 10; color: grid.chosen === it.modelData.name ? Qt.rgba(.13, .41, .92, .45) : hov.hovered ? Qt.rgba(1, 1, 1, .1) : "transparent" }
-                HoverHandler { id: hov }
-                TapHandler { onTapped: { grid.chosen = it.modelData.name; menu.visible = false } onDoubleTapped: Shell.open("files") }
+                HoverHandler { id: hov; onHoveredChanged: if (hovered) d.hot = it.modelData.name; else if (d.hot === it.modelData.name) d.hot = "" }
+                Component.onDestruction: if (d.hot === it.modelData.name) d.hot = ""
+                TapHandler { onTapped: { grid.chosen = it.modelData.name; menu.visible = false } onDoubleTapped: Shell.openFile(it.modelData.path, it.modelData.kind) }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: e => { grid.chosen = it.modelData.name; const p = it.mapToItem(d, e.position.x, e.position.y); menu.show(p.x, p.y, it.modelData.name) } }
-                AppIcon { app: "files"; bare: true; size: 58; anchors.horizontalCenter: parent.horizontalCenter; y: 4; visible: it.modelData.folder }
-                Rectangle { visible: !it.modelData.folder; width: 42; height: 54; y: 6; radius: 5; color: "#dfe5ef"; anchors.horizontalCenter: parent.horizontalCenter }
+                FileFace { kind: it.modelData.kind; path: it.modelData.path; name: it.modelData.name; y: 4; anchors.horizontalCenter: parent.horizontalCenter }
                 T {
                     visible: grid.editing !== it.modelData.name
                     anchors { top: parent.top; topMargin: 64; left: parent.left; right: parent.right; margins: 4 }
@@ -146,6 +147,7 @@ Item {
             Item_ { visible: !menu.about; icon: "plus"; label: "New folder"; onClicked: { const n = Files.newFolder(); if (n) { grid.chosen = n; grid.editing = n } } }
             Item_ { visible: !menu.about; icon: "paint"; label: "Change background"; onClicked: Shell.open("settings", "look") }
             Item_ { visible: !menu.about; icon: "grid"; label: "Edit widgets"; onClicked: Shell.pane = "widgets" }
+            Item_ { visible: menu.about; icon: "files"; label: "Open"; onClicked: { const f = Files.items.find(i => i.name === menu.about); if (f) Shell.openFile(f.path, f.kind) } }
             Item_ { visible: menu.about; icon: "sliders"; label: "Rename"; onClicked: grid.editing = menu.about }
             Item_ { visible: menu.about; icon: "trash"; label: "Move to Trash"; onClicked: if (Files.moveToTrash(menu.about)) Audio.play("trash") }
         }

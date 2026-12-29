@@ -1,7 +1,9 @@
 #include "files.h"
 #include "browser.h"
 #include <QDateTime>
+#include <QSaveFile>
 #include <QStandardPaths>
+#include <QStringDecoder>
 #include <QTextStream>
 #include <QUrl>
 #include <cstdio>
@@ -135,4 +137,48 @@ void Files::emptyTrash()
     }
     m_watch.addPath(m_trash.filePath(u"files"_s));
     Q_EMIT changed();
+}
+
+QVariantMap Files::readText(const QString &path) const
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return {{u"problem"_s, tr("That file couldn’t be opened.")}};
+    if (f.size() > 4 * 1024 * 1024)
+        return {{u"problem"_s, tr("That file is too big for the text editor.")}};
+    const QByteArray raw = f.readAll();
+    QStringDecoder utf8(QStringDecoder::Utf8);
+    const QString text = utf8(raw);
+    // Saving something that isn't plain text would damage it, so it isn't opened at all.
+    if (utf8.hasError() || raw.contains('\0'))
+        return {{u"problem"_s, tr("That file isn’t plain text.")}};
+    return {{u"text"_s, text}};
+}
+
+QString Files::saveText(const QString &path, const QString &text)
+{
+    QSaveFile f(path);   // the old file stays until the new one is complete
+    f.setDirectWriteFallback(true);
+    const QByteArray raw = text.toUtf8();
+    if (!f.open(QIODevice::WriteOnly) || f.write(raw) != raw.size() || !f.commit())
+        return tr("It couldn’t be saved there. %1").arg(f.errorString());
+    return {};
+}
+
+QString Files::freshPath(const QString &folder, const QString &name) const
+{
+    const QDir d(folder);
+    d.mkpath(u"."_s);
+    return d.filePath(freeName(d, plain(name) ? name : tr("Untitled.txt")));
+}
+
+QStringList Files::beside(const QString &path) const
+{
+    const QFileInfo f(path);
+    const QString kind = Browser::kind(f.fileName(), false);
+    QStringList out;
+    for (const QFileInfo &o : f.dir().entryInfoList(QDir::Files, QDir::Name | QDir::IgnoreCase))
+        if (Browser::kind(o.fileName(), false) == kind)
+            out << o.absoluteFilePath();
+    return out;
 }

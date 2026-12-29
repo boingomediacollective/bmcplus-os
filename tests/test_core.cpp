@@ -1,3 +1,6 @@
+#include <QSettings>
+#include <QJSEngine>
+#include "desk.h"
 #include "account.h"
 #include "audio.h"
 #include "browser.h"
@@ -20,6 +23,38 @@ class TestCore : public QObject {
         f.write(text);
     }
 private Q_SLOTS:
+    void choicesComeBackAsTheyWere()
+    {
+        qputenv("BMC_PREVIEW", "1");
+        Desk d;
+        const QVariantList few{u"hub"_s, u"files"_s};
+        QCOMPARE(d.load(u"t/none"_s, few).toStringList(), QStringList({u"hub"_s, u"files"_s}));
+        d.save(u"t/one"_s, QVariantList{u"cal"_s});
+        QCOMPARE(d.load(u"t/one"_s, few).toStringList(), QStringList{u"cal"_s});
+        d.save(u"t/no"_s, QVariantList{});
+        QCOMPARE(d.load(u"t/no"_s, few).toStringList(), QStringList());
+        QJSEngine js;
+        d.save(u"t/js"_s, QVariant::fromValue(js.evaluate(u"['a','b']"_s)));
+        QCOMPARE(d.load(u"t/js"_s, QVariant::fromValue(js.evaluate(u"['x']"_s))).toStringList(), QStringList({u"a"_s, u"b"_s}));
+        QSettings().setValue(u"t/yes"_s, u"false"_s);
+        QCOMPARE(d.load(u"t/yes"_s, true), QVariant(false));
+        QSettings().remove(u"t"_s);
+    }
+    void textFiles()
+    {
+        QTemporaryDir t;
+        Files f(nullptr, t.filePath(u"d"_s), t.filePath(u"t"_s));
+        const QString p = f.freshPath(t.path(), u"Note.txt"_s);
+        QCOMPARE(f.saveText(p, u"Café\n"_s), QString());
+        QCOMPARE(f.readText(p).value(u"text"_s).toString(), u"Café\n"_s);
+        QCOMPARE(QFileInfo(f.freshPath(t.path(), u"Note.txt"_s)).fileName(), u"Note 2.txt"_s);
+        QFile raw(t.filePath(u"pic.txt"_s));
+        QVERIFY(raw.open(QIODevice::WriteOnly) && raw.write("\x89PNG\0\1", 6) == 6);
+        raw.close();
+        QVERIFY(f.readText(raw.fileName()).contains(u"problem"_s));   // never opened, so never damaged
+        QVERIFY(!f.saveText(u"/nowhere/x.txt"_s, u"a"_s).isEmpty());
+        QCOMPARE(f.beside(p).size(), 2);
+    }
     void signInOnlyKnowsTheTestAccount()
     {
         Account a;

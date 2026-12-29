@@ -70,13 +70,13 @@ Item {
         Line { first: true; title: "Lock after"; info: "When nobody touches the laptop."; Chips { options: [{ id: "5", name: "5 min" }, { id: "10", name: "10 min" }, { id: "30", name: "30 min" }, { id: "0", name: "Never" }]; value: "" + Shell.lockAfter; onPicked: id => Shell.lockAfter = parseInt(id) } }
         Line { title: "Lock now"; info: "Windows key and L"; Btn { label: "Lock"; icon: "lock"; onClicked: Shell.lock() } } } }
     Component { id: keys; Column { Repeater {
-        model: [["Windows key", "BMC+ menu"], ["Windows key + S", "Search"], ["Windows key + L", "Lock"], ["Windows key + I", "Settings"], ["Windows key + N", "Notifications"], ["Windows key + D", "Show the desktop"], ["Windows key + Tab", "Show all windows"], ["Windows key + arrows", "Snap a window to a side"], ["Alt + Tab", "Switch apps"], ["Alt + F4", "Close a window"]]
+        model: [["Windows key", "BMC+ menu"], ["Windows key + S", "Search"], ["Windows key + L", "Lock"], ["Windows key + I", "Settings"], ["Windows key + N", "Notifications"], ["Windows key + E", "Files"], ["Print Screen, or Windows key + Shift + S", "Screenshot of a part"], ["Windows key + Print Screen", "Screenshot of everything"], ["Windows key + Alt + R", "Start or stop recording"], ["Ctrl + Alt + T", "Terminal"], ["Windows key + D", "Show the desktop"], ["Windows key + Tab", "Show all windows"], ["Windows key + arrows", "Snap a window to a side"], ["Alt + Tab", "Switch apps"], ["Alt + F4", "Close a window"]]
         Line { required property var modelData; required property int index; first: index === 0; title: modelData[1]; T { text: parent.parent.modelData[0]; quiet: true } } } } }
     Component { id: about; Column {
         Image { source: Theme.pic("logo/bmc-plus" + (Theme.light ? "-ink" : "") + ".png"); width: 130; height: width * 1526 / 4887; mipmap: true }
         Item { width: 1; height: 16 }
         Repeater {
-            model: [["Version", "BMC+ OS " + Sys.version + ", look and feel"], ["Edition", "Founders"], ["Running from", Sys.fromUsb ? "USB. Nothing is saved when you turn it off." : "This laptop"], ["Laptop", Sys.hardware.laptop], ["Processor", Sys.hardware.processor], ["Graphics", Sys.hardware.graphics], ["Memory", Sys.hardware.memory + " GB"]]
+            model: [["Version", "BMC+ OS " + Sys.version], ["Edition", "Founders"], ["Running from", Sys.fromUsb ? "USB. Nothing is saved when you turn it off." : "This laptop"], ["Laptop", Sys.hardware.laptop], ["Processor", Sys.hardware.processor], ["Graphics", Sys.hardware.graphics], ["Memory", Sys.hardware.memory + " GB"]]
             Line { required property var modelData; required property int index; first: index === 0; title: modelData[0]; T { text: parent.parent.modelData[1]; quiet: true } }
         } } }
 }

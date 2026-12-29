@@ -1,0 +1,4 @@
+[kwin]
+Overview=Meta+Tab,Meta+W,Toggle Overview
+Walk Through Windows=Alt+Tab,Meta+Tab\tAlt+Tab,Walk Through Windows
+Walk Through Windows (Reverse)=Alt+Shift+Tab,Meta+Shift+Tab\tAlt+Shift+Tab,Walk Through Windows (Reverse)

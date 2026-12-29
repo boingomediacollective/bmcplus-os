@@ -32,7 +32,7 @@ Parts {
     function begin() {
         Sys.ready()
         Desk.titleBars(Shell.look)
-        Audio.effects = Shell.sounds
+        
         if (Shell.startSound && Shell.stage === "intro") sting.start()
     }
     // Sound needs a moment after the picture; try once it is there.
@@ -109,10 +109,15 @@ Parts {
         Glass {
             id: toast
             property bool open: false
-            width: 330; height: note.height; radius: 14; tint: Theme.panel; live: true
+            property var acts: []
+            width: 330; height: note.height + (acts.length ? 46 : 0); radius: 14; tint: Theme.panel; live: true
             Notice { id: note; width: parent.width; onClicked: toast.open = false }
-            Timer { id: away; interval: 5500; onTriggered: toast.open = false }
-            Connections { target: Shell; function onToast(icon, title, body) { note.icon = icon; note.title = title; note.body = body; toast.open = true; away.restart() } }
+            Row {
+                x: 56; y: note.height + 4; spacing: 8
+                Repeater { model: toast.acts; Btn { required property var modelData; required property int index; main: index === 0; label: modelData.name; onClicked: { toast.open = false; modelData.go?.() } } }
+            }
+            Timer { id: away; interval: toast.acts.length ? 14000 : 5500; onTriggered: toast.open = false }
+            Connections { target: Shell; function onToast(icon, title, body, acts) { toast.acts = acts; note.icon = icon; note.title = title; note.body = body; toast.open = true; away.restart() } }
         }
     }
 
@@ -146,12 +151,12 @@ Parts {
 
     Instantiator {
         model: Shell.openApps
-        AppWindow { required property var model; appId: model.appId }
+        AppWindow { required property var model; appId: model.appId; file: model.file; key: model.key }
     }
 
     Connections {
         target: Desk
-        function onIdle() { Shell.lock() }
+        function onIdle() { if (!Capture.recording && !Shell.watching) Shell.lock() }
         function onAction(name) {
             if (name === "volume-up") Audio.volume = Audio.volume + .05
             else if (name === "volume-down") Audio.volume = Audio.volume - .05
@@ -163,7 +168,10 @@ Parts {
             else if (name === "search") Shell.toggle("find")
             else if (name === "notifications") Shell.toggle("notes")
             else if (name === "lock") Shell.lock()
-            else if (name === "settings" || name === "files") Shell.open(name)
+            else if (name === "shot-part") Shell.capture("part")
+            else if (name === "shot-screen") Shell.capture("screen")
+            else if (name === "record") Shell.capture("record")
+            else if (name === "settings" || name === "files" || name === "terminal") Shell.open(name)
         }
     }
     Connections {
@@ -175,6 +183,42 @@ Parts {
             if (low && !warned) Shell.notify("plug", "Battery is low", Sys.battery + "% left. Plug the laptop in.")
             warned = low
         }
+    }
+    Binding { target: Audio; property: "effects"; value: Shell.sounds && !Capture.recording }   // quiet while recording
+    Connections {
+        target: Capture
+        function onChoosing(picture) { part.picture = picture }
+        function onSaved(path, video) {
+            if (!video) Audio.play("screenshot")
+            Shell.notify(video ? "record" : "picture", video ? "Recording saved" : "Screenshot saved", video ? "It’s in Videos, Recordings." : "Copied, and kept in Pictures, Screenshots.",
+                [{ name: "Open", go: () => Shell.openFile(path, video ? "video" : "picture") }, { name: "Show in Files", go: () => Shell.openFile(path.slice(0, path.lastIndexOf("/")), "folder") }])
+        }
+        function onFailed(why) { Shell.notify("info", "Capture", why) }
+    }
+    Connections {
+        target: Drives
+        function onPluggedIn(id, name) {
+            Audio.play("plugged")
+            Shell.notify("usb", name, "What do you want to do with it?", [{ name: "Open in Files", go: () => Drives.open(id) }, { name: "Eject", go: () => Drives.eject(id) }, { name: "Nothing" }])
+        }
+        function onUnplugged(name) { Audio.play("unplugged") }
+        function onOpened(path) { Shell.openFile(path, "folder") }
+        function onEjected(name) { Shell.notify("usb", name, "You can take it out now.") }
+        function onFailed(why) { Shell.notify("info", "USB drive", why) }
+    }
+    // Choosing a part of the screen for a screenshot.
+    Window {
+        id: part
+        property string picture
+        visible: picture !== "" && Shell.inside; color: "black"; title: "Screenshot"
+        width: Screen.width; height: Screen.height
+        LayerShell.Window.scope: "bmc-shot"
+        LayerShell.Window.layer: LayerShell.Window.LayerOverlay
+        LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
+        LayerShell.Window.exclusionZone: -1
+        LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityExclusive
+        onVisibleChanged: if (!visible && picture) { picture = ""; Capture.forget() }
+        Loader { anchors.fill: parent; active: part.picture !== ""; focus: true; sourceComponent: PartPicker { picture: part.picture; onDone: part.picture = "" } }
     }
     Connections {
         target: Net

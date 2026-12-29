@@ -5,31 +5,47 @@ import BMC.System
 Window {
     id: w
     required property string appId
+    property string file
+    property int key
     readonly property var app: Shell.app(appId)
     readonly property bool fills: (visibility === Window.Maximized || visibility === Window.FullScreen)
-    title: app.name
+    title: body.item?.title || app.name
     color: Theme.solid
-    width: appId === "settings" ? 900 : 560; height: appId === "settings" ? 590 : 380
-    minimumWidth: appId === "settings" ? 700 : 420; minimumHeight: 320
+    readonly property var sizes: ({ settings: [900, 590, 700], files: [940, 600, 620], text: [760, 560, 420], photos: [900, 620, 480], player: [860, 560, 480], calc: [320, 480, 280] })
+    readonly property var room: sizes[appId] ?? [560, 380, 420]
+    width: Math.min(room[0], Screen.width - 40); height: Math.min(room[1], Screen.height - 90)
+    minimumWidth: room[2]; minimumHeight: 320
     visible: true
-    onClosing: Shell.closed(appId)
-    onActiveChanged: { if (active) Shell.frontName = app.name; else if (Shell.frontName === app.name) Shell.frontName = "BMC+ OS"; settle() }
+    onClosing: e => { if (body.item?.keepOpen?.()) e.accepted = false; else Shell.closed(key) }
+    onActiveChanged: { if (active) Shell.ownFront = app.name; else if (Shell.ownFront === app.name) Shell.ownFront = "BMC+ OS"; settle() }
     onVisibilityChanged: settle()
-    function settle() { if (active || (Shell.filled && fillsLast)) { fillsLast = active && fills; Shell.filled = fillsLast } }
+    function settle() { if (active || (Shell.ownFilled && fillsLast)) { fillsLast = active && fills; Shell.ownFilled = fillsLast } }
     property bool fillsLast: false
     Component.onCompleted: { Desk.windowIcon(w, Theme.pic("icons/" + appId + ".png")); }
-    Component.onDestruction: if (fillsLast) Shell.filled = false
+    Component.onDestruction: if (fillsLast) Shell.ownFilled = false
     Connections {
         target: Shell
-        function onRaise(id) {
+        function onRaise(id, file) {
             if (id !== w.appId) return
+            if (file) { body.item?.show?.(file); if (w.active) return }
             if (w.visibility === Window.Minimized) w.showNormal()
             else if (w.active) { w.showMinimized(); return }
             w.raise(); w.requestActivate()
         }
     }
     Shortcut { sequence: "Ctrl+W"; onActivated: w.close() }
-    Loader { anchors.fill: parent; focus: true; sourceComponent: w.appId === "settings" ? settings : w.appId === "trash" ? trash : later }
+    Loader {
+        id: body
+        anchors.fill: parent; focus: true
+        sourceComponent: ({ settings: settings, trash: trash, files: files, text: text, photos: photos, player: player, calc: calc })[w.appId] ?? later
+        onLoaded: if (w.file) item.show?.(w.file)
+        Connections { target: body.item; ignoreUnknownSignals: true; function onDone() { Shell.closed(w.key) } }
+    }
+    Component { id: files; FilesApp {} }
+    Component { id: text; TextApp {} }
+    Component { id: photos; PhotosApp {} }
+    Component { id: player; PlayerApp {} }
+    Component { id: calc; CalcApp {} }
     Component { id: settings; Settings {} }
     Component {
         id: later

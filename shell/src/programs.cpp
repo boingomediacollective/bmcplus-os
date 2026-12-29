@@ -1,0 +1,126 @@
+#include "programs.h"
+#include <KWayland/Client/connection_thread.h>
+#include <KWayland/Client/plasmawindowmanagement.h>
+#include <KWayland/Client/registry.h>
+#include <QHash>
+#include <QProcess>
+#include <QStandardPaths>
+
+using namespace Qt::StringLiterals;
+using namespace KWayland::Client;
+
+namespace {
+struct Program {
+    QString file;
+    QStringList words;
+};
+const QHash<QString, Program> &known()
+{
+    static const QHash<QString, Program> k{
+        {u"brave"_s, {u"brave-browser"_s, {uu"--password-store=basic"_s, u"--no-first-run"_s, u"--no-default-browser-check"_s}}},
+        {u"terminal"_s, {u"foot"_s, {}}},
+    };
+    return k;
+}
+bool ownWindow(const PlasmaWindow *w)
+{
+    return w->appId() == "tv.bmcplus.shell"_L1 || w->skipTaskbar();
+}
+}
+
+Programs::Programs(QObject *parent) : QObject(parent) {}
+
+void Programs::connectWindows()
+{
+    auto *link = ConnectionThread::fromApplication(this);
+    if (!link)
+        return;
+    auto *names = new Registry(this);
+    names->create(link);
+    connect(names, &Registry::plasmaWindowManagementAnnounced, this, [this, names](quint32 name, quint32 version) {
+        m_all = names->createPlasmaWindowManagement(name, qMin(version, 16u), this);
+        connect(m_all, &PlasmaWindowManagement::windowCreated, this, &Programs::watch);
+        connect(m_all, &PlasmaWindowManagement::activeWindowChanged, this, &Programs::changed);
+    });
+    names->setup();
+}
+
+void Programs::watch(PlasmaWindow *w)
+{
+    for (auto s : {&PlasmaWindow::unmapped, &PlasmaWindow::appIdChanged, &PlasmaWindow::maximizedChanged, &PlasmaWindow::fullscreenChanged,
+                   &PlasmaWindow::minimizedChanged, &PlasmaWindow::titleChanged})
+        connect(w, s, this, &Programs::changed, Qt::QueuedConnection);
+    connect(w, &QObject::destroyed, this, &Programs::changed, Qt::QueuedConnection);
+    Q_EMIT changed();
+}
+
+QString Programs::idOf(const QString &appId)
+{
+    const QString a = appId.toLower();
+    if (a.startsWith(u"brave"))
+        return u"brave"_s;
+    if (a == u"foot")
+        return u"terminal"_s;
+    return a;
+}
+
+QVariantMap Programs::open() const
+{
+    QVariantMap out;
+    if (m_all)
+        for (const PlasmaWindow *w : m_all->windows())
+            if (!ownWindow(w))
+                out[idOf(w->appId())] = out.value(idOf(w->appId())).toInt() + 1;
+    return out;
+}
+
+QString Programs::front() const
+{
+    const PlasmaWindow *w = m_all ? m_all->activeWindow() : nullptr;
+    if (!w || ownWindow(w))
+        return {};
+    const QString id = idOf(w->appId());
+    return known().contains(id) ? id : w->title();
+}
+
+bool Programs::filled() const
+{
+    const PlasmaWindow *w = m_all ? m_all->activeWindow() : nullptr;
+    return w && !ownWindow(w) && !w->isMinimized() && (w->isMaximized() || w->isFullscreen());
+}
+
+bool Programs::has(const QString &id) const
+{
+    return known().contains(id) && !QStandardPaths::findExecutable(known()[id].file).isEmpty();
+}
+
+void Programs::show(const QString &id)
+{
+    PlasmaWindow *mine = nullptr;
+    if (m_all)
+        for (PlasmaWindow *w : m_all->windows())
+            if (!ownWindow(w) && idOf(w->appId()) == id) {
+                if (w->isActive()) {
+                    w->requestToggleMinimized();
+                    return;
+                }
+                mine = w;
+            }
+    mine ? mine->requestActivate() : start(id);
+}
+
+void Programs::start(const QString &id, const QStringList &extra)
+{
+    if (!has(id))
+        return;
+    // Each program runs in its own group, so one that misbehaves can't take the desktop with it.
+    QProcess::startDetached(u"systemd-run"_s, QStringList{u"--user"_s, u"--scope"_s, u"--quiet"_s, u"--collect"_s, u"--"_s, known()[id].file} + known()[id].words + extra);
+}
+
+void Programs::closeAll(const QString &id)
+{
+    if (m_all)
+        for (PlasmaWindow *w : m_all->windows())
+            if (!ownWindow(w) && idOf(w->appId()) == id)
+                w->requestClose();
+}

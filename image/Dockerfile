@@ -4,7 +4,8 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
     build-essential cmake ninja-build extra-cmake-modules pkg-config \
     qt6-base-dev qt6-declarative-dev qt6-wayland-dev qt6-svg-dev liblayershellqtinterface-dev libkdecorations3-dev \
-    libkf6windowsystem-dev libkf6globalaccel-dev libkf6idletime-dev libkf6coreaddons-dev \
+    libkf6windowsystem-dev libkf6globalaccel-dev libkf6idletime-dev libkf6coreaddons-dev kwayland-dev libkpipewire-dev qt6-base-private-dev qt6-multimedia-dev \
+    plasma-wayland-protocols libwayland-dev libpulse-mainloop-glib0 \
     python3 python3-numpy python3-pil librsvg2-bin >/dev/null
 
 FROM tools AS build
@@ -22,6 +23,13 @@ RUN printf 'path-exclude=/usr/share/doc/*\npath-include=/usr/share/doc/*/copyrig
     mkdir -p /etc/initramfs-tools/conf.d && printf 'MODULES=list\nCOMPRESS=zstd\nCOMPRESSLEVEL=12\nRESUME=none\n' > /etc/initramfs-tools/conf.d/bmcplus
 COPY image/packages.txt /tmp/
 RUN apt-get update -qq && grep -v '^#' /tmp/packages.txt | xargs apt-get install -y --no-install-recommends > /tmp/apt.log 2>&1 || (tail -40 /tmp/apt.log; false)
+
+# Brave comes straight from Brave. BRAVE=0 leaves it out, for test images made where its site can't be reached.
+ARG BRAVE=1
+RUN if [ "$BRAVE" = 1 ]; then \
+    curl -fsSLo /usr/share/keyrings/brave-browser-archive-keyring.gpg https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg && \
+    echo "deb [signed-by=/usr/share/keyrings/brave-browser-archive-keyring.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main" > /etc/apt/sources.list.d/brave.list && \
+    apt-get update -qq && apt-get install -y -qq --no-install-recommends brave-browser >/tmp/brave.log 2>&1 && brave-browser --version; fi
 
 FROM packages AS system
 COPY image/files/ /

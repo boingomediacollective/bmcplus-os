@@ -38,6 +38,7 @@ ntfs-3g
 network-manager
 wpasupplicant
 ca-certificates
+curl
 tzdata
 pci.ids
 xdg-user-dirs
@@ -81,3 +82,16 @@ libkdecorations3-6
 fontconfig
 fonts-noto-core
 fonts-noto-color-emoji
+fonts-noto-mono
+# Small apps, screenshots and recording
+libkwaylandclient6
+libkpipewire6
+libkpipewirerecord6
+libqt6multimedia6
+qml6-module-qtmultimedia
+qml6-module-org-kde-pipewire
+ffmpeg
+foot
+wl-clipboard
+qml6-module-org-kde-kcmutils
+milou

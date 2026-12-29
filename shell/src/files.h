@@ -18,6 +18,11 @@ public:
     Q_INVOKABLE bool moveToTrash(const QString &name);
     Q_INVOKABLE bool putBack(const QString &name);
     Q_INVOKABLE void emptyTrash();
+    // For the small apps.
+    Q_INVOKABLE QVariantMap readText(const QString &path) const;               // {text} or {problem}
+    Q_INVOKABLE QString saveText(const QString &path, const QString &text);    // returns a problem, or nothing
+    Q_INVOKABLE QString freshPath(const QString &folder, const QString &name) const;
+    Q_INVOKABLE QStringList beside(const QString &path) const;                 // files of the same kind in that folder
 
 Q_SIGNALS:
     void changed();

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(bmc-shell VERSION 0.1.0 LANGUAGES CXX)
+project(bmc-shell VERSION 0.1.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
@@ -14,18 +14,24 @@ find_package(KF6WindowSystem REQUIRED)
 find_package(KF6GlobalAccel REQUIRED)
 find_package(KF6IdleTime REQUIRED)
 find_package(KF6CoreAddons REQUIRED)
+find_package(Qt6 6.8 REQUIRED COMPONENTS WaylandClient Multimedia GuiPrivate)
+find_package(KWayland 6 REQUIRED)
+find_package(KPipeWire 6 REQUIRED)
+find_package(PlasmaWaylandProtocols REQUIRED)
 qt_standard_project_setup(REQUIRES 6.8)
 
 qt_add_library(bmccore STATIC
   src/account.cpp src/account.h src/readings.cpp src/readings.h src/system.cpp src/system.h
-  src/network.cpp src/network.h src/files.cpp src/files.h src/browser.cpp src/browser.h src/audio.cpp src/audio.h src/desk.cpp src/desk.h src/glyphs.cpp src/glyphs.h)
+  src/network.cpp src/network.h src/files.cpp src/files.h src/browser.cpp src/browser.h
+  src/programs.cpp src/programs.h src/drives.cpp src/drives.h src/capture.cpp src/capture.h src/audio.cpp src/audio.h src/desk.cpp src/desk.h src/glyphs.cpp src/glyphs.h)
 target_include_directories(bmccore PUBLIC src)
 target_compile_definitions(bmccore PUBLIC BMC_VERSION="${PROJECT_VERSION}")
 target_link_libraries(bmccore PUBLIC Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Svg Qt6::Network
-  KF6::WindowSystem KF6::GlobalAccel KF6::IdleTime)
+  KF6::WindowSystem KF6::GlobalAccel KF6::IdleTime Qt6::GuiPrivate Qt6::WaylandClient Plasma::KWaylandClient K::KPipeWireRecord)
+qt_generate_wayland_protocol_client_sources(bmccore FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml)
 
 qt_add_executable(bmc-shell src/main.cpp)
-file(GLOB BMC_QML RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS qml/*.qml)
+file(GLOB BMC_QML RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS qml/*.qml qml/*.js)
 foreach(f ${BMC_QML})
   get_filename_component(n ${f} NAME)
   set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${n})

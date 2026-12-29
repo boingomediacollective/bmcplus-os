@@ -19,3 +19,37 @@ shot lock
 type 1234
 wait 3
 shot back
+
+key meta-e
+wait 4
+shot files
+key ctrl-alt-t
+wait 5
+shot terminal
+type echo hello from BMC
+key ret
+wait 1
+key meta-tab
+wait 3
+shot all-windows
+key esc
+wait 1
+key meta-print
+wait 4
+shot after-screenshot
+key meta-alt-r
+wait 8
+shot recording
+key meta-alt-r
+wait 6
+shot recorded
+key meta-shift-s
+wait 3
+shot part
+key esc
+key meta-d
+wait 2
+shot show-desktop
+click 933 1020
+wait 15
+shot brave

@@ -1,5 +1,7 @@
 #pragma once
+#include <QDir>
 #include <QObject>
+#include <QUrl>
 #include <QVariant>
 #include <QWindow>
 
@@ -9,10 +11,13 @@ class Desk : public QObject {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "tv.bmcplus.Shell")
     Q_PROPERTY(QString brand READ brand CONSTANT)
+    Q_PROPERTY(QString home READ home CONSTANT)
     Q_PROPERTY(bool preview READ preview CONSTANT)
 public:
     explicit Desk(QObject *parent = nullptr);
     QString brand() const;
+    QString home() const { return QDir::homePath(); }
+    Q_INVOKABLE QUrl fileUrl(const QString &path) const { return QUrl::fromLocalFile(path); }
     bool preview() const { return qEnvironmentVariableIsSet("BMC_PREVIEW"); }
 
     // Live blur behind one rounded panel of a window. An empty size turns it off.

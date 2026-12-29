@@ -40,6 +40,10 @@ Desk::Desk(QObject *parent) : QObject(parent)
     shortcut(u"files"_s, tr("Files"), {Qt::META | Qt::Key_E});
     shortcut(u"notifications"_s, tr("Notifications"), {Qt::META | Qt::Key_N, Qt::META | Qt::Key_A});
     shortcut(u"power"_s, tr("Power options"), {Qt::META | Qt::Key_X});
+    shortcut(u"shot-part"_s, tr("Screenshot of a part"), {Qt::Key_Print, Qt::META | Qt::SHIFT | Qt::Key_S});
+    shortcut(u"shot-screen"_s, tr("Screenshot"), {Qt::META | Qt::Key_Print});
+    shortcut(u"record"_s, tr("Start or stop recording"), {Qt::META | Qt::ALT | Qt::Key_R});
+    shortcut(u"terminal"_s, tr("Terminal"), {Qt::CTRL | Qt::ALT | Qt::Key_T});
     shortcut(u"volume-up"_s, tr("Louder"), {Qt::Key_VolumeUp});
     shortcut(u"volume-down"_s, tr("Quieter"), {Qt::Key_VolumeDown});
     shortcut(u"mute"_s, tr("Mute"), {Qt::Key_VolumeMute});
@@ -140,11 +144,13 @@ void Desk::save(const QString &key, const QVariant &value)
 
 QVariant Desk::load(const QString &key, const QVariant &fallback) const
 {
-    const QVariant v = QSettings().value(key, fallback);
+    const QVariant want = fallback.canConvert<QJSValue>() ? fallback.value<QJSValue>().toVariant() : fallback;
+    QVariant out = QSettings().value(key, want);
     // The settings file stores everything as text, so give back the type that was asked for.
-    QVariant out = v;
-    if (fallback.isValid() && out.metaType() != fallback.metaType() && fallback.typeId() != QMetaType::QVariantList)
-        out.convert(fallback.metaType());
+    if (want.typeId() == QMetaType::QVariantList)
+        return out.toStringList();
+    if (want.isValid() && out.metaType() != want.metaType())
+        out.convert(want.metaType());
     return out;
 }
 
