@@ -124,3 +124,19 @@ void Programs::closeAll(const QString &id)
             if (!ownWindow(w) && idOf(w->appId()) == id)
                 w->requestClose();
 }
+
+// KWin's own version leaves the shell's windows, such as Files, on screen.
+void Programs::clearDesk()
+{
+    if (!m_all)
+        return;
+    QList<QPointer<PlasmaWindow>> up;
+    for (PlasmaWindow *w : m_all->windows())
+        if (!w->skipTaskbar() && !w->isMinimized())
+            up << w;
+    for (const auto &w : up.isEmpty() ? std::exchange(m_away, {}) : up)
+        if (w && w->isMinimized() == up.isEmpty())
+            w->requestToggleMinimized();
+    if (!up.isEmpty())
+        m_away = up;
+}

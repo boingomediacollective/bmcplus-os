@@ -59,10 +59,11 @@ wait 2
 shot show-desktop
 key meta-d
 wait 2
+shot windows-back
 key meta-down
 wait 2
 shot minimized
-click 995 1020
+click 948 1032
 wait 15
 shot brave
 key ctrl-l

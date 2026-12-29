@@ -44,6 +44,7 @@ Desk::Desk(QObject *parent) : QObject(parent)
     shortcut(u"shot-part"_s, tr("Screenshot of a part"), {Qt::Key_Print, Qt::META | Qt::SHIFT | Qt::Key_S});
     shortcut(u"shot-screen"_s, tr("Screenshot"), {Qt::META | Qt::Key_Print});
     shortcut(u"record"_s, tr("Start or stop recording"), {Qt::META | Qt::ALT | Qt::Key_R});
+    shortcut(u"show-desktop"_s, tr("Show the desktop"), {Qt::META | Qt::Key_D});
     shortcut(u"terminal"_s, tr("Terminal"), {Qt::CTRL | Qt::ALT | Qt::Key_T});
     shortcut(u"volume-up"_s, tr("Louder"), {Qt::Key_VolumeUp});
     shortcut(u"volume-down"_s, tr("Quieter"), {Qt::Key_VolumeDown});
@@ -104,14 +105,6 @@ void Desk::guard(bool on)
     QDBusConnection::sessionBus().asyncCall(block);
     auto m = kwinCall(u"/Effects"_s, u"org.kde.kwin.Effects"_s, on ? u"unloadEffect"_s : u"loadEffect"_s);
     m << u"overview"_s;
-    QDBusConnection::sessionBus().asyncCall(m);
-}
-
-void Desk::showDesktop()
-{
-    auto m = QDBusMessage::createMethodCall(u"org.kde.kglobalaccel"_s, u"/component/kwin"_s,
-                                            u"org.kde.kglobalaccel.Component"_s, u"invokeShortcut"_s);
-    m << u"Show Desktop"_s;
     QDBusConnection::sessionBus().asyncCall(m);
 }
 

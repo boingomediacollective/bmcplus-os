@@ -74,7 +74,7 @@ void Capture::screen(bool choose)
     if (pipe2(ends, O_CLOEXEC) != 0)
         return;
     auto m = QDBusMessage::createMethodCall(u"org.kde.KWin"_s, u"/org/kde/KWin/ScreenShot2"_s, u"org.kde.KWin.ScreenShot2"_s, u"CaptureActiveScreen"_s);
-    m << QVariantMap{{u"native-resolution"_s, true}} << QVariant::fromValue(QDBusUnixFileDescriptor(ends[1]));
+    m << QVariantMap{{u"native-resolution"_s, true}, {u"hide-caller-windows"_s, false}} << QVariant::fromValue(QDBusUnixFileDescriptor(ends[1]));
     ::close(ends[1]);
     const auto pending = QDBusConnection::sessionBus().asyncCall(m, 8000);
     // The picture's size comes first, then the picture through a pipe. Qt keeps its own copy of the

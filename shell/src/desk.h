@@ -26,7 +26,6 @@ public:
     Q_INVOKABLE void lockAfter(int minutes);
     // While locked or in setup, no shortcut or swipe may show or switch windows behind the cover.
     Q_INVOKABLE void guard(bool on);
-    Q_INVOKABLE void showDesktop();
     Q_INVOKABLE void overview();
     Q_INVOKABLE QVariant touchpad(const QString &property) const;
     Q_INVOKABLE void setTouchpad(const QString &property, const QVariant &value);

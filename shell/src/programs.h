@@ -24,6 +24,7 @@ public:
     Q_INVOKABLE void show(const QString &id);                         // to the front, or start it
     Q_INVOKABLE void start(const QString &id, const QStringList &extra = {});
     Q_INVOKABLE void closeAll(const QString &id);
+    Q_INVOKABLE void clearDesk();                                     // every window away, or back again
 
 Q_SIGNALS:
     void changed();
@@ -32,4 +33,5 @@ private:
     void watch(KWayland::Client::PlasmaWindow *w);
     static QString idOf(const QString &appId);
     QPointer<KWayland::Client::PlasmaWindowManagement> m_all;
+    QList<QPointer<KWayland::Client::PlasmaWindow>> m_away;
 };

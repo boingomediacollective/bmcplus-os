@@ -169,7 +169,7 @@ Parts {
             else if (!Shell.inside) return
             else if (name === "menu" || name === "power") Shell.toggle("menu")
             else if (name === "all-windows") Desk.overview()
-            else if (name === "show-desktop") Desk.showDesktop()
+            else if (name === "show-desktop") Programs.clearDesk()
             else if (name === "search") Shell.toggle("find")
             else if (name === "notifications") Shell.toggle("notes")
             else if (name === "lock") Shell.lock()
