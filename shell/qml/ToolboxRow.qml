@@ -10,7 +10,7 @@ Item {
     readonly property string openId: mine ? mine.id : own && Programs.has(own) ? own : ""
     readonly property var job: Toolbox.jobs[app.id] ?? null
     readonly property string state_: job?.state ?? ""
-    height: 62
+    height: 64
     Image {
         id: im
         width: 38; height: 38; anchors.verticalCenter: parent.verticalCenter; sourceSize: Qt.size(76, 76); asynchronous: true; smooth: true

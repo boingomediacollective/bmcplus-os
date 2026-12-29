@@ -7,7 +7,7 @@ Column {
     // A small desktop that opens a window the way the real one will.
     Rectangle {
         id: stage
-        width: parent.width; height: 230; radius: 12; clip: true; color: "#04070f"
+        width: parent.width; height: 230; clip: true; color: "#04070f"
         Image { anchors.fill: parent; source: Theme.pic("walls/" + Shell.wall + "-small.jpg"); fillMode: Image.PreserveAspectCrop; smooth: true }
         Rectangle {
             id: mini
@@ -28,6 +28,7 @@ Column {
             PauseAnimation { duration: 350 }
             NumberAnimation { target: mini; property: "t"; to: 1; duration: Theme.slow; easing.type: Easing.OutCubic }
         }
+        Rectangle { anchors { fill: parent; margins: -8 } radius: 20; color: "transparent"; border.width: 8; border.color: Theme.solid }   // rounds the corners
         Btn { label: "Play"; icon: "play"; main: true; anchors { right: parent.right; bottom: parent.bottom; margins: 14 } onClicked: show.restart() }
     }
     Item { width: 1; height: 10 }

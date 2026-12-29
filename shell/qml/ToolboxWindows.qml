@@ -3,8 +3,8 @@ import BMC.System
 // Windows installers waiting in Downloads or on the desktop. The Windows layer does the installing.
 Column {
     id: w
-    readonly property var layer: typeof Windows === "undefined" ? null : Windows
-    visible: layer?.available ?? false
+    readonly property var windows: typeof Windows === "undefined" ? null : Windows
+    visible: windows?.available ?? false
     readonly property var waiting: downs.items.concat(desk.items).filter(f => f.kind === "program")
     Browser { id: downs; Component.onCompleted: go(Desk.home + "/Downloads") }
     Browser { id: desk; Component.onCompleted: go(Desk.home + "/Desktop") }
@@ -16,7 +16,7 @@ Column {
             required property var modelData
             required property int index
             first: index === 0; title: modelData.name
-            Btn { label: "Install"; Accessible.name: "Install " + l.title; onClicked: w.layer.run(l.modelData.path) }
+            Btn { label: "Install"; Accessible.name: "Install " + l.title; onClicked: w.windows.run(l.modelData.path) }
         }
     }
     Rectangle {
@@ -25,7 +25,7 @@ Column {
         Spot {
             act: files => {
                 const p = Files.locals(files).find(f => Files.kindAt(f) === "program")
-                if (p) w.layer.run(p); else Shell.notify("info", "BMC+ Toolbox", "That isn’t a Windows program.")
+                if (p) w.windows.run(p); else Shell.notify("info", "BMC+ Toolbox", "That isn’t a Windows program.")
             }
         }
     }
