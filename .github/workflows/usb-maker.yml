@@ -77,3 +77,25 @@ jobs:
             usb-maker/build/*.sha256
             usb-maker/shots
           compression-level: 0
+
+  # Puts the DMG where Malakai can download it. The only job that can write.
+  publish:
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: usb-maker
+      - name: Update the preview release
+        run: |
+          (cd shots && zip -q ../screens.zip *.png)
+          gh release view usb-maker-preview >/dev/null 2>&1 || gh release create usb-maker-preview --prerelease \
+            --target "$GITHUB_SHA" --title "BMC+ USB Maker (preview)" \
+            --notes "Mac app that writes BMC+ OS to a USB stick. Download the .dmg file."
+          gh release upload usb-maker-preview --clobber build/*.dmg build/*.sha256 screens.zip

@@ -23,10 +23,9 @@ PY
 hdiutil create -quiet -size 200m -layout GPTSPUD -fs "MS-DOS FAT32" -volname OLDSTICK "$WORK/stick.dmg"
 DISK="$(hdiutil attach "$WORK/stick.dmg" | awk 'NR==1{print $1}')"
 echo "Stand-in stick: $DISK"
-# Nobody can type a password here, so this throwaway Mac allows the one right
-# the prompt is for. Everything else runs as it does for a person.
-sudo security authorizationdb read "sys.openfile." || true
-sudo security authorizationdb write "sys.openfile." allow
+# Nobody can type a password here, so this throwaway Mac allows the right
+# the prompt is for, for this one disk. Everything else runs as it does for a person.
+sudo security authorizationdb write "sys.openfile.readwrite./dev/r$(basename "$DISK")" allow
 "$TOOL" "$(basename "$DISK")" "$IMG"
 
 # Compare with cmp, on a fresh attach that isn't mounted.
