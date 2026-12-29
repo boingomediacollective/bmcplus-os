@@ -155,6 +155,7 @@ bool Programs::has(const QString &id) const
 
 void Programs::show(const QString &id)
 {
+    Q_EMIT wanted(id);
     PlasmaWindow *mine = nullptr;
     if (m_all)
         for (PlasmaWindow *w : m_all->windows())
@@ -172,6 +173,7 @@ void Programs::start(const QString &id, const QStringList &extra)
 {
     if (!has(id))
         return;
+    Q_EMIT wanted(id);
     const InstalledApp *mine = added(id);
     const QStringList run = mine ? mine->run : QStringList{known()[id].file} + known()[id].words;
     // Each program runs in its own group, so one that misbehaves can't take the desktop with it.
@@ -180,6 +182,7 @@ void Programs::start(const QString &id, const QStringList &extra)
 
 void Programs::closeAll(const QString &id)
 {
+    Q_EMIT wanted(id);
     if (m_all)
         for (PlasmaWindow *w : m_all->windows())
             if (!ownWindow(w) && idOf(w->appId()) == id)

@@ -2,6 +2,7 @@
 #include "audio.h"
 #include "browser.h"
 #include "capture.h"
+#include "care.h"
 #include "desk.h"
 #include "drives.h"
 #include "files.h"
@@ -72,12 +73,14 @@ int main(int argc, char **argv)
     std::optional<Drives> drives;
     std::optional<Toolbox> toolbox;
     std::optional<Share> share;
+    std::optional<Care> care;
     if (!greeting) {
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Net", &network.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Toolbox", &toolbox.emplace(&programs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Share", &share.emplace(&programs));
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Care", &care.emplace(&programs, &*share, &system));
     }
     qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");
 

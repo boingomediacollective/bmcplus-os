@@ -36,8 +36,8 @@ function size(bytes) {
 function trouble(job, room) {
     switch (job?.why) {
     case "room": return job.need ? "Needs " + size(job.need) + ". There’s room for " + size(room) + "." : "There isn’t enough room."
-    case "offline": return "Can’t reach the app store. Check the Wi-Fi, then try again."
-    case "missing": return "The app store doesn’t have this right now."
-    default: return "That didn’t finish, and nothing was changed. Try again."
+    case "offline": return "Can’t reach the app store. Check your Wi-Fi."
+    case "missing": return "The app store doesn’t have it now."
+    default: return "It didn’t finish. Nothing changed."
     }
 }

@@ -160,8 +160,8 @@ void Toolbox::heard(const QVariantMap &line)
         m_need = line.value(u"need"_s).toDouble();
         if (m_now.verb == "check"_L1) {
             m_ended = true;
-            put(m_now.id, {});
             const double space = room();
+            put(m_now.id, m_need <= space ? QVariantMap() : QVariantMap{{u"state"_s, u"failed"_s}, {u"why"_s, u"room"_s}, {u"need"_s, m_need}});
             Q_EMIT checked(m_now.id, line.value(u"download"_s).toDouble(), m_need, m_need <= space);
         }
     } else if (what == "progress"_L1) {

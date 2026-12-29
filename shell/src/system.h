@@ -50,6 +50,7 @@ public:
     void setBrightness(double v);
     QString version() const { return QStringLiteral(BMC_VERSION); }
     bool fromUsb() const;
+    void setBoosting(bool on);   // someone is editing, so Automatic goes for speed while plugged in
 
     Q_INVOKABLE void powerOff();
     Q_INVOKABLE void restart();
@@ -78,6 +79,7 @@ private:
     double m_cpu = 0, m_gpu = 0, m_memUsed = 0, m_memTotal = 0;
     bool m_hasGpu = false, m_hasBattery = false, m_charging = false, m_light = false;
     int m_battery = 0, m_limit = 100, m_heat = 0;
+    bool m_boosting = false;
     bool m_burst = true, m_onlyReads = false;
     double m_speed = 0, m_topSpeed = 0;
     QVariantList m_cpuTrail, m_gpuTrail, m_memTrail;

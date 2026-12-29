@@ -34,6 +34,7 @@ public:
     Q_INVOKABLE void clearDesk();                                     // every window away, or back again
 
 Q_SIGNALS:
+    void wanted(const QString &id);                                   // about to be shown, started or closed
     void changed();
     void installedChanged();
     void arrived(const QString &id, const QString &name);             // someone just installed it
