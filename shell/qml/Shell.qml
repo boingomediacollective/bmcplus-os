@@ -34,6 +34,15 @@ QtObject {
     property string recMic: Desk.load("recMic", "default")
     onRecSoundChanged: Desk.save("recSound", recSound)
     onRecMicChanged: Desk.save("recMic", recMic)
+    // The capture chooser remembers how it was left.
+    property bool snipVideo: false
+    property string snipShape: Desk.load("snipShape", "area")
+    property int snipWait: 0          // seconds before a picture
+    property int snipCount: Desk.load("snipCount", 3)
+    property bool snipping: false     // counting down
+    onSnipShapeChanged: Desk.save("snipShape", snipShape)
+    onSnipCountChanged: Desk.save("snipCount", snipCount)
+    signal unsnip()
     property var widgets: Desk.load("widgets", ["perf", "export", "cal"])
     property var spots: ({})
     property string note: Desk.load("note", "")
@@ -113,7 +122,7 @@ QtObject {
     function open(id, page) {
         if (!app(id)) return
         pane = ""
-        if (id === "recorder") { pane = "record"; return }
+        if (id === "recorder") { capture("record"); return }
         if (Programs.has(id)) { Programs.show(id); return }
         if (page) settingsPage = page
         openWith(id, "")
@@ -147,21 +156,17 @@ QtObject {
     function enter() { stage = "desk"; Audio.play("click") }
     function signIn() { if (inside) pane = "signin" }   // the shared BMC+ sign-in, over whatever is open
     // Panels get out of the picture first.
-    property int recordScreen: 0
     property string wanted
-    property Timer shutter: Timer {
-        interval: 260
-        onTriggered: {
-            if (shell.wanted === "record") Capture.record(shell.recordScreen, shell.recSound, shell.recMic)
-            else Capture.screen(shell.wanted === "part")
-        }
-    }
+    property Timer shutter: Timer { interval: 260; onTriggered: Capture.screen(shell.wanted !== "screen") }
+    // "screen" takes a picture at once. "part" and "record" open the chooser. While something is recorded or counted down, "record" stops it.
     function capture(what) {
         const wait = pane !== ""
         pane = ""
-        if (what === "record" && Capture.recording) { Capture.stopRecording(); return }
+        if (what === "record" && (Capture.recording || snipping)) { snipping ? unsnip() : Capture.stopRecording(); return }
+        if (what === "record" && Capture.finishing) return
+        if (what !== "screen") snipVideo = what === "record"
         wanted = what
-        shutter.interval = wait || what === "record" ? 260 : 1
+        shutter.interval = wait ? 260 : 1
         shutter.restart()
     }
     function skipSetup() { Account.startTrial(); Desk.lockOnStart(true); enter() }

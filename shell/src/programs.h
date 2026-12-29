@@ -24,6 +24,7 @@ public:
     Q_INVOKABLE void show(const QString &id);                         // to the front, or start it
     Q_INVOKABLE void start(const QString &id, const QStringList &extra = {});
     Q_INVOKABLE void closeAll(const QString &id);
+    Q_INVOKABLE QVariantList windows() const;                         // front first: id, name, x, y, width, height
     Q_INVOKABLE void clearDesk();                                     // every window away, or back again
 
 Q_SIGNALS:

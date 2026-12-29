@@ -184,7 +184,6 @@ Parts {
     Binding { target: Audio; property: "effects"; value: Shell.sounds && !Capture.recording }   // quiet while recording
     Connections {
         target: Capture
-        function onChoosing(picture) { part.picture = picture }
         function onSaved(path, video) {
             if (!video) Audio.play("screenshot")
             Shell.notify(video ? "record" : "picture", video ? "Recording saved" : "Screenshot saved", video ? "It’s in Videos, Recordings." : "Copied, and kept in Pictures, Screenshots.",
@@ -203,20 +202,7 @@ Parts {
         function onEjected(name) { Shell.notify("usb", name, "You can take it out now.") }
         function onFailed(why) { Shell.notify("info", "USB drive", why) }
     }
-    // Choosing a part of the screen for a screenshot.
-    Window {
-        id: part
-        property string picture
-        visible: picture !== "" && Shell.inside; color: "black"; title: "Screenshot"
-        width: Screen.width; height: Screen.height
-        LayerShell.Window.scope: "dock"
-        LayerShell.Window.layer: LayerShell.Window.LayerOverlay
-        LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
-        LayerShell.Window.exclusionZone: -1
-        LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityExclusive
-        onVisibleChanged: if (!visible && picture) { picture = ""; Capture.forget() }
-        Loader { anchors.fill: parent; active: part.picture !== ""; focus: true; sourceComponent: PartPicker { picture: part.picture; onDone: part.picture = "" } }
-    }
+    Snipping {}
     Connections {
         target: Net
         property string last

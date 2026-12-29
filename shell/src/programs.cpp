@@ -125,6 +125,24 @@ void Programs::closeAll(const QString &id)
                 w->requestClose();
 }
 
+QVariantList Programs::windows() const
+{
+    QVariantList out;
+    if (!m_all)
+        return out;
+    const QList<QByteArray> order = m_all->stackingOrderUuids();
+    QList<PlasmaWindow *> all;
+    for (PlasmaWindow *w : m_all->windows())
+        if (!w->skipTaskbar() && !w->isMinimized() && w->geometry().isValid())
+            all << w;
+    std::stable_sort(all.begin(), all.end(), [&](auto *a, auto *b) { return order.indexOf(a->uuid()) > order.indexOf(b->uuid()); });
+    for (const PlasmaWindow *w : std::as_const(all)) {
+        const QRect r = w->geometry();
+        out << QVariantMap{{u"id"_s, QString::fromLatin1(w->uuid())}, {u"name"_s, w->title()}, {u"x"_s, r.x()}, {u"y"_s, r.y()}, {u"width"_s, r.width()}, {u"height"_s, r.height()}};
+    }
+    return out;
+}
+
 // KWin's own version leaves the shell's windows, such as Files, on screen.
 void Programs::clearDesk()
 {
