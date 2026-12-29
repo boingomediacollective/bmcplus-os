@@ -69,7 +69,7 @@ QtObject {
         { id: "res", name: "DaVinci Resolve", group: 1, hint: "Stronger laptops", later: "Resolve asks for 32 GB of memory and a separate graphics chip.", when: "Comes with a stronger laptop" },
         { id: "text", name: "Text Editor", group: 2 }, { id: "photos", name: "Photos", group: 2 }, { id: "player", name: "Player", group: 2 },
         { id: "calc", name: "Calculator", group: 2 }, { id: "recorder", name: "Recorder", group: 2 }, { id: "terminal", name: "Terminal", group: 2, later: "The command line.", when: "It isn’t in this version" },
-        { id: "shared", name: "BMC Shared", group: 3, later: "The folder you both share, on the drive at home.", when: "Arrives in stage 3" },
+        { id: "shared", name: "BMC Shared", group: 3 },
         { id: "trash", name: "Trash", group: 9 }]
     property var docked: Desk.load("docked", ["hub", "files", "toolbox", "settings", "brave", "obs", "photoshop", "shared"])
     onDockedChanged: Desk.save("docked", docked)
@@ -93,6 +93,8 @@ QtObject {
     property Browser mover: Browser { onProblemChanged: if (problem) shell.notify("info", "Files", problem) }
     function land(files, to, ours) { mover.bring(files, to, Desk.ctrl(), ours) }
     function bin(paths) {
+        const far = paths.filter(p => Shared.has(p))   // the shared drive has its own trash
+        if (far.length) { Shared.bin(far); paths = paths.filter(p => !far.includes(p)); if (!paths.length) return }
         const done = paths.filter(p => Files.moveToTrash(p)).length
         if (done) Audio.play("trash")
         if (done < paths.length) notify("info", "Files", "Something couldn’t be moved to the trash.")
@@ -113,6 +115,7 @@ QtObject {
         if (!app(id)) return
         pane = ""
         if (id === "recorder") { pane = "record"; return }
+        if (id === "shared") { openWith("files", Shared.at); return }
         if (Programs.has(id)) { Programs.show(id); return }
         if (page) settingsPage = page
         openWith(id, "")

@@ -1,4 +1,5 @@
 #include "browser.h"
+#include "shared.h"
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -203,7 +204,12 @@ void Browser::show(const QString &path)
         m_watch.removePaths(m_watch.directories());
     m_path = path;
     m_query.clear();
-    m_watch.addPath(path);
+    if (Shared::inside(path) && !m_items.isEmpty()) {   // don't show the last folder's things while waiting
+        m_items.clear();
+        Q_EMIT itemsChanged();
+    }
+    if (!Shared::inside(path))
+        m_watch.addPath(path);
     say({});
     Q_EMIT moved();
     refresh();
@@ -213,7 +219,7 @@ void Browser::go(const QString &raw)
 {
     const QString path = QDir::cleanPath(raw);
     const QFileInfo f(path);
-    if (!f.isDir() || !f.isReadable()) {
+    if (path != Shared::at() && (!f.isDir() || !f.isReadable())) {
         say(tr("That folder can’t be opened."));
         return;
     }
@@ -248,34 +254,85 @@ void Browser::up()
         go(QFileInfo(m_path).path());
 }
 
+static QVariantList lookAround(const QString &path, const QString &query, const QString &sort, const std::atomic_bool &stop)
+{
+    QFileInfoList found;
+    if (query.isEmpty()) {
+        found = QDir(path).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
+    } else {
+        QDirIterator it(path, QDir::AllEntries | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+        while (!stop && it.hasNext() && found.size() < kMostFound)
+            if (const QFileInfo f = it.nextFileInfo(); f.fileName().contains(query, Qt::CaseInsensitive))
+                found << f;
+    }
+    std::stable_sort(found.begin(), found.end(), [&sort](const QFileInfo &a, const QFileInfo &b) {
+        if (a.isDir() != b.isDir())
+            return a.isDir();
+        if (sort == u"changed" && a.lastModified() != b.lastModified())
+            return a.lastModified() > b.lastModified();
+        if (sort == u"size" && a.size() != b.size())
+            return a.size() > b.size();
+        return QString::localeAwareCompare(a.fileName().toLower(), b.fileName().toLower()) < 0;
+    });
+    QVariantList items;
+    for (const QFileInfo &f : found)
+        items << entry(f);
+    return items;
+}
+
 void Browser::refresh()
 {
+    if (m_look)
+        *std::exchange(m_look, nullptr) = true;
+    if (Shared::inside(m_path)) {
+        lookLater();
+        return;
+    }
+    if (std::exchange(m_looking, false))
+        Q_EMIT lookingChanged();
     if (!QFileInfo(m_path).isDir()) {   // the drive was pulled out, or the folder was removed
         show(m_home);
         return;
     }
-    QFileInfoList found;
-    if (m_query.isEmpty()) {
-        found = QDir(m_path).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
-    } else {
-        QDirIterator it(m_path, QDir::AllEntries | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
-        while (it.hasNext() && found.size() < kMostFound)
-            if (const QFileInfo f = it.nextFileInfo(); f.fileName().contains(m_query, Qt::CaseInsensitive))
-                found << f;
-    }
-    std::stable_sort(found.begin(), found.end(), [this](const QFileInfo &a, const QFileInfo &b) {
-        if (a.isDir() != b.isDir())
-            return a.isDir();
-        if (m_sort == u"changed" && a.lastModified() != b.lastModified())
-            return a.lastModified() > b.lastModified();
-        if (m_sort == u"size" && a.size() != b.size())
-            return a.size() > b.size();
-        return QString::localeAwareCompare(a.fileName().toLower(), b.fileName().toLower()) < 0;
-    });
-    m_items.clear();
-    for (const QFileInfo &f : found)
-        m_items << entry(f);
+    m_items = lookAround(m_path, m_query, m_sort, false);
     Q_EMIT itemsChanged();
+}
+
+// The shared drive is on another computer, so asking it never holds up the desktop.
+void Browser::lookLater()
+{
+    auto stop = std::make_shared<std::atomic_bool>(false);
+    m_look = stop;
+    if (!std::exchange(m_looking, true))
+        Q_EMIT lookingChanged();
+    struct Seen { bool there = false; QVariantList items; };
+    auto seen = std::make_shared<Seen>();
+    QThread *t = QThread::create([stop, seen, path = m_path, query = m_query, sort = m_sort] {
+        seen->there = QFileInfo(path).isDir();
+        if (seen->there)
+            seen->items = lookAround(path, query, sort, *stop);
+    });
+    connect(t, &QThread::finished, t, &QObject::deleteLater);
+    connect(t, &QThread::finished, this, [this, stop, seen] {
+        if (m_look != stop)
+            return;
+        m_look.reset();
+        m_looking = false;
+        Q_EMIT lookingChanged();
+        if (!seen->there && m_path != Shared::at()) {
+            show(Shared::at());
+            return;
+        }
+        m_items = seen->items;
+        Q_EMIT itemsChanged();
+    });
+    t->start();
+}
+
+void Browser::touched(const QString &folder)
+{
+    if (Shared::inside(m_path) && (folder.isEmpty() || folder == m_path || !m_query.isEmpty()))
+        m_soon.start();
 }
 
 void Browser::search(const QString &text)

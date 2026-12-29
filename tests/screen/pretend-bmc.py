@@ -4,6 +4,9 @@
 import http.server, json, sys
 
 
+IDS = {"sam": "00000000-0000-0000-0000-000000000001", "viewer": "00000000-0000-0000-0000-000000000002"}
+
+
 class Bmc(http.server.BaseHTTPRequestHandler):
     def reply(self, status, body):
         out = json.dumps(body).encode()
@@ -15,13 +18,17 @@ class Bmc(http.server.BaseHTTPRequestHandler):
             who = q.get("email", "").split("@")[0]
             if q.get("password") != "right-password" or who not in ("sam", "viewer"):
                 return self.reply(400, {"error_code": "invalid_credentials"})
-            return self.reply(200, {"access_token": who, "refresh_token": who, "expires_in": 3600, "user": {"id": who}})
+            return self.reply(200, {"access_token": f"h.{who}.s", "refresh_token": who, "expires_in": 3600, "user": {"id": IDS[who]}})
         if "grant_type=refresh_token" in self.path:
-            return self.reply(200, {"access_token": q["refresh_token"], "refresh_token": q["refresh_token"], "expires_in": 3600})
+            return self.reply(200, {"access_token": f"h.{q['refresh_token']}.s", "refresh_token": q["refresh_token"], "expires_in": 3600})
         self.reply(200, {})
 
     def do_GET(self):
-        who = self.headers.get("Authorization", "")[7:]
+        who = self.headers.get("Authorization", "")[9:-2]   # "Bearer h.sam.s"
+        if who not in IDS:
+            return self.reply(401, {})
+        if self.path == "/auth/v1/user":
+            return self.reply(200, {"id": IDS[who]})
         self.reply(200, [{"role": "admin" if who == "sam" else "viewer", "display_name": who.title()}])
 
     def log_message(self, *a): pass
