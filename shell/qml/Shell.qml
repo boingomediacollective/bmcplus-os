@@ -58,7 +58,7 @@ QtObject {
 
     // `page` is the app's own file, such as "HubApp.qml", and `size` its window: [width, height, least width].
     // `later` says plainly what a not-yet-built app will do and when it comes.
-    readonly property var apps: [
+    readonly property var ownApps: [
         { id: "hub", name: "BMC Hub", group: 0, later: "Runs bmcplus.tv from your desktop: uploads, lives, scripts and shows.", when: "Arrives in stage 4" },
         { id: "files", name: "Files", group: 0 },
         { id: "toolbox", name: "BMC+ Toolbox", group: 0, later: "Installs apps and controls power and motion.", when: "Arrives in stage 5" },
@@ -71,6 +71,14 @@ QtObject {
         { id: "calc", name: "Calculator", group: 2 }, { id: "recorder", name: "Recorder", group: 2 }, { id: "terminal", name: "Terminal", group: 2, later: "The command line.", when: "It isn’t in this version" },
         { id: "shared", name: "BMC Shared", group: 3, later: "The folder you both share, on the drive at home.", when: "Arrives in stage 3" },
         { id: "trash", name: "Trash", group: 9 }]
+    // Apps people add keep their own icon. One that already has a place, like Photoshop, takes it.
+    readonly property var apps: ownApps.filter(a => a.group < 2)
+        .concat(Programs.installed.filter(a => !ownApps.some(o => o.id === a.id)).map(a => ({ id: a.id, name: a.name, group: 1, icon: a.icon })))
+        .concat(ownApps.filter(a => a.group > 1))
+    property Connections arrivals: Connections {
+        target: Programs
+        function onArrived(id, name) { if (!shell.docked.includes(id)) shell.docked = shell.docked.concat([id]) }
+    }
     property var docked: Desk.load("docked", ["hub", "files", "toolbox", "settings", "brave", "obs", "photoshop", "shared"])
     onDockedChanged: Desk.save("docked", docked)
 
