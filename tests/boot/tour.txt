@@ -1,6 +1,6 @@
 film start 60 1
 shot intro
-click 850 988
+click 1085 988
 wait 6
 shot desktop
 key meta
@@ -55,6 +55,6 @@ key esc
 key meta-d
 wait 2
 shot show-desktop
-click 933 1020
+click 995 1020
 wait 15
 shot brave
