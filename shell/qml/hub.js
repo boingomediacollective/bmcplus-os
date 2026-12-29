@@ -30,6 +30,8 @@ function dateText(t, now) {
     if (away === -1) return "Yesterday"
     return MONTHS[d.getMonth()] + " " + d.getDate() + (d.getFullYear() === new Date(now).getFullYear() ? "" : ", " + d.getFullYear())
 }
+// The same words in the middle of a sentence.
+function low(text) { return text.replace(/^(Today|Tonight|Tomorrow|Yesterday)/, w => w.toLowerCase()) }
 function when(t, now, h24) {
     const d = new Date(t), away = daysAway(t, now), at = clock(d, h24)
     if (away === 0) return (d.getHours() >= 17 ? "Tonight, " : "Today, ") + at
@@ -99,8 +101,8 @@ function todo(d, now, h24) {
         if (c.on) now_.push({ text: c.name + " is on air", why: "End it when you’re done", page: "live" })
         else if (c.at && c.at <= now) soon.push({ text: c.name + " should have started", why: "Go live, move it or delete it", page: "live", id: c.id, form: "stream" })
         else if (c.at && c.at < now + 2 * DAY) {
-            if (c.draft) soon.push({ text: c.name + " is still hidden", why: "It starts " + when(c.at, now, h24).replace(/^T/, "t"), page: "live", id: c.id, form: "stream" })
-            else if (!c.row.background_url) soon.push({ text: c.name + " has no cover picture", why: "It starts " + when(c.at, now, h24).replace(/^T/, "t"), page: "live", id: c.id, form: "stream" })
+            if (c.draft) soon.push({ text: c.name + " is still hidden", why: "It starts " + low(when(c.at, now, h24)), page: "live", id: c.id, form: "stream" })
+            else if (!c.row.background_url) soon.push({ text: c.name + " has no cover picture", why: "It starts " + low(when(c.at, now, h24)), page: "live", id: c.id, form: "stream" })
         }
     }
     for (const s of d.series) {
@@ -125,6 +127,26 @@ function watched(rows, series, episodes) {
     return rows.filter(r => episodes.some(e => e.id === r.episode_id)).map(r => ({ name: videoName(r.episode_id, series, episodes), viewers: r.viewers, finished: r.viewers ? r.finished / r.viewers : 0, hours: r.seconds / 3600 }))
         .sort((a, b) => b.viewers - a.viewers || b.hours - a.hours)
 }
+// The site has counted views per day since this day.
+const COUNTED_SINCE = "2026-12-29"
+function dayKey(t) { const d = new Date(t); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2) }
+// The last 7 days, oldest first: {day, name, views}. views is null for days from before the counting.
+function week(rows, now) {
+    const sums = {}, out = []
+    for (const r of rows) sums[r.day] = (sums[r.day] || 0) + r.views
+    for (let i = 6; i >= 0; i--) {
+        const d = new Date(now); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i)
+        const day = dayKey(d)
+        out.push({ day: day, name: i ? DAYS[d.getDay()] : "Today", views: day < COUNTED_SINCE ? null : sums[day] || 0 })
+    }
+    return out
+}
+function weekSide(week) {
+    const blank = week.some(d => d.views === null)
+    return blank ? "Counting since Dec 29" : many(week.reduce((n, d) => n + d.views, 0), "view") + " in the last 7 days"
+}
+// The top of the chart: a round number at or above the highest day.
+function roof(n) { if (n <= 4) return 4; const p = Math.pow(10, Math.floor(Math.log10(n))); return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map(m => m * p).find(m => m >= n) }
 function change(row) {
     const what = { series: "title", episodes: "episode", streams: "live", studios: "company", accounts: "account", locations: "location" }[row.kind] || row.kind
     return { insert: "Added", update: "Changed", delete: "Deleted" }[row.action] ? { insert: "Added", update: "Changed", delete: "Deleted" }[row.action] + " " + what + (row.name ? ": " + row.name : "") : row.action + " " + what
@@ -161,12 +183,12 @@ function matches(query, words) {
 
 // The dashboard: which cards are on, their order, and whether each is wide. Kept as "id:wide" words.
 const CARDS = [
-    { id: "todo", name: "Needs doing", wide: true }, { id: "watch", name: "Most watched", wide: false },
+    { id: "todo", name: "Needs doing", wide: true }, { id: "views", name: "Views", wide: true }, { id: "watch", name: "Most watched", wide: false },
     { id: "coming", name: "Coming up", wide: false }, { id: "titles", name: "Shows and movies", wide: true },
     { id: "uploads", name: "Uploads", wide: false }, { id: "live", name: "Live now", wide: false },
     { id: "scripts", name: "Newest scripts", wide: false }, { id: "places", name: "Newest locations", wide: false },
     { id: "log", name: "Latest changes", wide: false }]
-const FIRST_CARDS = ["todo:wide", "watch:half", "coming:half", "titles:wide"]
+const FIRST_CARDS = ["todo:wide", "views:wide", "watch:half", "coming:half", "titles:wide"]
 function cards(saved) {
     const seen = {}
     return saved.map(w => String(w).split(":")).map(p => { const c = CARDS.find(x => x.id === p[0]); return c && !seen[c.id] ? (seen[c.id] = { id: c.id, name: c.name, wide: p[1] === "wide" }) : null }).filter(c => c)

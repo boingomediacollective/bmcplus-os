@@ -22,7 +22,7 @@ Column {
     Rectangle { visible: u.going || u.up.state === "waiting"; width: parent.width; height: 5; radius: 3; color: Theme.fill2; Rectangle { width: parent.width * u.up.done / Math.max(1, u.up.size); height: 5; radius: 3; color: u.up.state === "offline" ? Theme.quiet : Theme.main } }
     T {
         width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; quiet: u.up.state !== "failed"; color: u.up.state === "failed" ? Theme.error : Theme.quiet
-        text: ({ waiting: "Waiting for the one before it", offline: "No connection. It carries on by itself when the Wi-Fi is back.", done: "Uploaded, " + Words.sizeText(u.up.size), failed: u.up.error })[u.up.state] ?? (Words.sizeText(u.up.done) + " of " + Words.sizeText(u.up.size) + (left ? ", " + left : ""))
-        readonly property string left: HubData.sending === u.up.id ? Words.timeLeft(HubData.samples, u.up.done, u.up.size) : ""
+        text: ({ waiting: "Waiting for the one before it", offline: "No connection. It carries on by itself when the Wi-Fi is back.", done: "Uploaded, " + Words.sizeText(u.up.size), failed: u.up.error })[u.up.state] ?? (Words.sizeText(u.up.done) + " of " + Words.sizeText(u.up.size) + (still ? ", " + still : ""))
+        readonly property string still: HubData.sending === u.up.id ? Words.timeLeft(HubData.samples, u.up.done, u.up.size) : ""
     }
 }

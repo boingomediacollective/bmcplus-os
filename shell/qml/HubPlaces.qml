@@ -22,7 +22,7 @@ HubPageBody {
     // ---- All ----
     HubHead { visible: !p.one; title: "Locations"; Btn { height: 38; label: "Add a location"; main: true; onClicked: p.app.edit("place") } }
     Item { visible: !p.one; width: parent.width; height: 38
-        HubPick { width: 190; options: [{ id: "all", name: "Every kind of place" }].concat(Words.PLACES.filter(t => HubData.places.some(x => x.location_type === t)).map(t => ({ id: t, name: t }))); value: p.type; onPicked: id => p.type = id }
+        HubPick { width: 190; options: [{ id: "all", name: "All locations" }].concat(Words.PLACES.filter(t => HubData.places.some(x => x.location_type === t)).map(t => ({ id: t, name: t }))); value: p.type; onPicked: id => p.type = id }
         HubWell { width: Math.min(260, parent.width * .4); anchors.right: parent.right; hint: "Search name or address"; text: p.query; onTyped: p.query = text } }
     T { visible: !p.one && !p.list.length; quiet: true; text: HubData.places.length ? "Nothing matches." : "No locations yet." }
     Grid {

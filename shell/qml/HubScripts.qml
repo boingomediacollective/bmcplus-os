@@ -29,7 +29,7 @@ HubPageBody {
                 FileFace { x: 2; size: 44; kind: "pdf"; name: "a.pdf"; anchors.verticalCenter: parent.verticalCenter }
                 Column { id: tx; x: 70; spacing: 3; width: parent.width - 80 - tools.width; anchors.verticalCenter: parent.verticalCenter
                     T { text: r.modelData.title; width: parent.width; elide: Text.ElideRight; font.pixelSize: 15; font.weight: Font.Medium }
-                    T { quiet: true; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight; text: [r.modelData.project, Words.company(r.modelData.production_company), Words.sizeText(r.modelData.file_size), Words.dateText(r.modelData.created_at, HubData.now)].filter(x => x).join(", ") }
+                    T { quiet: true; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight; text: [r.modelData.project, Words.company(r.modelData.production_company), Words.sizeText(r.modelData.file_size), Words.low(Words.dateText(r.modelData.created_at, HubData.now))].filter(x => x).join(", ") }
                     T { visible: text; text: r.modelData.notes ?? ""; quiet: true; font.pixelSize: 13; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight } }
                 Row { id: tools; spacing: 6; anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                     Btn { label: s.busy === r.modelData.id ? "Opening…" : "Open"; enabled: !s.busy; onClicked: s.fetch(r.modelData) }

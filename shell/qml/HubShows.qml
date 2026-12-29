@@ -12,7 +12,7 @@ Item {
     readonly property var show: list.find(x => x.id === app?.chosen) ?? list[0] ?? null
     // Coming from the dashboard, show the right kind of title.
     onAppChanged: { const c = HubData.series.find(x => x.id === app?.chosen); if (c) kind = Words.kindOf(c) }
-    Connections { target: s.app; function onChosenChanged() { const c = HubData.series.find(x => x.id === s.app.chosen); if (c && Words.kindOf(c) !== s.kind) { s.kind = Words.kindOf(c); s.query = "" } } }
+    Connections { target: s.app ?? null; function onChosenChanged() { const c = HubData.series.find(x => x.id === s.app.chosen); if (c && Words.kindOf(c) !== s.kind) { s.kind = Words.kindOf(c); s.query = "" } } }
 
     Item {
         id: left
@@ -93,7 +93,7 @@ Item {
                         HubDot {
                             width: parent.width; size: 13
                             tone: !e.modelData.video_key || e.gone ? "wait" : e.show_ ? (e.show_.on ? "live" : "wait") : e.modelData.published ? "good" : "off"
-                            text: (!e.modelData.video_key ? "No video" : e.gone ? "Its video is gone" : e.show_ ? (e.show_.on ? "Premiering now" : "Premieres " + Words.when(e.show_.at, HubData.now, Shell.clock24)) : e.modelData.published ? "Published" : "Hidden") + (e.modelData.duration_seconds ? ", " + Words.lengthText(e.modelData.duration_seconds) : "")
+                            text: (!e.modelData.video_key ? "No video" : e.gone ? "Its video is gone" : e.show_ ? (e.show_.on ? "Premiering now" : "Premieres " + Words.low(Words.when(e.show_.at, HubData.now, Shell.clock24))) : e.modelData.published ? "Published" : "Hidden") + (e.modelData.duration_seconds ? ", " + Words.lengthText(e.modelData.duration_seconds) : "")
                         }
                     }
                     Row {

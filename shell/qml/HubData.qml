@@ -16,6 +16,7 @@ QtObject {
     property var videos: null          // null until the site has answered
     property var binned: []
     property var watched: []
+    property var daily: []             // views per title per day, the last 8 days
     property var log: []
     property var totals: ({ accounts: 0, watched_this_week: 0 })
     property var next: ({ name: "BMC Live", description: "", background_url: null })   // what the next live is called
@@ -56,7 +57,7 @@ QtObject {
         }
     }
     function clear() {
-        series = []; episodes = []; streams = []; premieres = []; scripts = []; places = []; videos = null; binned = []; watched = []; log = []
+        series = []; episodes = []; streams = []; premieres = []; scripts = []; places = []; videos = null; binned = []; watched = []; daily = []; log = []
         links = ({}); linked = 0; plans = ({}); streamKey = ""; ready = false; asking = false; problem = ""; waiting = 0
     }
 
@@ -79,6 +80,7 @@ QtObject {
             ["rest/v1/scripts?select=*&order=created_at.desc", v => scripts = v], ["rest/v1/locations?select=*&order=created_at.desc", v => places = v],
             ["rest/v1/live_defaults?select=name,description,background_url&id=eq.1", v => { if (v.length) next = v[0] }],
             ["rest/v1/admin_log?select=id,at,action,kind,name&order=id.desc&limit=40", v => log = v],
+            ["rest/v1/daily_views?select=day,views&day=gte." + Words.dayKey(now - 7 * 86400000), v => daily = v],
             ["rest/v1/rpc/admin_watch_stats", v => watched = v], ["rest/v1/rpc/admin_account_stats", v => { if (v.length) totals = v[0] }],
             ["site:video/library", v => { videos = v.files; binned = v.trash }]]
         waiting = parts.length

@@ -72,7 +72,7 @@ HubPageBody {
                         Btn { visible: !flow.single; label: card.modelData.wide ? "Half" : "Wide"; onClicked: h.cards = h.cards.map(c => c.id === card.modelData.id ? { id: c.id, name: c.name, wide: !c.wide } : c) }
                     }
                 }
-                Loader { id: inner; x: 18; y: head.height + 18; width: parent.width - 36; enabled: !h.arranging; opacity: h.arranging ? .5 : 1; sourceComponent: ({ todo: todo, watch: watch, coming: coming, titles: titles, uploads: uploads, live: live, scripts: scripts, places: places, log: log })[card.modelData.id] }
+                Loader { id: inner; x: 18; y: head.height + 18; width: parent.width - 36; enabled: !h.arranging; opacity: h.arranging ? .5 : 1; sourceComponent: ({ todo: todo, views: views, watch: watch, coming: coming, titles: titles, uploads: uploads, live: live, scripts: scripts, places: places, log: log })[card.modelData.id] }
             }
         }
     }
@@ -100,12 +100,13 @@ HubPageBody {
         Column {
             id: tc
             property bool every: false
-            readonly property string side: HubData.todo.length > 5 ? HubData.todo.length + " things" : ""
+            readonly property string side: HubData.todo.length > 3 ? HubData.todo.length + " things" : ""
             Empty { visible: !HubData.todo.length; text: "Nothing. Everything is in order." }
-            Repeater { model: tc.every ? HubData.todo : HubData.todo.slice(0, 5); Entry { required property var modelData; required property int index; first: index === 0; label: modelData.text; under: modelData.why ?? ""; side: "Fix"; onClicked: h.app.open(modelData) } }
-            Btn { visible: HubData.todo.length > 5; label: tc.every ? "Show fewer" : "Show all " + HubData.todo.length; onClicked: tc.every = !tc.every }
+            Repeater { model: tc.every ? HubData.todo : HubData.todo.slice(0, 3); Entry { required property var modelData; required property int index; first: index === 0; label: modelData.text; under: modelData.why ?? ""; side: "Fix"; onClicked: h.app.open(modelData) } }
+            Btn { visible: HubData.todo.length > 3; label: tc.every ? "Show fewer" : "Show all " + HubData.todo.length; onClicked: tc.every = !tc.every }
         }
     }
+    Component { id: views; HubViews { days: Words.week(HubData.daily, HubData.now); readonly property string side: Words.weekSide(days) } }
     Component {
         id: watch
         Column {

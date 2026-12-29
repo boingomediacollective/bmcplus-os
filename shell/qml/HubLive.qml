@@ -114,7 +114,7 @@ HubPageBody {
                 HubStill { id: still; width: 78; height: 44; glyph: c.live ? "live" : "film"; source: HubData.picture(c.live ? c.modelData.row.background_url : HubData.episodes.find(e => e.id === c.modelData.id)?.thumbnail_url); anchors.verticalCenter: parent.verticalCenter }
                 Column { spacing: 3; anchors { left: still.right; leftMargin: 14; right: tools.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
                     T { text: c.modelData.name; width: parent.width; elide: Text.ElideRight; font.pixelSize: 15; font.weight: Font.Medium }
-                    HubDot { width: parent.width; size: 13; tone: c.modelData.on ? "live" : c.modelData.draft ? "off" : "wait"; text: c.modelData.kind + ", " + (c.modelData.on ? "on now" : c.modelData.at ? Words.when(c.modelData.at, HubData.now, Shell.clock24) : "no time yet") + (c.modelData.draft ? ", hidden" : "") } }
+                    HubDot { width: parent.width; size: 13; tone: c.modelData.on ? "live" : c.modelData.draft ? "off" : "wait"; text: c.modelData.kind + ", " + (c.modelData.on ? "on now" : c.modelData.at ? Words.low(Words.when(c.modelData.at, HubData.now, Shell.clock24)) : "no time yet") + (c.modelData.draft ? ", hidden" : "") } }
                 Row {
                     id: tools
                     spacing: 6; anchors { right: parent.right; verticalCenter: parent.verticalCenter }

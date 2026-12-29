@@ -47,7 +47,7 @@ HubPageBody {
                 Column {
                     spacing: 2; anchors { left: pic.right; leftMargin: 14; right: tools.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
                     T { text: Words.titleOf(v.modelData.name); width: parent.width; elide: Text.ElideMiddle; font.weight: Font.Medium }
-                    T { quiet: true; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight; text: Words.sizeText(v.modelData.size) + ", " + Words.dateText(v.modelData.modified, HubData.now) + ". " + (v.ep ? "Used by " + Words.videoName(v.ep.id, HubData.series, HubData.episodes) : v.trailer ? "Trailer of " + v.trailer.name : v.modelData.locked ? "Built into the site" : u.bin ? "Removed" : "Not in a show yet") }
+                    T { quiet: true; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight; text: Words.sizeText(v.modelData.size) + ", " + Words.low(Words.dateText(v.modelData.modified, HubData.now)) + ". " + (v.ep ? "Used by " + Words.videoName(v.ep.id, HubData.series, HubData.episodes) : v.trailer ? "Trailer of " + v.trailer.name : v.modelData.locked ? "Built into the site" : u.bin ? "Removed" : "Not in a show yet") }
                 }
                 Row {
                     id: tools

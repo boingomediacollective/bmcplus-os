@@ -1,30 +1,139 @@
 #!/usr/bin/env python3
-"""A pretend BMC+ on this computer, for trying sign-in. pretend-bmc.py PORT
-   sam@example.com / right-password is a founder, viewer@example.com / right-password isn't."""
-import http.server, json, sys
+"""A pretend BMC+ on this computer, for trying sign-in and BMC Hub. pretend-bmc.py PORT
+   sam@example.com / right-password is a founder, viewer@example.com / right-password isn't.
+   It forgets everything when it stops. ART=folder serves pictures; BARE=1 starts with an empty site; BROKEN=1 refuses all changes."""
+import datetime, http.server, json, os, re, sys, threading, urllib.parse, uuid
+
+NOW = datetime.datetime.now(datetime.timezone.utc)
+at = lambda hours: (NOW + datetime.timedelta(hours=hours)).isoformat()
+day = lambda n: (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
+GB = 1 << 30
+
+
+def series(id, name, section="Shows", published=True, **more):
+    return dict(dict(id=id, name=name, category="Drama", description="A " + name + " story.", cover_url=None, published=published, created_at=at(-500), year="2026", rating="TV-14", backdrop_url=None, publish_at=None, tags=[],
+                     featured=False, sort_order=0, advisory="", coming_soon=False, coming_when="", studio_id=None, section=section, trailer_key=None, card_tall_url=None, card_wide_url="/art/" + id + ".jpg", hero_wide_url=None,
+                     hero_tall_url=None, page_url=None, credits=[], hero_label="", hero_text="", hero_order=None, hero_mark=""), **more)
+
+
+def episode(id, of, number, name, video, published=True, **more):
+    return dict(dict(id=id, series_id=of, number=number, name=name, description="", thumbnail_url="/art/" + of + ".jpg", video_key=video, duration_seconds=1420, aired_on=None, published=published, rating="", publish_at=None, advisory="", unlisted=False), **more)
+
+
+def stream(id, name, hours, **more):
+    return dict(dict(id=id, name=name, description="Live from the studio.", category="Live", background_url=None, starts_at=at(hours), is_live=False, ended=False, published=True, auto=False, signal_off_at=None, slow_mode=0, pinned=None), **more)
+
+
+T = dict(
+    series=[series("s1", "The Beginning"), series("s2", "The Awakening", "Movies", False, publish_at=at(50)), series("s3", "What's Up", "Skits"), series("s4", "Night Shift", cover_url="/art/s1.jpg")],
+    episodes=[episode("e1", "s1", 1, "First light", "first-light.mp4"), episode("e2", "s1", 2, "Rooftop", "rooftop.mp4"), episode("e3", "s1", 3, "Last train", None, False), episode("e4", "s2", 1, "The Awakening", "awakening.mp4", False),
+              episode("e5", "s3", 1, "What's Up", "whats-up.mp4")],
+    streams=[stream("l1", "The Live Experience", 5), stream("l2", "Behind the scenes", 75, published=False, background_url="/art/s1.jpg"), stream("l3", "First stream", -400, ended=True)],
+    premieres=[dict(title_id="e4", starts_at=at(50), duration_minutes=95, stream_path="", ended_at=None, updated_at=at(-3), chat_enabled=True, countdown_style="classic", countdown_message="", countdown_count=True, duration_seconds=5700)],
+    scripts=[dict(id="c1", title="Night Shift, episode 1", project="Night Shift", notes="Second draft", file_path="sam/c1.pdf", file_name="night-shift-1.pdf", file_size=240000, created_by="sam", created_at=at(-30), updated_at=at(-30), production_company="BMC Productions"),
+             dict(id="c2", title="Last train", project="The Beginning", notes="", file_path="sam/c2.pdf", file_name="last-train.pdf", file_size=180000, created_by="sam", created_at=at(-300), updated_at=at(-300), production_company="")],
+    locations=[dict(id="p1", name="Rooftop on 5th", address="500 5th Ave, New York", maps_url=None, location_type="Rooftop", cover_path="sam/p1/a.jpg", created_by="sam", created_at=at(-60), updated_at=at(-60), description="Open view south. Best an hour before sunset.", shot_ideas="Wide from the water tank", listing_url="https://example.com/roof", price="$120 an hour", listing_details=None, production_company=""),
+               dict(id="p2", name="Corner diner", address="12 Main St, Yonkers", maps_url=None, location_type="Restaurant", cover_path=None, created_by="sam", created_at=at(-90), updated_at=at(-90), description="", shot_ideas="", listing_url=None, price=None, listing_details=None, production_company="")],
+    location_photos=[dict(id="f1", location_id="p1", path="sam/p1/a.jpg", label="View", position=0, created_at=at(-60)), dict(id="f2", location_id="p1", path="sam/p1/b.jpg", label="Door", position=1, created_at=at(-60))],
+    live_defaults=[dict(id=1, name="BMC Live", description="Live from the studio", background_url=None)],
+    admin_log=[dict(id=9, at=at(-1), actor="sam", action="update", kind="series", name="The Awakening"), dict(id=8, at=at(-26), actor="sam", action="insert", kind="locations", name="Rooftop on 5th")],
+    live_chat=[], chat_timeouts=[],
+    daily_views=[dict(day=day(-6 + i), episode_id="e1", views=v) for i, v in enumerate([84, 96, 71, 108, 139, 117, 128])])
+FILES = [dict(name=n, size=int(s * GB), modified=int((NOW.timestamp() - h * 3600) * 1000), locked=False) for n, s, h in (("first-light.mp4", 1.4, 400), ("rooftop.mp4", 1.2, 300), ("awakening.mp4", 5.8, 20), ("whats-up.mp4", .4, 90), ("Trailer cut 2.mp4", .2, 2))]
+TRASH = [dict(name="old-cut.mp4", size=GB, modified=int((NOW.timestamp() - 700 * 3600) * 1000), locked=False)]
+STATS = [dict(episode_id="e1", viewers=23, finished=14, seconds=21000, last_watched=at(-2)), dict(episode_id="e5", viewers=17, finished=15, seconds=9000, last_watched=at(-5)), dict(episode_id="e2", viewers=9, finished=3, seconds=8000, last_watched=at(-9))]
+if os.environ.get("BARE"):
+    for k in T: T[k] = T[k] if k == "live_defaults" else []
+    FILES, TRASH, STATS = [], [], []
+LOCK = threading.Lock()
+SENT = {}
 
 
 class Bmc(http.server.BaseHTTPRequestHandler):
-    def reply(self, status, body):
-        out = json.dumps(body).encode()
-        self.send_response(status); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
+    protocol_version = "HTTP/1.1"
 
-    def do_POST(self):
-        q = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or "{}")
-        if "grant_type=password" in self.path:
+    def reply(self, status, body, kind="application/json"):
+        out = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(status); self.send_header("Content-Type", kind); self.send_header("Content-Length", str(len(out))); self.end_headers()
+        try: self.wfile.write(out)
+        except BrokenPipeError: pass
+
+    def handle_any(self):
+        raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        url = urllib.parse.urlsplit(self.path); path = url.path; q = dict(urllib.parse.parse_qsl(url.query, keep_blank_values=True))
+        verb = self.command; body = json.loads(raw) if raw[:1] in (b"{", b"[") else {}
+        if path.startswith("/auth/v1/"): return self.auth(url.query, body)
+        if path.startswith("/art/") or "/object/public/" in path or "/object/signed/" in path: return self.art(path)
+        who = self.headers.get("Authorization", "")[7:] or re.sub(r".*bmc-token=([^;]*).*", r"\1", self.headers.get("Cookie", ""))
+        if path == "/rest/v1/profiles": return self.reply(200, [{"role": "admin" if who == "sam" else "viewer", "display_name": who.title()}])
+        if who != "sam": return self.reply(403, {"message": "not allowed"})
+        if verb != "GET" and os.environ.get("BROKEN") and "/rpc/" not in path and "/sign/" not in path: return self.reply(403, {"message": "refused"})
+        with LOCK:
+            if path.startswith("/rest/v1/rpc/"):
+                return self.reply(200, dict(admin_watch_stats=STATS, admin_account_stats=[dict(accounts=41, watched_this_week=18)] if STATS else [dict(accounts=2, watched_this_week=0)], watching_now=12).get(path.split("/")[-1], []))
+            if path.startswith("/rest/v1/"): return self.table(verb, path.split("/")[-1], q, body)
+            if path.startswith("/storage/v1/object/sign/"): return self.reply(200, [dict(path=p, signedURL="/object/signed/" + p) for p in body["paths"]])
+            if path.startswith("/storage/v1/"): return self.reply(200, raw if verb == "GET" else {"Key": path})
+            if path == "/video/library": return self.library(verb, q, body, raw)
+        self.reply(404, {"message": "no such thing"})
+
+    def auth(self, query, q):
+        if "grant_type=password" in query:
             who = q.get("email", "").split("@")[0]
             if q.get("password") != "right-password" or who not in ("sam", "viewer"):
                 return self.reply(400, {"error_code": "invalid_credentials"})
             return self.reply(200, {"access_token": who, "refresh_token": who, "expires_in": 3600, "user": {"id": who}})
-        if "grant_type=refresh_token" in self.path:
+        if "grant_type=refresh_token" in query:
             return self.reply(200, {"access_token": q["refresh_token"], "refresh_token": q["refresh_token"], "expires_in": 3600})
         self.reply(200, {})
 
-    def do_GET(self):
-        who = self.headers.get("Authorization", "")[7:]
-        self.reply(200, [{"role": "admin" if who == "sam" else "viewer", "display_name": who.title()}])
+    def art(self, path):
+        folder = os.environ.get("ART", ""); file = os.path.join(folder, os.path.basename(path))
+        if not folder or not os.path.isfile(file): return self.reply(404, {})
+        with open(file, "rb") as f: self.reply(200, f.read(), "image/jpeg")
 
-    def log_message(self, *a): pass
+    def table(self, verb, name, q, body):
+        rows = T[name]; key = "title_id" if name == "premieres" else "user_id" if name == "chat_timeouts" else "id"
+        def fits(r):
+            for k, v in q.items():
+                op, _, want = v.partition(".")
+                if op == "eq" and str(r.get(k)) != want or op == "gte" and str(r.get(k)) < want: return False
+            return True
+        if verb == "GET":
+            out = [r for r in rows if fits(r)]
+            if q.get("order") == "number.desc": out = sorted(out, key=lambda r: -r["number"])
+            return self.reply(200, out[:int(q.get("limit", 999))])
+        if verb == "POST":
+            made = []
+            for b in body if isinstance(body, list) else [body]:
+                old = next((r for r in rows if b.get(key) is not None and r.get(key) == b[key]), None)
+                if old is None:
+                    old = json.loads(json.dumps(rows[0])) if rows else {}
+                    old.update({k: ([] if isinstance(v, list) else None if v is None or k.endswith(("_url", "_key", "_at", "_path")) else type(v)()) for k, v in old.items()}, id=str(uuid.uuid4()), created_at=at(0), updated_at=at(0)); rows.insert(0, old)
+                old.update(b); made.append(old)
+            return self.reply(201, made)
+        hit = [r for r in rows if fits(r)]
+        for r in hit:
+            if verb == "PATCH": r.update(body)
+            else: rows.remove(r)
+        self.reply(200, hit)
+
+    def library(self, verb, q, body, raw):
+        if verb == "GET": return self.reply(200, dict(files=FILES, trash=TRASH))
+        if verb == "PUT":
+            up = q.get("upload") or uuid.uuid4().hex; key = q.get("key") or q["name"]
+            SENT.setdefault(up, dict(name=key, size=int(q["size"])))
+            return self.reply(200, dict(offset=int(q["offset"]) + len(raw), upload=up, key=key, part=dict(partNumber=int(q["offset"]) // 10485760 + 1, etag="x")))
+        if verb == "POST": FILES.insert(0, dict(SENT.pop(body["upload"]), modified=int(NOW.timestamp() * 1000), locked=False))
+        if verb == "PATCH":
+            for f in [f for f in TRASH if f["name"] == body["name"]]: TRASH.remove(f); FILES.append(f)
+        if verb == "DELETE":
+            for f in [f for f in FILES if f["name"] == q.get("name")]: FILES.remove(f); TRASH.append(f)
+        self.reply(200, {})
+
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_any
+    def log_message(self, *a):
+        if os.environ.get("SAY"): print(*a, file=sys.stderr, flush=True)
 
 
 http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Bmc).serve_forever()
