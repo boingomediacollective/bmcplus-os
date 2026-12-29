@@ -39,6 +39,6 @@ DISK="$(hdiutil attach -nomount "$WORK/stick.sparseimage" | awk 'NR==1{print $1}
 sudo cmp -n "$(stat -f %z "$IMG")" "$IMG" "/dev/r$(basename "$DISK")"
 diskutil list "$DISK"
 diskutil list "$DISK" | grep -q BMCPLUS
-! diskutil list "$DISK" | grep -q OLDSTICK
+if diskutil list "$DISK" | grep -q OLDSTICK; then echo "The old volume is still there"; exit 1; fi
 hdiutil detach "$DISK"
 echo "The copy is exact"

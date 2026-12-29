@@ -273,9 +273,9 @@ private struct DoneScreen: View {
 
     private var steps: [String] {
         [ejected ? "Pull the stick out. It's already ejected." : "Eject the stick in Finder, then pull it out.",
-         "Turn the Gateway off, plug the stick in, and connect the charger.",
-         "Turn it on and tap F7 over and over until the boot menu shows.",
-         "Pick the USB stick with the arrow keys and press Enter."]
+         "Start Windows on the Gateway, then plug in the stick and the charger.",
+         "In the Start menu, click the power button, then hold Shift and click Restart.",
+         "Choose \"Use a device\", then pick the USB stick."]
     }
 
     var body: some View {
