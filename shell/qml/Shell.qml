@@ -130,7 +130,8 @@ QtObject {
         else if (kind === "video" || kind === "sound") openWith("player", path)
         else if (kind === "text") openWith("text", path)
         else if (kind === "pdf" && Programs.has("brave")) Programs.start("brave", [Desk.fileUrl(path)])
-        else notify("info", path.split("/").pop(), kind === "program" ? "Windows programs start working in the next stage." : kind === "zip" ? "Opening ZIP files comes with the full Files stage." : "No app here opens this kind of file yet.")
+        else if (kind === "program") Windows.run(path)
+        else notify("info", path.split("/").pop(), kind === "zip" ? "Opening ZIP files comes with the full Files stage." : "No app here opens this kind of file yet.")
     }
     function closed(key) { for (let i = 0; i < openApps.count; i++) if (openApps.get(i).key === key) { openApps.remove(i); return } }
     function toggle(name) { if (inside) pane = pane === name ? "" : name }

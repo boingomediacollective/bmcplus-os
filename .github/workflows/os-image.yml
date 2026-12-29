@@ -24,7 +24,8 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends mtools dosfstools squashfs-tools qemu-system-x86 ovmf python3-pil
           sudo chmod 666 /dev/kvm || true
       - name: Make the image
-        run: sudo LEVEL=${{ inputs.quick && !inputs.publish && 3 || 17 }} image/build.sh out "$(cat VERSION)"
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: sudo --preserve-env=GH_TOKEN LEVEL=${{ inputs.quick && !inputs.publish && 3 || 17 }} image/build.sh out "$(cat VERSION)"
       - name: Start it in a virtual laptop, with Secure Boot on
         run: |
           sudo chown -R "$USER" out

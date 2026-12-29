@@ -132,7 +132,7 @@ QString Browser::kind(const QString &name, bool folder)
         add(u"text"_s, "txt md log json csv xml yml yaml ini conf srt html css js py sh");
         add(u"pdf"_s, "pdf");
         add(u"zip"_s, "zip 7z rar tar gz xz zst");
-        add(u"program"_s, "exe msi bat");
+        add(u"program"_s, "exe msi bat cmd");
         return k;
     }();
     return kinds.value(QFileInfo(name).suffix().toLower(), u"other"_s);

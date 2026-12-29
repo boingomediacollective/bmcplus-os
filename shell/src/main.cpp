@@ -11,6 +11,7 @@
 #include "programs.h"
 #include "session.h"
 #include "system.h"
+#include "windows.h"
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -59,6 +60,8 @@ int main(int argc, char **argv)
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Programs", &programs);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Capture", &capture);
+    Windows windows;
+    qmlRegisterSingletonInstance("BMC.System", 1, 0, "Windows", &windows);
     qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");
 
     QQmlApplicationEngine engine;

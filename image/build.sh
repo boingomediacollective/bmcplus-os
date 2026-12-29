@@ -6,6 +6,15 @@ cd "$(dirname "$0")/.."
 OUT=$(realpath -m "$1"); VERSION=${2:-0.1.0}; LEVEL=${LEVEL:-17}
 WORK=$(mktemp -d "${TMPDIR:-/var/tmp}/bmc-image.XXXX"); trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$OUT"
+# Windows programs: a finished layer from windows/build.sh, or the matching one from this repo's releases.
+# WINDOWS=0 leaves them out.
+LAYER=image/parts/windows/windows-layer.tar.zst; NAME=windows-layer-$(windows/id).tar.zst
+rm -f "$LAYER"
+if [ "${WINDOWS:-1}" = 1 ]; then
+  [ -e "windows/out/$NAME" ] || gh release download windows-layer --pattern "$NAME" --dir windows/out ||
+    { echo "No $NAME yet. Run the \"Windows layer\" workflow or windows/build.sh windows/out, or use WINDOWS=0." >&2; exit 1; }
+  ln "windows/out/$NAME" "$LAYER" 2>/dev/null || cp "windows/out/$NAME" "$LAYER"
+fi
 docker build --progress=plain -f image/Dockerfile --build-arg BMC_VERSION="$VERSION" --build-arg BRAVE="${BRAVE:-1}" --target system -t bmc-system . >/dev/null
 C=$(docker create bmc-system true)
 docker cp -q "$C:/start" "$WORK/start"
