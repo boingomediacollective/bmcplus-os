@@ -270,10 +270,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "bmc-drive-host"
+name = "bmc-share"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "bmc-drive-core",
+ "env_logger",
+ "log",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

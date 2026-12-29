@@ -121,6 +121,13 @@ impl Drive {
     pub fn hurry(&self) {
         self.0.hurry.notify_waiters();
     }
+    /// How long the PC has been out of reach, or nothing while it's there.
+    pub fn away_for(&self) -> Option<Duration> {
+        if matches!(self.state(), State::On { .. }) {
+            return None;
+        }
+        Some(self.0.last_on.lock().unwrap().map_or(Duration::MAX, |t| t.elapsed()))
+    }
     /// Is the traffic going straight to the PC, not through a relay?
     pub fn direct(&self) -> bool {
         self.0.now.borrow().conn.as_ref().is_some_and(|c| c.paths().iter().any(|p| p.is_selected() && p.is_ip()))
