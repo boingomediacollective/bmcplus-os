@@ -1,0 +1,21 @@
+film start 60 1
+shot intro
+click 850 988
+wait 6
+shot desktop
+key meta
+wait 2
+shot meta
+key esc
+key meta-i
+wait 4
+shot settings
+key meta-up
+wait 2
+shot settings-big
+key meta-l
+wait 3
+shot lock
+type 1234
+wait 3
+shot back

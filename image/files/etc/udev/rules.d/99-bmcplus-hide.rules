@@ -1,0 +1,2 @@
+# Runs after the standard rules, so nothing puts the built-in drives back.
+SUBSYSTEM=="block", KERNEL=="sd*|nvme*|mmcblk*|vd*|hd*", DEVPATH!="*/usb[0-9]*/*", ENV{UDISKS_IGNORE}="1", ENV{UDISKS_AUTO}="0", ENV{SYSTEMD_READY}="0"

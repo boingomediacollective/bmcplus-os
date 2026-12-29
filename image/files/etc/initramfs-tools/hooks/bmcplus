@@ -1,0 +1,9 @@
+#!/bin/sh
+# What the first seconds need: finding the USB, and nothing else.
+[ "$1" = prereqs ] && exit 0
+. /usr/share/initramfs-tools/hook-functions
+manual_add_modules loop squashfs overlay vfat nls_iso8859-1 nls_cp437 nls_utf8 usb-storage uas sd_mod sr_mod xhci-pci ehci-pci mmc_block sdhci-pci sdhci-acpi nvme ahci usbhid hid-generic
+copy_exec /usr/sbin/blockdev
+copy_exec /usr/sbin/blkid
+mkdir -p "$DESTDIR/usr/lib/bmcplus" "$DESTDIR/etc/udev/rules.d" "$DESTDIR/usr/lib/udev/rules.d"
+cp /etc/udev/rules.d/00-bmcplus-guard.rules "$DESTDIR/usr/lib/udev/rules.d/"

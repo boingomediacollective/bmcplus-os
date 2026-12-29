@@ -7,7 +7,7 @@ QtObject {
     id: shell
 
     // Setup: intro, check, signin, user, pin, look, dock, ready. Then desk or lock.
-    property string stage: "intro"
+    property string stage: Account.resume() ? "lock" : "intro"
     readonly property bool inside: stage === "desk"
     property string pane: ""          // menu, power, find, widgets, notes, wifi or nothing
     property string frontName: "BMC+ OS"
@@ -92,6 +92,6 @@ QtObject {
         if (!quietTime) { Audio.play("notify"); toast(icon, title, body) }
     }
     function lock() { if (inside) { pane = ""; Audio.play("click"); stage = "lock" } }
-    function enter() { stage = "desk"; Audio.play("click") }
+    function enter() { Account.remember(); stage = "desk"; Audio.play("click") }
     function skipSetup() { Account.useTestAccount(); enter() }
 }

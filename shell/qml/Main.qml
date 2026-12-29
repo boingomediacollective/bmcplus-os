@@ -33,7 +33,7 @@ Parts {
         Sys.ready()
         Desk.titleBars(Shell.look)
         Audio.effects = Shell.sounds
-        if (Shell.startSound) sting.start()
+        if (Shell.startSound && Shell.stage === "intro") sting.start()
     }
     // Sound needs a moment after the picture; try once it is there.
     Timer { id: sting; property int tries: 0; interval: 350; repeat: true; onTriggered: { tries++; Audio.refresh(); if (Audio.available || tries > 20) { stop(); Audio.play("startup") } } }
@@ -135,6 +135,7 @@ Parts {
                 anchors.fill: parent; focus: true
                 active: cover.visible
                 property bool locked: false
+                Component.onCompleted: locked = Shell.stage === "lock"
                 sourceComponent: locked ? lockFace : setupFace
                 Connections { target: Shell; function onStageChanged() { if (!Shell.inside) face_.locked = Shell.stage === "lock" } }
             }

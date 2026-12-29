@@ -1,0 +1,6 @@
+[Unit]
+Description=Wait for the BMC+ desktop to be on screen
+[Path]
+PathModified=/run/bmcplus/desktop-ready
+[Install]
+WantedBy=graphical.target

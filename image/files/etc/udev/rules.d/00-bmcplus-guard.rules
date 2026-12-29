@@ -1,0 +1,9 @@
+# BMC+ OS on a USB never writes to the laptop's own drives. Anything that isn't plugged in over USB is
+# made read-only the moment it appears, and hidden from Files.
+ACTION=="remove", GOTO="bmc_end"
+SUBSYSTEM!="block", GOTO="bmc_end"
+KERNEL!="sd*|nvme*|mmcblk*|vd*|hd*", GOTO="bmc_end"
+DEVPATH=="*/usb[0-9]*/*", GOTO="bmc_end"
+ATTR{ro}=="0", RUN+="/usr/sbin/blockdev --setro $devnode"
+ENV{UDISKS_IGNORE}="1", ENV{UDISKS_AUTO}="0", ENV{SYSTEMD_READY}="0"
+LABEL="bmc_end"

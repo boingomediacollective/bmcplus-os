@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=BMC+ OS
+Exec=/usr/bin/bmc-shell
+NoDisplay=true
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,zkde_screencast_unstable_v1,org_kde_plasma_activation_feedback
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2

@@ -1,8 +1,10 @@
 #include "files.h"
+#include "browser.h"
 #include <QDateTime>
 #include <QStandardPaths>
 #include <QTextStream>
 #include <QUrl>
+#include <cstdio>
 
 using namespace Qt::StringLiterals;
 
@@ -38,7 +40,7 @@ QVariantList Files::items() const
 {
     QVariantList out;
     for (const QFileInfo &f : m_desktop.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot, QDir::DirsFirst | QDir::Name))
-        out << QVariantMap{{u"name"_s, f.fileName()}, {u"folder"_s, f.isDir()}};
+        out << QVariantMap{{u"name"_s, f.fileName()}, {u"path"_s, f.absoluteFilePath()}, {u"folder"_s, f.isDir()}, {u"kind"_s, Browser::kind(f.fileName(), f.isDir())}};
     return out;
 }
 
@@ -79,16 +81,19 @@ QString Files::rename(const QString &from, const QString &raw)
 
 bool Files::moveToTrash(const QString &name)
 {
-    if (!plain(name) || !m_desktop.exists(name))
+    const bool whole = name.startsWith(u'/');
+    const QString from = whole ? QDir::cleanPath(name) : m_desktop.absoluteFilePath(name);
+    const QFileInfo f(from);
+    if ((!whole && !plain(name)) || (!f.exists() && !f.isSymLink()))
         return false;
-    const QString spot = freeName(QDir(m_trash.filePath(u"files"_s)), name);
+    const QString spot = freeName(QDir(m_trash.filePath(u"files"_s)), f.fileName());
     QFile info(m_trash.filePath(u"info/"_s + spot + u".trashinfo"_s));
     if (!info.open(QIODevice::WriteOnly))
         return false;
-    QTextStream(&info) << "[Trash Info]\nPath=" << QUrl::toPercentEncoding(m_desktop.absoluteFilePath(name), "/")
+    QTextStream(&info) << "[Trash Info]\nPath=" << QUrl::toPercentEncoding(from, "/")
                        << "\nDeletionDate=" << QDateTime::currentDateTime().toString(u"yyyy-MM-ddTHH:mm:ss"_s) << '\n';
     info.close();
-    if (!QFile::rename(m_desktop.absoluteFilePath(name), m_trash.filePath(u"files/"_s + spot))) {
+    if (!std::rename(QFile::encodeName(from).constData(), QFile::encodeName(m_trash.filePath(u"files/"_s + spot)).constData()) == 0) {
         info.remove();
         return false;
     }
@@ -100,16 +105,21 @@ bool Files::putBack(const QString &name)
 {
     if (!plain(name))
         return false;
-    // Everything on this desktop goes back to the desktop, under its first name.
+    // Back to the folder it came from, or the desktop when that folder is gone.
     QFile info(m_trash.filePath(u"info/"_s + name + u".trashinfo"_s));
     QString first = name;
+    QDir home = m_desktop;
     if (info.open(QIODevice::ReadOnly))
         for (const QByteArray &line : info.readAll().split('\n'))
             if (line.startsWith("Path="))
-                first = QFileInfo(QUrl::fromPercentEncoding(line.mid(5))).fileName();
+                if (const QFileInfo was(QUrl::fromPercentEncoding(line.mid(5))); true) {
+                    first = was.fileName();
+                    if (was.isAbsolute() && was.dir().exists())
+                        home = was.dir();
+                }
     if (!plain(first))
         first = name;
-    if (!QFile::rename(m_trash.filePath(u"files/"_s + name), m_desktop.absoluteFilePath(freeName(m_desktop, first))))
+    if (!QFile::rename(m_trash.filePath(u"files/"_s + name), home.absoluteFilePath(freeName(home, first))))
         return false;
     info.close();
     info.remove();

@@ -1,0 +1,19 @@
+#!/bin/sh
+# Turns the power choice from the top bar into processor settings. The desktop only writes one word.
+read -r mode < /run/bmcplus/power-mode
+case $mode in
+	auto)   gov=powersave   epp=balance_performance top=100 ;;
+	edit)   gov=powersave   epp=balance_performance top=100 ;;
+	render) gov=performance epp=performance         top=100 ;;
+	live)   gov=performance epp=performance         top=100 ;;
+	quiet)  gov=powersave   epp=power               top=60 ;;
+	*) exit 0 ;;
+esac
+cd /sys/devices/system/cpu || exit 0
+[ -w intel_pstate/max_perf_pct ] && echo $top > intel_pstate/max_perf_pct
+for c in cpufreq/policy*; do
+	grep -qw "$gov" $c/scaling_available_governors 2>/dev/null || case $gov in powersave) gov=schedutil ;; esac
+	echo $gov > $c/scaling_governor
+	[ -w $c/energy_performance_preference ] && echo $epp > $c/energy_performance_preference
+done 2>/dev/null
+exit 0

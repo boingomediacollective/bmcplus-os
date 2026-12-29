@@ -1,5 +1,6 @@
 #include "account.h"
 #include "audio.h"
+#include "browser.h"
 #include "files.h"
 #include "glyphs.h"
 #include "network.h"
@@ -51,6 +52,30 @@ private Q_SLOTS:
         QCOMPARE(a.unlock(a.testPassword(), false), QString());
         a.usePassword();
         QVERIFY(!a.unlock(u"1234"_s, true).isEmpty());
+    }
+    void comesBackLockedAfterAStop()
+    {
+        QTemporaryDir run;
+        qputenv("XDG_RUNTIME_DIR", run.path().toUtf8());
+        QVERIFY(!Account().resume());
+        {
+            Account a;
+            a.takeUsername(u"malakai"_s);
+            a.setPin(u"975310"_s);
+            a.remember();
+        }
+        const QString file = run.filePath(u"bmc-account"_s);
+        QCOMPARE(QFile::permissions(file) & (QFile::ReadGroup | QFile::ReadOther | QFile::WriteGroup | QFile::WriteOther), QFile::Permissions());
+        Account b;
+        QVERIFY(b.resume());
+        QCOMPARE(b.username(), u"malakai"_s);
+        QCOMPARE(b.pinLength(), 6);
+        QVERIFY(!b.unlock(u"123456"_s, true).isEmpty());
+        QVERIFY(b.unlock(u"975310"_s, true).isEmpty());
+        QFile::resize(file, 3);
+        Account c;
+        QVERIFY(c.resume());
+        QVERIFY(!c.unlock(u"975310"_s, true).isEmpty());
     }
     void pinRules_data()
     {
@@ -172,6 +197,61 @@ private Q_SLOTS:
         f.emptyTrash();
         QCOMPARE(f.trashed().size(), 0);
         QCOMPARE(f.items().size(), 1);
+    }
+    void filesWindow()
+    {
+        QTemporaryDir t;
+        const QString home = t.path();
+        put(home + u"/Videos/cut/a.mov"_s, "aa");
+        put(home + u"/Videos/cut/deep/b.mov"_s, "bbb");
+        put(home + u"/note.txt"_s, "hello");
+        QFile::link(u"/etc/passwd"_s, home + u"/Videos/cut/link"_s);
+        Browser b(nullptr, home);
+        QCOMPARE(b.items().size(), 2);
+        QVERIFY(!b.canUp());
+        b.go(home + u"/Videos"_s);
+        QCOMPARE(b.crumbs().size(), 2);
+        b.go(home + u"/nope"_s);
+        QCOMPARE(b.path(), home + u"/Videos"_s);
+        QVERIFY(!b.problem().isEmpty());
+
+        // A folder can't be pasted into itself.
+        b.hold({home + u"/Videos"_s}, false);
+        b.paste();
+        QVERIFY(!b.busy());
+        QVERIFY(b.problem().contains(u"itself"));
+
+        // Copying keeps both, copies links as links, and picks a free name.
+        b.hold({home + u"/Videos/cut"_s}, false);
+        b.paste();
+        QTRY_VERIFY(!b.busy());
+        QVERIFY(QFile::exists(home + u"/Videos/cut 2/deep/b.mov"_s));
+        QVERIFY(QFileInfo(home + u"/Videos/cut 2/link"_s).isSymLink());
+        QVERIFY(QFile::exists(home + u"/Videos/cut/a.mov"_s));
+
+        // Moving takes it away from where it was.
+        b.back();
+        b.hold({home + u"/Videos/cut/a.mov"_s}, true);
+        b.paste();
+        QTRY_VERIFY(!b.busy());
+        QVERIFY(QFile::exists(home + u"/a.mov"_s) && !QFile::exists(home + u"/Videos/cut/a.mov"_s));
+
+        b.search(u"B.MOV"_s);
+        QCOMPARE(b.items().size(), 2);
+        QVERIFY(!b.rename(home + u"/note.txt"_s, u"../x"_s).isEmpty());
+        QVERIFY(b.rename(home + u"/note.txt"_s, u"plan.txt"_s).isEmpty());
+
+        // Deleting a link never deletes what it points at.
+        b.remove({home + u"/Videos/cut 2"_s});
+        QTRY_VERIFY(!b.busy());
+        QVERIFY(QFile::exists(u"/etc/passwd"_s) && !QFile::exists(home + u"/Videos/cut 2"_s));
+
+        // The trash gives things back to the folder they came from.
+        Files f(nullptr, home + u"/Desktop"_s, home + u"/.trash"_s);
+        QVERIFY(f.moveToTrash(home + u"/Videos/cut/deep"_s));
+        QVERIFY(!QFile::exists(home + u"/Videos/cut/deep"_s));
+        QVERIFY(f.putBack(u"deep"_s));
+        QVERIFY(QFile::exists(home + u"/Videos/cut/deep/b.mov"_s));
     }
     void everyGlyphExists()
     {

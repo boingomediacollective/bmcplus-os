@@ -1,0 +1,37 @@
+name: BMC+ OS image
+# Makes the USB image, starts it in a virtual laptop, and shares it as a release for the USB maker app.
+on:
+  push:
+    tags: ["os-*"]
+  workflow_dispatch:
+    inputs:
+      publish: { description: "Share it as a release", type: boolean, default: false }
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools and room
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends mtools dosfstools squashfs-tools qemu-system-x86 ovmf python3-pil
+          sudo chmod 666 /dev/kvm || true
+      - name: Make the image
+        run: sudo image/build.sh out "$(cat VERSION)"
+      - name: Start it in a virtual laptop, with Secure Boot on
+        run: |
+          sudo chown -R "$USER" out
+          python3 tests/boot/vm.py out/*.img shots --secure < tests/boot/tour.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: "shots/*.png" }
+      - name: Share it
+        if: startsWith(github.ref, 'refs/tags/os-') || inputs.publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "os-$(cat VERSION)" out/*.img out/*.json --title "BMC+ OS $(cat VERSION)" --notes "USB image for the BMC+ USB maker app."

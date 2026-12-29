@@ -1,0 +1,6 @@
+[Unit]
+Description=Watch the BMC+ power choice
+[Path]
+PathModified=/run/bmcplus/power-mode
+[Install]
+WantedBy=graphical.target

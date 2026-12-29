@@ -32,6 +32,10 @@ public:
     Q_INVOKABLE QString unlock(const QString &secret, bool withPin);
     Q_INVOKABLE void useTestAccount();
 
+    // Kept in memory-only storage, so a desktop that stops by accident comes back locked, never open.
+    Q_INVOKABLE void remember() const;
+    Q_INVOKABLE bool resume();
+
     // Injected by tests.
     std::function<QDateTime()> clock = [] { return QDateTime::currentDateTimeUtc(); };
 

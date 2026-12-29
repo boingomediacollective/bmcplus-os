@@ -18,7 +18,7 @@ qt_standard_project_setup(REQUIRES 6.8)
 
 qt_add_library(bmccore STATIC
   src/account.cpp src/account.h src/readings.cpp src/readings.h src/system.cpp src/system.h
-  src/network.cpp src/network.h src/files.cpp src/files.h src/audio.cpp src/audio.h src/desk.cpp src/desk.h src/glyphs.cpp src/glyphs.h)
+  src/network.cpp src/network.h src/files.cpp src/files.h src/browser.cpp src/browser.h src/audio.cpp src/audio.h src/desk.cpp src/desk.h src/glyphs.cpp src/glyphs.h)
 target_include_directories(bmccore PUBLIC src)
 target_compile_definitions(bmccore PUBLIC BMC_VERSION="${PROJECT_VERSION}")
 target_link_libraries(bmccore PUBLIC Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Svg Qt6::Network

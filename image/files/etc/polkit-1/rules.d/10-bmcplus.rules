@@ -1,0 +1,9 @@
+// The person at the laptop may use Wi-Fi without an extra password. Nothing else is opened up.
+polkit.addRule(function (action, subject) {
+    if (subject.user === "founder" && subject.active && subject.local &&
+        (action.id === "org.freedesktop.NetworkManager.settings.modify.system" ||
+         action.id === "org.freedesktop.NetworkManager.network-control" ||
+         action.id === "org.freedesktop.NetworkManager.enable-disable-wifi" ||
+         action.id === "org.freedesktop.NetworkManager.wifi.scan"))
+        return polkit.Result.YES;
+});

@@ -1,5 +1,7 @@
 #include "account.h"
 #include <QCryptographicHash>
+#include <QDataStream>
+#include <QFile>
 #include <QPasswordDigestor>
 #include <QRandomGenerator>
 #include <QRegularExpression>
@@ -7,6 +9,11 @@
 namespace {
 constexpr int kFreeTries = 5;
 constexpr int kWaitSeconds = 30;
+
+QString keepsake()
+{
+    return qEnvironmentVariable("XDG_RUNTIME_DIR", QStringLiteral("/nonexistent")) + QStringLiteral("/bmc-account");
+}
 
 bool same(const QByteArray &a, const QByteArray &b)
 {
@@ -132,4 +139,28 @@ QString Account::unlock(const QString &secret, bool withPin)
         return failed(withPin ? tr("That PIN isn’t right.") : tr("That password isn’t right."));
     m_misses = 0;
     return {};
+}
+
+void Account::remember() const
+{
+    QFile f(keepsake());
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate, QFile::ReadOwner | QFile::WriteOwner))
+        return;
+    QDataStream out(&f);
+    out << m_username << m_salt << m_password << m_pin << m_usesPin << qint32(m_pinLength);
+}
+
+bool Account::resume()
+{
+    QFile f(keepsake());
+    if (!f.exists())
+        return false;
+    qint32 length = 0;
+    if (f.open(QIODevice::ReadOnly)) {
+        QDataStream in(&f);
+        in >> m_username >> m_salt >> m_password >> m_pin >> m_usesPin >> length;
+        m_pinLength = length;
+    }
+    Q_EMIT changed();
+    return true;   // locked, even if the file is damaged
 }

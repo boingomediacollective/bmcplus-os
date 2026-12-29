@@ -1,0 +1,29 @@
+[Unit]
+Description=BMC+ OS desktop
+After=systemd-user-sessions.service dbus.socket systemd-logind.service plymouth-start.service systemd-udev-settle.service
+Wants=dbus.socket systemd-logind.service
+Conflicts=getty@tty1.service
+StartLimitIntervalSec=60
+StartLimitBurst=6
+
+[Service]
+User=founder
+PAMName=bmcplus
+WorkingDirectory=~
+Environment=XDG_SEAT=seat0 XDG_VTNR=1 XDG_SESSION_TYPE=wayland XDG_SESSION_CLASS=user XDG_CURRENT_DESKTOP=BMC:KDE XDG_SESSION_DESKTOP=BMC
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty-force
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+ExecStartPre=+-/usr/lib/bmcplus/before-desktop
+ExecStart=/usr/lib/bmcplus/session
+ExecStopPost=+-/usr/bin/plymouth quit
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=graphical.target

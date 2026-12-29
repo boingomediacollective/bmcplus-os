@@ -64,10 +64,11 @@ def pictures():
     for f in (HERE / "icons").glob("*.svg"):
         svg(f, 160).save(icons / f"{f.stem}.png")
     art = folder("art")
-    for f in (HERE / "art").glob("*.webp"):
+    for f in (HERE / "art").glob("plus-*.webp"):
         im = Image.open(f).convert("RGBA")
         im.thumbnail((900, 900), Image.LANCZOS)
         im.save(art / f"{f.stem}.png")
+    Image.open(HERE / "art/welcome.webp").convert("RGB").save(art / "welcome.jpg", quality=92, subsampling=0)
     logo = folder("logo")
     svg(HERE / "logo/bmc-plus.svg", 480).save(logo / "bmc-plus.png")
     dark = Image.new("RGBA", svg(HERE / "logo/bmc-plus.svg", 480).size, (11, 42, 110, 255))
