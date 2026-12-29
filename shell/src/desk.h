@@ -14,7 +14,7 @@ class Desk : public QObject {
     Q_PROPERTY(QString home READ home CONSTANT)
     Q_PROPERTY(bool preview READ preview CONSTANT)
 public:
-    explicit Desk(QObject *parent = nullptr);
+    explicit Desk(bool greeting = false, QObject *parent = nullptr);
     QString brand() const;
     QString home() const { return QDir::homePath(); }
     Q_INVOKABLE QUrl fileUrl(const QString &path) const { return QUrl::fromLocalFile(path); }
@@ -26,6 +26,9 @@ public:
     Q_INVOKABLE void lockAfter(int minutes);
     // While locked or in setup, no shortcut or swipe may show or switch windows behind the cover.
     Q_INVOKABLE void guard(bool on);
+    Q_INVOKABLE void lock();                 // the window manager's own lock
+    Q_INVOKABLE void lockOnStart(bool on);    // so a window manager that stops by accident comes back locked
+    Q_INVOKABLE void leaveLock();             // lock screen only: opens the laptop
     Q_INVOKABLE void overview();
     Q_INVOKABLE bool ctrl() const;                                    // held right now, also while dragging
     Q_INVOKABLE QVariant touchpad(const QString &property) const;
@@ -46,5 +49,6 @@ Q_SIGNALS:
 private:
     void shortcut(const QString &name, const QString &label, const QList<QKeySequence> &keys);
     QStringList touchpads() const;
+    bool m_greeting;
     int m_idleId = -1;
 };
