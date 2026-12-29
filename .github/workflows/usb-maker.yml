@@ -4,10 +4,6 @@ on:
   push:
     paths: ["usb-maker/**", ".github/workflows/usb-maker.yml"]
   workflow_dispatch:
-    inputs:
-      os_release:
-        description: "Release tag holding the bmcOS image to pack inside the app (empty for none)"
-        required: false
 
 concurrency:
   group: usb-maker-${{ github.ref }}
@@ -36,8 +32,11 @@ jobs:
         run: scripts/ci-write-test.sh
 
   build:
+    needs: [test]
     runs-on: macos-26
     timeout-minutes: 20
+    permissions:
+      contents: write # to publish the DMG, in the last step only
     defaults:
       run:
         working-directory: usb-maker
@@ -51,51 +50,30 @@ jobs:
           mkdir -p shots
           swift run usbmaker-snapshots Resources shots
 
+      # os-release.txt names the release that holds the image to pack inside.
       - name: Get the bmcOS image
-        if: inputs.os_release != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.os_release }}
-        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'bmcos-*' --pattern 'bmcplus-os-*' --dir os-image
+        run: gh release download "$(cat os-release.txt)" --repo "$GITHUB_REPOSITORY" --pattern 'bmcos-*' --pattern 'bmcplus-os-*' --dir os-image
 
       - name: Build the app and DMG
-        env:
-          HAS_IMAGE: ${{ inputs.os_release != '' }}
         run: |
           python3 -m venv .venv && .venv/bin/pip install --quiet dmgbuild==1.6.5
-          PATH="$PWD/.venv/bin:$PATH" scripts/build-app.sh $([ "$HAS_IMAGE" = true ] && echo os-image)
+          PATH="$PWD/.venv/bin:$PATH" scripts/build-app.sh os-image
 
       - name: Open the app from the DMG
         run: scripts/ci-launch-test.sh
 
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: usb-maker
-          path: |
-            usb-maker/build/*.dmg
-            usb-maker/build/*.sha256
-            usb-maker/shots
-          compression-level: 0
-
-  # Puts the DMG where Malakai can download it. The only job that can write.
-  publish:
-    needs: [test, build]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: usb-maker
-      - name: Update the preview release
+      - name: Write the packed image to a stand-in stick
+        timeout-minutes: 6
         run: |
-          (cd shots && zip -q ../screens.zip *.png)
-          gh release view usb-maker-preview >/dev/null 2>&1 || gh release create usb-maker-preview --prerelease \
-            --target "$GITHUB_SHA" --title "BMC+ USB Maker (preview)" \
-            --notes "Mac app that writes bmcOS to a USB stick. Download the .dmg file."
-          gh release upload usb-maker-preview --clobber build/*.dmg build/*.sha256 screens.zip
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/dmg build/*.dmg
+          scripts/ci-write-test.sh "$(ls "/tmp/dmg/BMC+ USB Maker.app/Contents/Resources/"*.img)"
+
+      - name: Update the preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd shots && zip -q ../build/screens.zip *.png)
+          gh release upload usb-maker-preview --clobber build/*.dmg build/*.sha256 build/screens.zip

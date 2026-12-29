@@ -18,7 +18,7 @@ A raw disk image named `bmcos-<version>-x86_64.img` (the older `bmcplus-os-` pre
 {"name": "bmcOS", "version": "0.1.0", "file": "bmcos-0.1.0-x86_64.img", "size": 123, "sha256": "..."}
 ```
 
-Pack it inside the app with `scripts/build-app.sh <folder>`, or run the "USB maker" workflow with the tag of a release that holds both files. An app built without an image asks for the file.
+Pack it inside the app with `scripts/build-app.sh <folder>`. On GitHub, `os-release.txt` names the release to take it from: change that line and push to ship a new OS. An app built without an image asks for the file.
 
 ## Build and test
 
