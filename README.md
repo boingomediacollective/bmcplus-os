@@ -1,0 +1,22 @@
+# bmcOS
+
+The Founders Edition of bmcOS: its own startup, setup, lock screen, desktop, dock and apps on a Linux base (Ubuntu 26.04 packages, KWin, Qt Quick). This version runs from a USB stick, starts fresh every time and never writes to the laptop's own drives.
+
+| Folder | What is in it |
+| --- | --- |
+| `shell/` | The desktop. `src/` talks to the system, `qml/` is every screen and app, `decoration/` is the window title bar |
+| `branding/` | Logo, backgrounds, icons, fonts and sounds. `build.py` turns them into the files the OS ships |
+| `image/` | The system and the USB image. `files/` is copied over the system as it is |
+| `tests/` | `test_core.cpp` checks the logic, `screen/` drives the desktop on a pretend screen, `boot/` starts the image in a virtual laptop |
+
+Make an image (needs root, docker, mtools, dosfstools, squashfs-tools):
+
+    image/build.sh out            # LEVEL=3 is quicker, BRAVE=0 leaves Brave out
+
+Start it in a virtual laptop and take pictures:
+
+    tests/boot/vm.py out/*.img shots --secure < tests/boot/tour.txt
+
+The "bmcOS image" workflow does both. Run it with "Share it as a release" ticked to publish the version in `VERSION` for the USB maker app.
+
+Sign-in uses a built-in test account. Nothing here connects to live BMC+ accounts.
