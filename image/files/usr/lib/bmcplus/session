@@ -4,5 +4,12 @@ export XCURSOR_THEME=breeze_cursors XCURSOR_SIZE=24 KWIN_COMPOSE=O2
 [ "$(cat /proc/cmdline | grep -c bmcplus.safe)" = 1 ] && export LIBGL_ALWAYS_SOFTWARE=1
 systemctl --user import-environment XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XCURSOR_THEME XCURSOR_SIZE
 xdg-user-dirs-update 2>/dev/null
-# bmcOS has its own lock screen; the one built into KWin would leave the laptop stuck.
-exec kwin_wayland_wrapper --no-lockscreen --xwayland --exit-with-session /usr/lib/bmcplus/shell-loop
+# KWin locks the screen itself, with our own lock screen (kscreenlocker_greet is bmc-shell under another name).
+# It starts locked unless setup isn't done yet or the drive's password was typed a moment ago; the desktop
+# turns the lock back on, so a window manager that stops by accident comes back locked too.
+if [ "$(cat /run/bmcplus/start 2>/dev/null)" = open ]; then
+	printf '[Daemon]\nLockOnStart=false\n' > ~/.config/kscreenlockerrc
+else
+	rm -f ~/.config/kscreenlockerrc
+fi
+exec kwin_wayland_wrapper --xwayland --exit-with-session /usr/lib/bmcplus/shell-loop

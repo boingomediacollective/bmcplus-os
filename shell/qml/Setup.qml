@@ -10,14 +10,19 @@ Item {
     property string unlockKind: "pin"
     onStepChanged: { problem = ""; Qt.callLater(place) }
     function place() {
-        const f = { signin: email, user: uname, pin: pin }[step]
-        if (f) f.forceActiveFocus(); else s.forceActiveFocus()
+        const f = { user: uname, pin: pin }[step]
+        if (step === "signin") bmc.begin(); else if (f) f.forceActiveFocus(); else s.forceActiveFocus()
     }
-    function signIn() { problem = Account.signIn(email.text, pass.text); problem ? Audio.play("error") : Shell.stage = "user" }
+    function signedIn() {
+        if (!uname.text) uname.text = Session.name.toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 20)
+        Shell.stage = "user"
+    }
     function takeName() { problem = Account.takeUsername(uname.text); problem ? Audio.play("error") : Shell.stage = "pin" }
-    function takePin() {
-        if (unlockKind === "pw") { Account.usePassword(); Shell.stage = "look"; return }
-        problem = Account.setPin(pin.text); problem ? Audio.play("error") : Shell.stage = "look"
+    function takePin() { problem = ""; Account.keep(bmc.password, unlockKind === "pin" ? pin.text : "", Session.userId, Session.email) }
+    Connections {
+        target: Account
+        enabled: s.step === "pin"
+        function onAnswered(why) { if (why) { s.problem = why; Audio.play("error") } else { bmc.clear(); pin.text = ""; Desk.lockOnStart(true); Shell.stage = "look" } }
     }
     focus: true
     Component.onCompleted: place()
@@ -50,7 +55,7 @@ Item {
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter; spacing: 12
                 Btn { id: startBtn; label: "Set up this laptop"; big: true; main: true; onClicked: Shell.stage = "check" }
-                Btn { label: "Skip to the desktop"; big: true; onClicked: Shell.skipSetup() }
+                Btn { visible: Sys.fromUsb; label: "Look around without signing in"; big: true; onClicked: Shell.skipSetup() }
             }
         }
         Keys.onReturnPressed: Shell.stage = "check"
@@ -109,19 +114,11 @@ Item {
         Btn { width: parent.width; big: true; main: true; label: "Continue"; onClicked: Shell.stage = "signin" }
     }
     Card {
-        name: "signin"; title: "Sign in"
-        Label { text: "BMC+ email" }
-        Field { id: email; label: "BMC+ email"; width: parent.width; onAccepted: pass.forceActiveFocus() }
-        Label { text: "Password" }
-        Field { id: pass; label: "Password"; secret: true; width: parent.width; onAccepted: s.signIn() }
-        Problem {}
-        Btn { width: parent.width; big: true; main: true; label: "Sign in"; onClicked: s.signIn() }
-        T { topPadding: 18; quiet: true; width: parent.width; wrapMode: Text.WordWrap; text: "This version uses a test account, not your real one:\n" + Account.testEmail + "\nPassword: " + Account.testPassword }
-        Item { width: 1; height: 12 }
-        Btn { label: "Fill it in for me"; onClicked: { email.text = Account.testEmail; pass.text = Account.testPassword; pass.forceActiveFocus() } }
+        name: "signin"; title: "Sign in"; about: "Use your BMC+ account, the same one as bmcplus.tv."
+        SignIn { id: bmc; width: parent.width; onDone: s.signedIn() }
     }
     Card {
-        name: "user"; title: "Choose your username"; about: "You’ll see it on this laptop. It’s forgotten when the USB restarts."
+        name: "user"; title: "Choose your username"; about: "You’ll see it on this laptop." + (Sys.fromUsb ? " It’s forgotten when the USB restarts." : "")
         Label { text: "Username" }
         Field { id: uname; label: "Username"; width: parent.width; onAccepted: s.takeName() }
         T {
@@ -137,12 +134,12 @@ Item {
         Chips { options: [{ id: "pin", name: "PIN" }, { id: "pw", name: "Password" }]; value: s.unlockKind; onPicked: id => { s.unlockKind = id; s.problem = ""; if (id === "pin") pin.forceActiveFocus() } }
         Label { visible: s.unlockKind === "pin"; text: "New PIN" }
         Field { id: pin; visible: s.unlockKind === "pin"; label: "New PIN"; secret: true; numbers: true; width: parent.width; onAccepted: s.takePin() }
-        T { visible: s.unlockKind === "pw"; topPadding: 16; quiet: true; width: parent.width; wrapMode: Text.WordWrap; text: "You’ll unlock with the password you just signed in with." }
+        T { visible: s.unlockKind === "pw"; topPadding: 16; quiet: true; width: parent.width; wrapMode: Text.WordWrap; text: "You’ll unlock with your BMC+ password." }
         Problem {}
-        Btn { width: parent.width; big: true; main: true; label: "Continue"; onClicked: s.takePin() }
+        Btn { width: parent.width; big: true; main: true; label: "Continue"; enabled: !Account.busy; onClicked: s.takePin() }
     }
     Card {
-        name: "look"; title: "Make it yours"; about: "Everything changes as you pick. It all stays in Settings."; width: 480; back: true
+        name: "look"; title: "Make it yours"; about: "Everything changes as you pick. It all stays in Settings."; width: 480
         LookPicker { width: parent.width }
         Item { width: 1; height: 20 }
         Btn { width: parent.width; big: true; main: true; label: "Continue"; onClicked: Shell.stage = "dock" }

@@ -3,8 +3,8 @@ import BMC.System
 // Only settings that really change something in this version.
 Item {
     id: s
-    readonly property var pages: [["look", "Appearance", "paint"], ["dock", "Dock", "dock"], ["widgets", "Widgets", "grid"], ["sound", "Sound", "sound"], ["screen", "Screen and clock", "sun"],
-        ["touch", "Touchpad", "touchpad"], ["wifi", "Wi-Fi", "wifi"], ["power", "Power and performance", "power"], ["lock", "Lock", "lock"], ["keys", "Keyboard shortcuts", "keyboard"], ["about", "About", "info"]]
+    readonly property var pages: [["account", "Account", "person"], ["look", "Appearance", "paint"], ["dock", "Dock", "dock"], ["widgets", "Widgets", "grid"], ["sound", "Sound", "sound"], ["screen", "Screen and clock", "sun"],
+        ["touch", "Touchpad", "touchpad"], ["wifi", "Wi-Fi", "wifi"], ["power", "Power and performance", "power"], ["lock", "Lock and PIN", "lock"], ["keys", "Keyboard shortcuts", "keyboard"], ["about", "About", "info"]]
     Rectangle { id: side; width: 218; height: parent.height; color: Theme.fill; Rectangle { width: 1; height: parent.height; anchors.right: parent.right; color: Theme.fill2 } }
     Column {
         x: 10; y: 12; width: side.width - 20; spacing: 2
@@ -31,11 +31,17 @@ Item {
             id: page
             x: 28; y: 22; width: Math.min(parent.width - 56, 640)
             T { text: s.pages.find(p => p[0] === Shell.settingsPage)[1]; font.pixelSize: 24; font.weight: Font.DemiBold; font.letterSpacing: -.5; bottomPadding: 14 }
-            Loader { width: parent.width; sourceComponent: ({ look: look, dock: dock, widgets: widgets, sound: sound, screen: screen, touch: touch, wifi: wifi, power: power, lock: lock, keys: keys, about: about })[Shell.settingsPage] }
+            Loader { width: parent.width; sourceComponent: ({ account: account, look: look, dock: dock, widgets: widgets, sound: sound, screen: screen, touch: touch, wifi: wifi, power: power, lock: lock, keys: keys, about: about })[Shell.settingsPage] }
         }
     }
     component Toggle: Line { id: tg; property bool on; signal flipped(bool on); Switch { label: tg.title; on: tg.on; onFlipped: v => tg.flipped(v) } }
 
+    Component { id: account; Column {
+        Line { first: true; title: "BMC+"; info: Session.signedIn ? "Signed in as " + Session.email : "Not signed in. BMC Hub and the shared drive need it."
+            Btn { label: Session.signedIn ? "Sign out" : "Sign in"; onClicked: Session.signedIn ? Session.signOut() : Shell.signIn() } }
+        Line { title: "Name on this laptop"; info: why; property string why: ""
+            Field { id: un; label: "Name on this laptop"; width: 220; height: 38; text: Account.username; onAccepted: { parent.parent.why = Account.takeUsername(text); if (!parent.parent.why) Shell.notify("check", "Name changed", Account.displayName) } } }
+        T { topPadding: 14; quiet: true; width: parent.width; wrapMode: Text.WordWrap; text: "Signing out keeps your files here, and your PIN or password still opens the laptop." } } }
     Component { id: look; LookPicker {} }
     Component { id: dock; DockPicker {} }
     Component { id: widgets; Column { Repeater { model: [["perf", "Performance"], ["export", "Exports"], ["cal", "Calendar"], ["clock", "Clock"], ["notes", "Notes"]]
@@ -68,7 +74,22 @@ Item {
         Line { title: "Power"; Chips { options: [{ id: "auto", name: "Automatic" }, { id: "edit", name: "Edit" }, { id: "render", name: "Render" }, { id: "live", name: "Live" }, { id: "quiet", name: "Quiet" }]; value: Sys.mode; onPicked: id => Sys.mode = id } } } }
     Component { id: lock; Column {
         Line { first: true; title: "Lock after"; info: "When nobody touches the laptop."; Chips { options: [{ id: "5", name: "5 min" }, { id: "10", name: "10 min" }, { id: "30", name: "30 min" }, { id: "0", name: "Never" }]; value: "" + Shell.lockAfter; onPicked: id => Shell.lockAfter = parseInt(id) } }
-        Line { title: "Lock now"; info: "Windows key and L"; Btn { label: "Lock"; icon: "lock"; onClicked: Shell.lock() } } } }
+        Line { title: "Lock now"; info: "Windows key and L"; Btn { label: "Lock"; icon: "lock"; onClicked: Shell.lock() } }
+        Column {
+            id: ch
+            property string say
+            property bool fine: false
+            property bool asked: false
+            width: parent.width; spacing: 8; topPadding: 22
+            Connections { target: Account; function onAnswered(why) { if (!ch.asked) return; ch.asked = false; ch.fine = !why; ch.say = why || "Saved."; if (!why) { oldPin.text = ""; newPin.text = "" } } }
+            T { text: Account.usesPin ? "Change your PIN" : "Unlock with a PIN"; font.pixelSize: 17; font.weight: Font.DemiBold }
+            Field { id: oldPin; label: "Current PIN or password"; hint: Account.usesPin ? "Current PIN or password" : "Current password"; secret: true; width: 300; height: 42 }
+            Field { id: newPin; label: "New PIN"; hint: "New PIN: 4, 6 or 8 numbers"; secret: true; numbers: true; width: 300; height: 42; onAccepted: save.clicked() }
+            Row { spacing: 8
+                Btn { id: save; label: "Save PIN"; main: true; enabled: !Account.busy && oldPin.text && newPin.text; onClicked: { ch.asked = true; ch.say = ""; Account.changePin(oldPin.text, newPin.text) } }
+                Btn { visible: Account.usesPin && !Account.trial; label: "Use only my password"; enabled: !Account.busy && oldPin.text; onClicked: { ch.asked = true; ch.say = ""; Account.passwordOnly(oldPin.text) } } }
+            T { visible: ch.say; text: ch.say; color: ch.fine ? Theme.good : Theme.error; font.weight: Font.Medium; width: parent.width; wrapMode: Text.WordWrap }
+        } } }
     Component { id: keys; Column { Repeater {
         model: [["Windows key", "BMC+ menu"], ["Windows key + S", "Search"], ["Windows key + L", "Lock"], ["Windows key + I", "Settings"], ["Windows key + N", "Notifications"], ["Windows key + E", "Files"], ["Print Screen, or Windows key + Shift + S", "Screenshot of a part"], ["Windows key + Print Screen", "Screenshot of everything"], ["Windows key + Alt + R", "Start or stop recording"], ["Ctrl + Alt + T", "Terminal"], ["Windows key + D", "Show the desktop"], ["Windows key + Tab", "Show all windows"], ["Windows key + left or right arrow", "Snap a window to a side"], ["Windows key + up arrow", "Fill the screen, or go back"], ["Windows key + down arrow", "Minimize a window"], ["Alt + Tab", "Switch apps"], ["Alt + F4", "Close a window"]]
         Line { required property var modelData; required property int index; first: index === 0; title: modelData[1]; T { text: parent.parent.modelData[0]; quiet: true } } } } }

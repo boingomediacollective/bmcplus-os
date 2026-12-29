@@ -18,11 +18,21 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <optional>
+#include <sys/prctl.h>
 
 using namespace Qt::StringLiterals;
 
 int main(int argc, char **argv)
 {
+    // The window manager starts this same program as the lock screen, under its own name.
+    const bool greeting = QByteArrayView(argv[0]).endsWith("kscreenlocker_greet");
+#ifdef PR_SET_DUMPABLE
+    if (greeting)
+        prctl(PR_SET_DUMPABLE, 0);   // no other program may look inside while a PIN is typed
+#endif
+    if (greeting)
+        qunsetenv("QT_WAYLAND_RECONNECT");
     QCoreApplication::setOrganizationName(u"BMC"_s);
     QCoreApplication::setApplicationName(u"shell"_s);
     QGuiApplication::setDesktopFileName(u"tv.bmcplus.shell"_s);
@@ -40,28 +50,32 @@ int main(int argc, char **argv)
     app.setFont(font);
 
     Account account;
-    Session session;
     System system;
-    Network network;
     Audio audio;
-    Desk desk;
+    Desk desk(greeting);
     Files files;
     Programs programs;
-    programs.connectWindows();
-    Drives drives;
+    if (!greeting)
+        programs.connectWindows();
     Capture capture;
-    Hub hub(&session);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Account", &account);
-    qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Sys", &system);
-    qmlRegisterSingletonInstance("BMC.System", 1, 0, "Net", &network);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Audio", &audio);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Desk", &desk);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Files", &files);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Programs", &programs);
-    qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Capture", &capture);
-    qmlRegisterSingletonInstance("BMC.System", 1, 0, "Hub", &hub);
+    // Parts the lock screen has no use for stay out of it. New parts register here too.
+    std::optional<Session> session;
+    std::optional<Network> network;
+    std::optional<Drives> drives;
+    std::optional<Hub> hub;
+    if (!greeting) {
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Net", &network.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Hub", &hub.emplace(&*session));
+    }
     qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");
 
     QQmlApplicationEngine engine;
@@ -69,6 +83,6 @@ int main(int argc, char **argv)
     engine.addImageProvider(u"glow"_s, new Glow);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
                      Qt::QueuedConnection);
-    engine.loadFromModule("BMC", "Main");
+    engine.loadFromModule("BMC", greeting ? "Greeter" : "Main");
     return app.exec();
 }

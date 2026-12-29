@@ -41,7 +41,7 @@ Item {
         MenuLine { icon: "keyboard"; label: "Keyboard shortcuts"; onClicked: Shell.open("settings", "keys") }
         Rectangle { width: parent.width; height: 1; color: Theme.fill2 }
         MenuLine { icon: "lock"; label: "Lock"; side: "Win L"; onClicked: Shell.lock() }
-        MenuLine { icon: "sleep"; label: "Sleep"; onClicked: { Shell.lock(); Sys.sleep() } }
+        MenuLine { icon: "sleep"; label: "Sleep"; onClicked: { Shell.pane = ""; Sys.sleep() } }
         MenuLine { icon: "restart"; label: "Restart"; onClicked: Sys.restart() }
         MenuLine { icon: "power"; label: "Shut down"; onClicked: Sys.powerOff() }
     }
@@ -73,9 +73,8 @@ Item {
 
     Sheet {
         id: quick
-        property string joining
         name: "quick"; x: parent.width - width - 14; width: 340; gap: 10
-        onShownChanged: if (shown) { joining = ""; Net.clearProblem(); Net.refresh(true); Audio.refresh() }
+        onShownChanged: if (shown) { Net.clearProblem(); Net.refresh(true); Audio.refresh() }
         Item {
             width: parent.width; height: 26
             Head { text: "Wi-Fi" }
@@ -83,29 +82,7 @@ Item {
         }
         T { visible: Net.wired; quiet: true; text: "Connected by cable." }
         T { visible: !Net.available; quiet: true; width: parent.width; wrapMode: Text.WordWrap; text: "No Wi-Fi adapter found on this laptop." }
-        T { visible: Net.available && Net.on && Net.networks.length === 0; quiet: true; text: "Looking for networks…" }
-        Column {
-            width: parent.width
-            Repeater {
-                model: Net.on ? Net.networks.slice(0, 6) : []
-                Column {
-                    id: net
-                    required property var modelData
-                    width: parent.width
-                    MenuLine {
-                        icon: net.modelData.joined ? "check" : "wifi"; label: net.modelData.name; side: net.modelData.joined ? "Connected" : net.modelData.locked ? "Locked" : "Open"
-                        onClicked: if (net.modelData.joined) return; else if (net.modelData.locked) { quick.joining = net.modelData.name; key.forceActiveFocus() } else Net.join(net.modelData.name, "")
-                    }
-                    Item {
-                        visible: quick.joining === net.modelData.name; width: parent.width; height: 48
-                        Field { id: key; label: "Wi-Fi password"; hint: "Password"; secret: true; width: parent.width - 84; height: 38; y: 4; onAccepted: Net.join(net.modelData.name, text) }
-                        Btn { label: "Join"; main: true; height: 38; width: 74; y: 4; anchors.right: parent.right; enabled: !Net.busy && key.text.length >= 8; onClicked: Net.join(net.modelData.name, key.text) }
-                    }
-                }
-            }
-        }
-        T { visible: Net.busy; quiet: true; text: "Connecting…" }
-        T { visible: Net.problem; text: Net.problem; color: Theme.error; width: parent.width; wrapMode: Text.WordWrap }
+        WifiList { visible: Net.available; width: parent.width }
         Rectangle { width: parent.width; height: 1; color: Theme.fill2 }
         component Dial: Item {
             property string icon; property alias label: sl.label; property alias value: sl.value
@@ -124,7 +101,7 @@ Item {
         id: find
         name: "find"; x: (parent.width - width) / 2; y: 8; width: Math.min(420, p.width * .3) + 16; gap: 6
         property int at: 0
-        readonly property var pages: [["Background and look", "look"], ["Dock", "dock"], ["Widgets", "widgets"], ["Sound", "sound"], ["Brightness", "screen"], ["Touchpad", "touch"], ["Power and performance", "power"], ["Wi-Fi", "wifi"], ["Lock and PIN", "lock"], ["Keyboard shortcuts", "keys"], ["About this laptop", "about"]]
+        readonly property var pages: [["Background and look", "look"], ["Dock", "dock"], ["Widgets", "widgets"], ["Sound", "sound"], ["Brightness", "screen"], ["Touchpad", "touch"], ["Power and performance", "power"], ["Wi-Fi", "wifi"], ["Lock and PIN", "lock"], ["Account and BMC+ sign-in", "account"], ["Keyboard shortcuts", "keys"], ["About this laptop", "about"]]
         readonly property var hits: {
             const q = query.text.trim().toLowerCase()
             const all = Shell.apps.map(a => ({ name: a.name, kind: "App", go: () => Shell.open(a.id) }))
@@ -167,6 +144,14 @@ Item {
             }
         }
         T { visible: find.hits.length === 0; quiet: true; text: "Nothing matches. Try an app or a setting." }
+    }
+
+    Sheet {
+        name: "signin"; x: (parent.width - width) / 2; y: Math.max(54, (parent.height - height) / 2 - 40); width: 400
+        onShownChanged: if (shown) Qt.callLater(bmc.begin); else bmc.clear()
+        Head { text: "Sign in to BMC+" }
+        T { quiet: true; width: parent.width; wrapMode: Text.WordWrap; topPadding: 4; text: "Your BMC+ account, the same one as bmcplus.tv." }
+        SignIn { id: bmc; width: parent.width; visible: parent.parent.shown; onDone: { Shell.pane = ""; Shell.notify("check", "Signed in to BMC+", Session.email) } }
     }
 
     Sheet {
