@@ -1,0 +1,152 @@
+#!/bin/bash
+# Runs Windows programs. Each one gets a space of its own: a separate C: drive under ~/.local/share/bmcplus/windows.
+#   windows run FILE           opens an .exe, .msi or .bat and picks its space
+#   windows open SPACE FILE    starts a program that is installed in a space (used by the entries below)
+#   windows remove ENTRY       takes away an installed program, and its space when nothing else is in it
+#   windows space FILE         says which space a file would use
+#   windows stop [SPACE]       closes everything running in one space, or all of them
+# "run" prints a line for each thing the desktop should know:  installed ENTRY NAME  |  failed REASON
+set -u
+WINE=${BMC_WINE:-/usr/lib/bmcplus/wine}
+FRESH=${BMC_WINDOWS_START:-/usr/lib/bmcplus/windows-start}
+DATA=${XDG_DATA_HOME:-$HOME/.local/share}
+SPACES=$DATA/bmcplus/windows
+ENTRIES=$DATA/applications
+SELF=$(readlink -f "$0")
+
+slug() { tr '[:upper:]' '[:lower:]' <<<"$1" | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-40 | sed 's/-*$//'; }
+
+# The program's name without words like "setup" and version numbers, so a newer installer finds the same space.
+base() {
+	local n; n=$(slug "${1%.*}")
+	n=$(sed -E ':a; s/(^|-)(setup|set-up|install|installer|win|windows|win32|win64|x64|x86|x86-64|amd64|64bit|32bit|64|32|bit|portable|full|offline|v?[0-9]+[a-z]?[0-9]*)(-|$)/\1\3/; ta; s/--+/-/g; s/^-+|-+$//g' <<<"$n")
+	echo "$n"
+}
+
+space_for() {
+	local file=$1 rest n
+	case $file in "$SPACES"/*) rest=${file#"$SPACES"/}; echo "${rest%%/*}"; return ;; esac
+	# Adobe's programs share their sign-in and common files, so they share one space.
+	case ${file,,} in *adobe*|*photoshop*|*creative?cloud*|*creative_cloud*) echo adobe; return ;; esac
+	n=$(base "$(basename "$file")")
+	[ -n "$n" ] || n=$(base "$(basename "$(dirname "$file")").x")
+	case $n in ''|downloads|desktop|documents) n=program-$(head -c 1048576 "$file" | sha256sum | cut -c1-8) ;; esac
+	echo "$n"
+}
+
+use() {   # makes the space if it is new, and points Wine at it
+	local at=$SPACES/$1
+	export WINEPREFIX=$at WINEDEBUG=${WINEDEBUG:--all} WINELOADER=$WINE/bin/wine WINESERVER=$WINE/bin/wineserver
+	export PATH=$WINE/bin:$PATH
+	# Wine writes its menu entries here; keep() turns them into ours.
+	export XDG_DATA_HOME=$at/menu
+	if [ ! -e "$at/system.reg" ]; then
+		mkdir -p "$SPACES"
+		rm -rf "$at.new"
+		cp -a "$FRESH" "$at.new" || { rm -rf "$at.new"; echo "failed There isn’t enough room for this program."; return 1; }
+		mkdir -p "$at.new/menu/applications" "$DATA/Trash"
+		ln -s "$DATA/Trash" "$at.new/menu/Trash"
+		home_folders "$at.new"
+		[ -e "$at" ] && rm -rf "$at.new" || mv "$at.new" "$at"
+	fi
+}
+
+home_folders() {   # Documents, Desktop and the others are the same folders the person sees in Files
+	local f u=$1/drive_c/users/$USER_NAME
+	mkdir -p "$u"
+	for f in Desktop Documents Downloads Music Pictures Videos; do
+		mkdir -p "$HOME/$f"
+		{ [ -L "$u/$f" ] || rmdir "$u/$f" 2>/dev/null || [ ! -e "$u/$f" ]; } && ln -sfn "$HOME/$f" "$u/$f"
+	done
+	ln -sfn "$HOME" "$1/dosdevices/z:"
+}
+USER_NAME=$(id -un)
+
+value() { sed -n "s/^$2=//p" "$1" | head -1; }
+
+# Turns what an installer put in the Windows start menu, or on the desktop, into entries for the dock, search and
+# the Toolbox. Each entry keeps Wine's own start line in SPACE/menu/entries, so odd file names need no second quoting.
+keep() {
+	local space=$1 from name class icon id best f new
+	local at=$SPACES/$space
+	mkdir -p "$ENTRIES" "$at/menu/entries" "$at/menu/desktop"
+	# Shortcuts an installer put on the desktop: ours to handle, not files the person made.
+	for from in "$HOME"/Desktop/*.desktop; do
+		[ -f "$from" ] && grep -qF "WINEPREFIX=$at\"" "$from" || continue
+		name=$(basename "$from" .desktop); mv -f "$from" "$at/menu/desktop/"; rm -f "$HOME/Desktop/$name.lnk"
+	done
+	while IFS= read -r -d '' from; do
+		name=$(value "$from" Name); class=$(value "$from" StartupWMClass); class=${class,,}
+		[ -n "$name" ] || continue
+		case $class in ''|unins*|uninst*|msiexec.exe|cmd.exe|notepad.exe|winhlp32.exe|hh.exe|iexplore.exe|winebrowser.exe) continue ;; *.exe) ;; *) continue ;; esac
+		case ${name,,} in uninstall*|*\ uninstall|*uninstaller*|remove\ *|*readme*|*read\ me*|*\ help|*\ manual|*documentation|*website*|*release\ notes*|*license*) continue ;; esac
+		id=bmcwin-$space-$(slug "$name")
+		[ -e "$ENTRIES/$id.desktop" ] && [ ! "$from" -nt "$ENTRIES/$id.desktop" ] && continue
+		icon=$(value "$from" Icon); best=/usr/share/bmcplus/icons/program.png
+		for f in 256x256 128x128 64x64 48x48 32x32 16x16; do
+			[ -n "$icon" ] && [ -e "$at/menu/icons/hicolor/$f/apps/$icon.png" ] && { best=$at/menu/icons/hicolor/$f/apps/$icon.png; break; }
+		done
+		[ -e "$ENTRIES/$id.desktop" ] && new=0 || new=1
+		sed -n '/^Exec=/{s/^Exec=.* wine "/"/; s/^Exec=wine "/"/; p; q}' "$from" > "$at/menu/entries/$id"
+		printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s open %s %s\nIcon=%s\nCategories=X-Windows;\nStartupWMClass=%s\nX-BMC-Windows=%s\n' \
+			"$name" "$SELF" "$space" "$id" "$best" "$class" "$space" > "$ENTRIES/.$id.part" && mv "$ENTRIES/.$id.part" "$ENTRIES/$id.desktop"
+		[ $new = 1 ] && printf 'installed %s %s\n' "$id" "$name"
+	done < <(find "$at/menu/applications" "$at/menu/desktop" -name '*.desktop' -print0 2>/dev/null)
+}
+
+# Starts something in the current space and stays until it, and whatever it started, is closed.
+# Installers often hand over to a second program, so new entries are looked for the whole time.
+follow() {
+	local space=$1 log=$SPACES/$1/last-run.txt pid wait=2 code; shift
+	"$WINELOADER" start /wait "$@" > "$log" 2>&1 &
+	pid=$!
+	while kill -0 $pid 2>/dev/null; do sleep $wait; keep "$space"; [ $wait -lt 10 ] && wait=$((wait + 1)); done
+	wait $pid; code=$?
+	if [ $code != 0 ] && grep -qiE 'ShellExecuteEx failed|could not be started|Bad EXE|not a valid|not found' "$log"; then
+		if grep -qi 'Bad EXE\|not a valid' "$log"; then echo "failed This file isn’t a complete Windows program, or it was made for a different kind of processor."
+		else echo "failed It couldn’t be started."; fi
+	fi
+	until timeout 5 "$WINESERVER" -w; do keep "$space"; done
+	keep "$space"
+}
+
+entries_of() { grep -lx "X-BMC-Windows=$1" "$ENTRIES"/bmcwin-*.desktop 2>/dev/null; }
+
+case ${1:-} in
+run)
+	file=$(readlink -f -- "${2:?}"); [ -f "$file" ] || { echo "failed That file isn’t there anymore."; exit 1; }
+	[ -x "$WINE/bin/wine" ] || { echo "failed This version of bmcOS can’t open Windows programs."; exit 1; }
+	space=$(space_for "$file"); use "$space" || exit 1
+	cd "$(dirname "$file")" || exit 1
+	follow "$space" /unix "$file" ;;
+open)
+	space=${2:?}; line=$(cat "$SPACES/$space/menu/entries/${3:?}") || exit 1
+	use "$space" || exit 1
+	# "C:\\folder\\program.lnk" "words": double backslashes and quotes were escaped by Wine.
+	words=(); while [[ $line =~ ^[[:space:]]*\"(([^\"\\]|\\.)*)\"(.*)$ ]]; do words+=("$(sed -E 's/\\(.)/\1/g' <<<"${BASH_REMATCH[1]}")"); line=${BASH_REMATCH[3]}; done
+	cd "$HOME"; follow "$space" "${words[@]}" ;;
+remove)
+	id=${2:?}; case $id in */*|.*) exit 1 ;; bmcwin-*) ;; *) exit 1 ;; esac
+	space=$(value "$ENTRIES/$id.desktop" X-BMC-Windows); case $space in ''|*/*|.*) exit 1 ;; esac
+	[ -d "$SPACES/$space" ] || { rm -f "$ENTRIES/$id.desktop"; exit 0; }
+	use "$space" || exit 1
+	list=$("$WINELOADER" uninstaller --list 2>/dev/null | tr -d '\r' | grep -v 'Wine Mono\|Wine Gecko')
+	if [ "$(grep -c '|||' <<<"$list")" -gt 1 ]; then
+		# Other programs live here too, so this one's own uninstaller has to do it.
+		name=$(value "$ENTRIES/$id.desktop" Name)
+		key=$(grep -iF "|||$name" <<<"$list" | head -1); key=${key%%|||*}
+		if [ -n "$key" ]; then "$WINELOADER" uninstaller --remove "$key" >/dev/null 2>&1; else "$WINELOADER" uninstaller >/dev/null 2>&1; fi
+		"$WINESERVER" -w
+		[ -e "$SPACES/$space/menu/entries/$id" ] && find "$SPACES/$space/menu/applications" "$SPACES/$space/menu/desktop" -name "$name.desktop" | grep -q . && exit 1
+		rm -f "$ENTRIES/$id.desktop" "$SPACES/$space/menu/entries/$id"
+	else
+		"$WINESERVER" -k; "$WINESERVER" -w
+		entries_of "$space" | while IFS= read -r f; do rm -f "$f"; done
+		rm -rf "${SPACES:?}/$space"
+	fi
+	echo "removed $id" ;;
+space) space_for "$(readlink -f -- "${2:?}")" ;;
+stop)
+	for at in "$SPACES"/${2:-*}/; do [ -e "$at/system.reg" ] && WINEPREFIX=${at%/} "$WINE/bin/wineserver" -k; done; exit 0 ;;
+*) sed -n '2,9p' "$SELF"; exit 1 ;;
+esac
