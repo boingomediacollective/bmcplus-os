@@ -26,6 +26,13 @@ useradd -m -u 1000 -s /bin/bash -G video,render,audio founder
 passwd -l founder >/dev/null
 passwd -l root >/dev/null
 
+# The PIN and password live with a system user of their own, and KWin starts our lock screen.
+useradd -r -M -d /nonexistent -s /usr/sbin/nologin bmclock
+G=/usr/lib/x86_64-linux-gnu/libexec/kscreenlocker_greet
+dpkg-divert --quiet --local --rename --divert $G.kde --add $G
+rm -f $G.kde
+ln -s /usr/bin/bmc-shell $G
+
 # The Terminal asks for its icon by this name.
 rm -f /usr/share/icons/hicolor/*/apps/foot.*
 mkdir -p /usr/share/icons/hicolor/256x256/apps
@@ -40,7 +47,7 @@ printf '[Daemon]\nTheme=bmcplus\nShowDelay=0\nDeviceTimeout=5\nUseSimpledrm=1\n'
 update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth /usr/share/plymouth/themes/bmcplus/bmcplus.plymouth 500
 update-alternatives --set default.plymouth /usr/share/plymouth/themes/bmcplus/bmcplus.plymouth
 
-systemctl enable bmcplus-session.service bmcplus-ready.path bmcplus-power.path NetworkManager.service systemd-timesyncd.service systemd-resolved.service
+systemctl enable bmcplus-session.service bmcplus-ready.path bmcplus-power.path bmcplus-lock.socket NetworkManager.service systemd-timesyncd.service systemd-resolved.service
 systemctl mask getty@.service serial-getty@.service console-getty.service autovt@.service \
     plymouth-quit.service plymouth-quit-wait.service NetworkManager-wait-online.service systemd-networkd-wait-online.service \
     systemd-networkd.service systemd-networkd.socket apt-daily.timer apt-daily-upgrade.timer dpkg-db-backup.timer e2scrub_all.timer fstrim.timer \

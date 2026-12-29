@@ -1,42 +1,27 @@
 #include "account.h"
-#include <QCryptographicHash>
-#include <QDataStream>
-#include <QFile>
-#include <QPasswordDigestor>
-#include <QRandomGenerator>
+#include <QJsonDocument>
+#include <QLocalSocket>
 #include <QRegularExpression>
+#include <QSettings>
+#include <QTimer>
+
+using namespace Qt::StringLiterals;
 
 namespace {
-constexpr int kFreeTries = 5;
-constexpr int kWaitSeconds = 30;
-
-QString keepsake()
-{
-    return qEnvironmentVariable("XDG_RUNTIME_DIR", QStringLiteral("/nonexistent")) + QStringLiteral("/bmc-account");
+QString door() { return qEnvironmentVariable("BMC_LOCK_SOCKET", u"/run/bmcplus/lock.sock"_s); }
+QByteArray line(const QJsonObject &o) { return QJsonDocument(o).toJson(QJsonDocument::Compact) + '\n'; }
 }
 
-bool same(const QByteArray &a, const QByteArray &b)
+Account::Account(QObject *parent) : QObject(parent), m_username(QSettings().value(u"username"_s, u"founder"_s).toString())
 {
-    if (a.size() != b.size() || a.isEmpty())
-        return false;
-    unsigned char diff = 0;
-    for (qsizetype i = 0; i < a.size(); ++i)
-        diff |= static_cast<unsigned char>(a[i] ^ b[i]);
-    return diff == 0;
-}
-}
-
-Account::Account(QObject *parent) : QObject(parent), m_username(QStringLiteral("founder"))
-{
-    m_salt.resize(16);
-    for (char &c : m_salt)
-        c = static_cast<char>(QRandomGenerator::system()->bounded(256));
-    m_password = digest(testPassword(), m_salt);
-}
-
-QByteArray Account::digest(const QString &secret, const QByteArray &salt)
-{
-    return QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256, secret.toUtf8(), salt, 20000, 32);
+    // The first screen depends on this one answer, so wait for it.
+    QLocalSocket s;
+    s.connectToServer(door());
+    if (!s.waitForConnected(3000))
+        return;
+    s.write(line({{u"do"_s, u"state"_s}}));
+    while (!s.canReadLine() && s.waitForReadyRead(5000)) { }
+    m_state = QJsonDocument::fromJson(s.readLine()).object()[u"state"].toObject();
 }
 
 QString Account::displayName() const
@@ -44,44 +29,11 @@ QString Account::displayName() const
     return m_username.left(1).toUpper() + m_username.mid(1);
 }
 
-QString Account::throttled() const
-{
-    const qint64 left = clock().secsTo(m_waitUntil);
-    return m_waitUntil.isValid() && left > 0 ? tr("Too many tries. Wait %1 seconds.").arg(left) : QString();
-}
-
-QString Account::failed(const QString &message)
-{
-    if (++m_misses >= kFreeTries) {
-        m_waitUntil = clock().addSecs(kWaitSeconds);
-        m_misses = 0;
-        return throttled();
-    }
-    return message;
-}
-
-QString Account::signIn(const QString &email, const QString &password)
-{
-    const QString mail = email.trimmed().toLower();
-    if (mail.isEmpty())
-        return tr("Type your email.");
-    if (!mail.contains(QLatin1Char('@')))
-        return tr("That doesn’t look like an email.");
-    if (password.isEmpty())
-        return tr("Type your password.");
-    if (const QString wait = throttled(); !wait.isEmpty())
-        return wait;
-    if (mail != testEmail() || !same(digest(password, m_salt), m_password))
-        return failed(tr("This version only knows the test account shown below."));
-    m_misses = 0;
-    return {};
-}
-
 QString Account::usernameProblem(const QString &raw) const
 {
     const QString name = raw.trimmed().toLower();
-    static const QRegularExpression ok(QStringLiteral("^[a-z][a-z0-9._-]*$"));
-    static const QStringList taken{QStringLiteral("root"), QStringLiteral("admin"), QStringLiteral("bmc"), QStringLiteral("bmcplus")};
+    static const QRegularExpression ok(u"^[a-z][a-z0-9._-]*$"_s);
+    static const QStringList taken{u"root"_s, u"admin"_s, u"bmc"_s, u"bmcplus"_s};
     if (name.size() < 3)
         return tr("Use at least 3 characters.");
     if (name.size() > 20)
@@ -98,69 +50,58 @@ QString Account::takeUsername(const QString &name)
     if (const QString p = usernameProblem(name); !p.isEmpty())
         return p;
     m_username = name.trimmed().toLower();
+    QSettings().setValue(u"username"_s, m_username);
     Q_EMIT changed();
     return {};
 }
 
-QString Account::setPin(const QString &pin)
+void Account::unlock(const QString &secret, bool withPin) { ask({{u"do"_s, u"check"_s}, {u"secret"_s, secret}, {u"pin"_s, withPin}}); }
+void Account::changePin(const QString &old, const QString &pin) { ask({{u"do"_s, u"set"_s}, {u"old"_s, old}, {u"pin"_s, pin}}); }
+void Account::passwordOnly(const QString &password) { ask({{u"do"_s, u"password-only"_s}, {u"secret"_s, password}}); }
+void Account::keep(const QString &password, const QString &pin, const QString &owner, const QString &email)
 {
-    static const QRegularExpression digits(QStringLiteral("^[0-9]+$"));
-    if (!digits.match(pin).hasMatch())
-        return tr("A PIN is numbers only.");
-    if (pin.size() != 4 && pin.size() != 6 && pin.size() != 8)
-        return tr("Use 4, 6 or 8 numbers.");
-    m_pin = digest(pin, m_salt);
-    m_pinLength = pin.size();
-    m_usesPin = true;
-    Q_EMIT changed();
-    return {};
+    ask({{u"do"_s, u"set"_s}, {u"password"_s, password}, {u"pin"_s, pin}, {u"owner"_s, owner}, {u"email"_s, email}});
 }
+void Account::startTrial() { ask({{u"do"_s, u"set"_s}, {u"pin"_s, u"1234"_s}}); }
 
-void Account::usePassword()
+void Account::ask(const QJsonObject &question)
 {
-    m_pin.clear();
-    m_usesPin = false;
-    Q_EMIT changed();
-}
-
-void Account::useTestAccount()
-{
-    m_username = QStringLiteral("founder");
-    setPin(QStringLiteral("1234"));
-}
-
-QString Account::unlock(const QString &secret, bool withPin)
-{
-    if (const QString wait = throttled(); !wait.isEmpty())
-        return wait;
-    if (secret.isEmpty())
-        return withPin ? tr("Type your PIN.") : tr("Type your password.");
-    if (!same(digest(secret, m_salt), withPin ? m_pin : m_password))
-        return failed(withPin ? tr("That PIN isn’t right.") : tr("That password isn’t right."));
-    m_misses = 0;
-    return {};
-}
-
-void Account::remember() const
-{
-    QFile f(keepsake());
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate, QFile::ReadOwner | QFile::WriteOwner))
+    if (m_busy)
         return;
-    QDataStream out(&f);
-    out << m_username << m_salt << m_password << m_pin << m_usesPin << qint32(m_pinLength);
+    m_busy = true;
+    Q_EMIT busyChanged();
+    auto *s = new QLocalSocket(this);
+    auto done = [this, s](const QJsonObject &a) {
+        if (s->property("done").toBool())
+            return;
+        s->setProperty("done", true);
+        s->deleteLater();
+        take(a);
+    };
+    const bool opens = question[u"do"] == u"check"_s;
+    const QJsonObject broken{{u"problem"_s, tr("The lock isn’t answering. Hold the power button to restart.")}};
+    connect(s, &QLocalSocket::connected, s, [s, question] { s->write(line(question)); });
+    connect(s, &QLocalSocket::readyRead, this, [=] {
+        if (!s->canReadLine())
+            return;
+        QJsonObject a = QJsonDocument::fromJson(s->readLine()).object();
+        // Nothing but a clear yes opens the laptop.
+        if (opens && !a[u"open"].toBool() && a[u"problem"].toString().isEmpty())
+            a = broken;
+        done(a);
+    });
+    connect(s, &QLocalSocket::errorOccurred, this, [=] { done(broken); });
+    connect(s, &QLocalSocket::disconnected, this, [=] { done(broken); });
+    QTimer::singleShot(28000, s, [=] { done(broken); });
+    s->connectToServer(door());
 }
 
-bool Account::resume()
+void Account::take(const QJsonObject &answer)
 {
-    QFile f(keepsake());
-    if (!f.exists())
-        return false;
-    qint32 length = 0;
-    if (f.open(QIODevice::ReadOnly)) {
-        QDataStream in(&f);
-        in >> m_username >> m_salt >> m_password >> m_pin >> m_usesPin >> length;
-        m_pinLength = length;
-    }
+    if (answer.contains(u"state"))
+        m_state = answer[u"state"].toObject();
+    m_busy = false;
+    Q_EMIT busyChanged();
     Q_EMIT changed();
-    return true;   // locked, even if the file is damaged
+    Q_EMIT answered(answer[u"problem"].toString());
 }

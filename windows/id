@@ -1,3 +1,5 @@
 #!/bin/sh
-# Names the layer after everything it is made from, so a change here never uses an old one.
-cd "$(dirname "$0")" && cat Dockerfile versions finish.sh ../image/parts/windows/packages.txt | sha256sum | cut -c1-12
+# Names the layer after everything it is made from, so a change here never uses an old one.   id [wine]
+cd "$(dirname "$0")" || exit 1
+wine() { cat Dockerfile.wine; grep '^WINE\|^STAGING' versions; }
+if [ "${1:-}" = wine ]; then wine; else wine; cat Dockerfile versions finish.sh ../image/parts/windows/packages.txt; fi | sha256sum | cut -c1-12

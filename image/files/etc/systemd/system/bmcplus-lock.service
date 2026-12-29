@@ -1,0 +1,23 @@
+[Unit]
+Description=Keeper of the bmcOS PIN and password
+[Service]
+User=bmclock
+ExecStart=/usr/lib/bmcplus/bmc-lockd
+StateDirectory=bmcplus/lock
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+LimitCORE=0

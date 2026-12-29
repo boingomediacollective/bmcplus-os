@@ -7,3 +7,6 @@ Window Quick Tile Top=none,Meta+Up,Quick Tile Window to the Top
 Window Minimize=Meta+Down,Meta+PgDown,Minimize Window
 Window Quick Tile Bottom=none,Meta+Down,Quick Tile Window to the Bottom
 Show Desktop=none,Meta+D,Peek at Desktop
+
+[ksmserver]
+Lock Session=Meta+L,Meta+L\tScreensaver,Lock Session

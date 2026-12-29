@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs Windows programs. Each one gets a space of its own: a separate C: drive under ROOT/windows.
-#   windows run FILE           opens an .exe, .msi or .bat and picks its space
+#   windows run FILE [WORDS]   opens an .exe, .msi or .bat and picks its space
 #   windows open SPACE FILE    starts a program that is installed in a space (used by the entries below)
 #   windows remove ENTRY       takes away an installed program, and its space when nothing else is in it
 #   windows space FILE         says which space a file would use
@@ -166,7 +166,7 @@ run)
 	space=$(space_for "$file"); use "$space" || exit 1
 	cd "$(dirname "$file")" || exit 1
 	case $file in "$HOME"/Desktop/*|"$HOME"/Documents/*|"$HOME"/Downloads/*|"$HOME"/Music/*|"$HOME"/Pictures/*|"$HOME"/Videos/*|"$SPACES"/*|/run/media/*|/media/*) ;; */.*|/tmp/*|"$HOME/$(basename "$file")") SHOWN=$file ;; *) SHOWN=$(dirname "$file") ;; esac
-	follow "$space" /unix "$file" ;;
+	follow "$space" /unix "$file" "${@:3}" ;;
 open)
 	space=${2:?}; line=$(cat "$NOTES/entries/${3:?}") || exit 1
 	use "$space" || exit 1

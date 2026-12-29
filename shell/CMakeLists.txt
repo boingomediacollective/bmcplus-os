@@ -27,8 +27,13 @@ qt_add_library(bmccore STATIC ${BMC_CORE})
 target_include_directories(bmccore PUBLIC src)
 target_compile_definitions(bmccore PUBLIC BMC_VERSION="${PROJECT_VERSION}")
 target_link_libraries(bmccore PUBLIC Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Svg Qt6::Network
-  KF6::WindowSystem KF6::GlobalAccel KF6::IdleTime Qt6::GuiPrivate Qt6::WaylandClient Plasma::KWaylandClient K::KPipeWireRecord)
+  KF6::WindowSystem KF6::GlobalAccel KF6::IdleTime Qt6::GuiPrivate Qt6::WaylandClient Plasma::KWaylandClient K::KPipeWireRecord crypt)
 qt_generate_wayland_protocol_client_sources(bmccore FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml)
+
+qt_add_executable(bmc-lockd lockd/main.cpp src/vault.cpp src/vault.h src/session.cpp src/session.h)
+target_include_directories(bmc-lockd PRIVATE src)
+target_link_libraries(bmc-lockd PRIVATE Qt6::Core Qt6::Network crypt)
+install(TARGETS bmc-lockd DESTINATION lib/bmcplus)
 
 qt_add_executable(bmc-shell src/main.cpp)
 file(GLOB BMC_QML RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS qml/*.qml qml/*.js)
