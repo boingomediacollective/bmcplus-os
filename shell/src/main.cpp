@@ -69,8 +69,10 @@ int main(int argc, char **argv)
     std::optional<Session> session;
     std::optional<Network> network;
     std::optional<Drives> drives;
+    std::optional<Windows> windows;
     if (!greeting) {
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Net", &network.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Windows", &windows.emplace());
     }

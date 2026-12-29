@@ -47,7 +47,7 @@ space_for() {
 # this box; later ones step into the same one, because Wine's programs have to see each other. What the box may not
 # touch (its log, its temporary folder, which box is open) is kept in NOTES, outside of it.
 box() {
-	local space=$1 pid held f; shift
+	local space=$1 pid held f key; shift
 	mkdir -p "$NOTES/$space.tmp"
 	exec 9> "$NOTES/$space.lock"; flock -w 20 9
 	if read -r pid held < "$NOTES/$space.box" && [ -n "$held" ] && [ "$(readlink "/proc/$pid/ns/mnt")" = "$held" ]; then
@@ -70,7 +70,8 @@ box() {
 	[ -n "${SHOWN:-}" ] && a+=(--ro-bind "$SHOWN" "$SHOWN")
 	{
 		bwrap "${a[@]}" --info-fd 8 --chdir "$PWD" -- sh -c '"$@"; c=$?; "$WINESERVER" -w; exit $c' sh "$@" 8> >(
-			pid=$(sed -n 's/.*"child-pid": \([0-9]*\).*/\1/p'); echo "$pid $(readlink "/proc/$pid/ns/mnt")" > "$NOTES/$space.box") 9>&- &
+			while read -r key pid; do case $key in *child-pid*) break ;; esac; done; pid=${pid%%[!0-9]*}
+			echo "$pid $(readlink "/proc/$pid/ns/mnt")" > "$NOTES/$space.box") 9>&- &
 		pid=$!
 		for f in {1..40}; do sleep .05; [ "$NOTES/$space.box" -nt "$NOTES/$space.lock" ] && break; done
 		exec 9>&-
@@ -84,7 +85,8 @@ use() {   # makes the space if it is new, and points Wine at it
 	export WINEPREFIX=$at WINEDEBUG=${WINEDEBUG:--all} WINELOADER=$WINE/bin/wine WINESERVER=$WINE/bin/wineserver
 	export PATH=$WINE/bin:$PATH
 	# Wine writes its menu entries here; keep() turns them into ours.
-	export XDG_DATA_HOME=$at/menu XDG_CONFIG_HOME=$at/menu/config
+	mkdir -p "$NOTES/entries" "$SPACES" "$DATA/Trash/files" "$DATA/Trash/info"
+	export XDG_DATA_HOME=$at/menu XDG_CONFIG_HOME=$at/menu/config XDG_CURRENT_DESKTOP=BMC   # without a desktop's name it writes none
 	if [ ! -e "$at/system.reg" ]; then
 		mkdir -p "$SPACES"
 		rm -rf "$at.new"
@@ -132,7 +134,7 @@ keep() {
 			[ -n "$icon" ] && [ -e "$at/menu/icons/hicolor/$f/apps/$icon.png" ] && { mkdir -p "$DATA/icons/bmcwin"; best=$DATA/icons/bmcwin/$id.png; cp -f "$at/menu/icons/hicolor/$f/apps/$icon.png" "$best"; break; }
 		done
 		[ -e "$ENTRIES/$id.desktop" ] && new=0 || new=1
-		sed -n '/^Exec=/{s/^Exec=.* wine "/"/; s/^Exec=wine "/"/; p; q}' "$from" > "$NOTES/entries/$id"
+		sed -n '/^Exec=/{s/^Exec=.* wine "/"/; s/^Exec=wine "/"/; s/\\\\/\\/g; p; q}' "$from" > "$NOTES/entries/$id"
 		printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s open %s %s\nIcon=%s\nCategories=X-Windows;\nStartupWMClass=%s\nX-BMC-Windows=%s\n' \
 			"$name" "$SELF" "$space" "$id" "$best" "$class" "$space" > "$ENTRIES/.$id.part" && mv "$ENTRIES/.$id.part" "$ENTRIES/$id.desktop"
 		[ $new = 1 ] && printf 'installed %s %s\n' "$id" "$name"
