@@ -65,6 +65,8 @@ def pictures():
         Image.open(f).save(icons / f"{f.stem}.png")
     for f in (HERE / "icons").glob("*.svg"):
         svg(f, 160).save(icons / f"{f.stem}.png")
+    for f in (HERE / "icons/apps").glob("*.webp"):
+        Image.open(f).save(icons / f"{f.stem}.png")
     art = folder("art")
     for f in (HERE / "art").glob("plus-*.webp"):
         im = Image.open(f).convert("RGBA")

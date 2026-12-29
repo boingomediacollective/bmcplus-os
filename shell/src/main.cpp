@@ -10,7 +10,9 @@
 #include "network.h"
 #include "programs.h"
 #include "session.h"
+#include "share.h"
 #include "system.h"
+#include "toolbox.h"
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -47,6 +49,8 @@ int main(int argc, char **argv)
     Files files;
     Programs programs;
     programs.connectWindows();
+    Toolbox toolbox(&programs);
+    Share share(&programs);
     Drives drives;
     Capture capture;
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Account", &account);
@@ -57,6 +61,8 @@ int main(int argc, char **argv)
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Desk", &desk);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Files", &files);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Programs", &programs);
+    qmlRegisterSingletonInstance("BMC.System", 1, 0, "Toolbox", &toolbox);
+    qmlRegisterSingletonInstance("BMC.System", 1, 0, "Share", &share);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Capture", &capture);
     qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");

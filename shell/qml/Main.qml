@@ -35,7 +35,7 @@ Parts {
         Desk.guard(guarded)
         Sys.ready()
         Desk.titleBars(Shell.look)
-        
+        Desk.windowMotion(Theme.pace)
         if (Shell.startSound && Shell.stage === "intro") sting.start()
     }
     // Sound needs a moment after the picture; try once it is there.

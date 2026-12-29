@@ -6,6 +6,9 @@
 #include <QtMath>
 #include <QFile>
 #include <QProcess>
+#include <QSettings>
+
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -47,9 +50,14 @@ System::System(QObject *parent) : QObject(parent)
     }
     QDBusConnection::systemBus().connect(kLogin, u"/org/freedesktop/login1"_s, u"org.freedesktop.login1.Manager"_s,
                                          u"PrepareForSleep"_s, this, SLOT(onPrepareForSleep(bool)));
+    QSettings kept;
+    m_limit = qBound(40, kept.value(u"power/limit"_s, 100).toInt(), 100);
+    m_burst = kept.value(u"power/burst"_s, true).toBool();
+    m_topSpeed = m_read.topSpeedGhz();
     connect(&m_timer, &QTimer::timeout, this, &System::poll);
     m_timer.start(2000);
     poll();
+    tellPower();
 }
 
 void System::poll()
@@ -59,6 +67,8 @@ void System::poll()
     m_hasGpu = gpu.has_value();
     m_gpu = gpu.value_or(0);
     m_memUsed = m_read.memoryUsedGb();
+    m_speed = m_read.speedGhz();
+    m_heat = m_read.heat();
     push(m_cpuTrail, m_cpu);
     push(m_gpuTrail, m_gpu);
     push(m_memTrail, m_memTotal > 0 ? m_memUsed / m_memTotal : 0);
@@ -69,7 +79,9 @@ void System::poll()
     if (b.has_value() != m_hasBattery || percent != m_battery || charging != m_charging) {
         m_hasBattery = b.has_value();
         m_battery = percent;
-        m_charging = charging;
+        // Automatic is gentler on battery, so the power choice is worked out again.
+        if (std::exchange(m_charging, charging) != charging)
+            tellPower();
         Q_EMIT batteryChanged();
     }
 }
@@ -80,10 +92,47 @@ void System::setMode(const QString &mode)
     if (mode == m_mode || !known.contains(mode))
         return;
     m_mode = mode;
+    tellPower();
+    Q_EMIT modeChanged();
+}
+
+// Three words for /usr/lib/bmcplus/power, which runs with the rights to change the processor.
+void System::tellPower()
+{
     QFile f(kPowerFile);
     if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
-        f.write(mode.toLatin1());
+        f.write(u"%1 %2 %3\n"_s.arg(m_mode).arg(m_limit).arg(m_burst ? u"burst"_s : u"steady"_s).toLatin1());
+}
+
+void System::setLimit(int percent)
+{
+    percent = qBound(40, percent, 100);
+    if (percent == m_limit)
+        return;
+    m_limit = percent;
+    QSettings().setValue(u"power/limit"_s, percent);
+    tellPower();
     Q_EMIT modeChanged();
+}
+
+void System::setBurst(bool on)
+{
+    if (on == m_burst)
+        return;
+    m_burst = on;
+    QSettings().setValue(u"power/burst"_s, on);
+    tellPower();
+    Q_EMIT modeChanged();
+}
+
+bool System::hasLimit()
+{
+    return !QDir(u"/sys/devices/system/cpu/cpufreq"_s).entryList({u"policy*"_s}, QDir::Dirs).isEmpty();
+}
+
+bool System::hasBurst()
+{
+    return QFile::exists(u"/sys/devices/system/cpu/intel_pstate/no_turbo"_s) || QFile::exists(u"/sys/devices/system/cpu/cpufreq/boost"_s);
 }
 
 double System::brightness() const

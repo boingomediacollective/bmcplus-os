@@ -15,6 +15,7 @@
 #include <QPainterPath>
 #include <QRegion>
 #include <QSettings>
+#include <QStandardPaths>
 
 using namespace Qt::StringLiterals;
 
@@ -170,6 +171,16 @@ void Desk::titleBars(const QString &look)
         return;
     QSettings s(QSettings::IniFormat, QSettings::UserScope, u"BMC"_s, u"titlebar"_s);
     s.setValue(u"look"_s, look);
+    s.sync();
+    QDBusConnection::sessionBus().asyncCall(kwinCall(u"/KWin"_s, u"org.kde.KWin"_s, u"reconfigure"_s));
+}
+
+void Desk::windowMotion(double pace)
+{
+    if (preview())
+        return;
+    QSettings s(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/kdeglobals"_s, QSettings::IniFormat);
+    s.setValue(u"KDE/AnimationDurationFactor"_s, QString::number(pace));
     s.sync();
     QDBusConnection::sessionBus().asyncCall(kwinCall(u"/KWin"_s, u"org.kde.KWin"_s, u"reconfigure"_s));
 }

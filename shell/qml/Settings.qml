@@ -64,8 +64,9 @@ Item {
         T { visible: !Net.available; quiet: true; text: Net.wired ? "Connected by cable. No Wi-Fi adapter found." : "No Wi-Fi adapter found on this laptop."; bottomPadding: 12 }
         Btn { visible: Net.available; label: "Choose a network"; onClicked: Shell.pane = "quick" } } }
     Component { id: power; Column {
-        Line { first: true; title: "Look"; info: Theme.full ? "Live blur, longer motion, moving background." : "Still glass and quick motion. Best for this laptop."; Chips { options: [{ id: "light", name: "Light" }, { id: "full", name: "Full" }]; value: Shell.effects; onPicked: id => Shell.effects = id } }
-        Line { title: "Power"; Chips { options: [{ id: "auto", name: "Automatic" }, { id: "edit", name: "Edit" }, { id: "render", name: "Render" }, { id: "live", name: "Live" }, { id: "quiet", name: "Quiet" }]; value: Sys.mode; onPicked: id => Sys.mode = id } } } }
+        MotionPicker { width: parent.width }
+        Line { title: "Power"; info: Shell.powerWords[Sys.mode]; Chips { options: [{ id: "auto", name: "Automatic" }, { id: "edit", name: "Edit" }, { id: "render", name: "Render" }, { id: "live", name: "Live" }, { id: "quiet", name: "Quiet" }]; value: Sys.mode; onPicked: id => Sys.mode = id } }
+        Line { title: "Choose where power goes"; info: "Between your open apps, with speed limits."; Btn { label: "Open Toolbox"; onClicked: Shell.open("toolbox", "power") } } } }
     Component { id: lock; Column {
         Line { first: true; title: "Lock after"; info: "When nobody touches the laptop."; Chips { options: [{ id: "5", name: "5 min" }, { id: "10", name: "10 min" }, { id: "30", name: "30 min" }, { id: "0", name: "Never" }]; value: "" + Shell.lockAfter; onPicked: id => Shell.lockAfter = parseInt(id) } }
         Line { title: "Lock now"; info: "Windows key and L"; Btn { label: "Lock"; icon: "lock"; onClicked: Shell.lock() } } } }

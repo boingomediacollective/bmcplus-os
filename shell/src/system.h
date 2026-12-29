@@ -22,6 +22,14 @@ class System : public QObject {
     Q_PROPERTY(QVariantMap hardware MEMBER m_hardware CONSTANT)
     Q_PROPERTY(bool lightPicked MEMBER m_light CONSTANT)
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY modeChanged)
+    // Finer choices that every power mode keeps to: a ceiling in percent, and short bursts above the usual speed.
+    Q_PROPERTY(int limit READ limit WRITE setLimit NOTIFY modeChanged)
+    Q_PROPERTY(bool burst READ burst WRITE setBurst NOTIFY modeChanged)
+    Q_PROPERTY(bool hasLimit READ hasLimit CONSTANT)
+    Q_PROPERTY(bool hasBurst READ hasBurst CONSTANT)
+    Q_PROPERTY(double speed MEMBER m_speed NOTIFY tick)
+    Q_PROPERTY(double topSpeed MEMBER m_topSpeed CONSTANT)
+    Q_PROPERTY(int heat MEMBER m_heat NOTIFY tick)
     Q_PROPERTY(bool hasBrightness READ hasBrightness CONSTANT)
     Q_PROPERTY(double brightness READ brightness WRITE setBrightness NOTIFY brightnessChanged)
     Q_PROPERTY(QString version READ version CONSTANT)
@@ -30,6 +38,12 @@ public:
     explicit System(QObject *parent = nullptr);
     QString mode() const { return m_mode; }
     void setMode(const QString &mode);
+    int limit() const { return m_limit; }
+    void setLimit(int percent);
+    bool burst() const { return m_burst; }
+    void setBurst(bool on);
+    static bool hasLimit();
+    static bool hasBurst();
     bool hasBrightness() const { return !m_backlight.isEmpty(); }
     double brightness() const;
     void setBrightness(double v);
@@ -54,6 +68,7 @@ private Q_SLOTS:
 
 private:
     void poll();
+    void tellPower();
     void login1(const char *method);
 
     Readings m_read;
@@ -61,7 +76,9 @@ private:
     QElapsedTimer m_time;
     double m_cpu = 0, m_gpu = 0, m_memUsed = 0, m_memTotal = 0;
     bool m_hasGpu = false, m_hasBattery = false, m_charging = false, m_light = false;
-    int m_battery = 0;
+    int m_battery = 0, m_limit = 100, m_heat = 0;
+    bool m_burst = true;
+    double m_speed = 0, m_topSpeed = 0;
     QVariantList m_cpuTrail, m_gpuTrail, m_memTrail;
     QVariantMap m_hardware;
     QString m_mode = QStringLiteral("auto"), m_backlight;

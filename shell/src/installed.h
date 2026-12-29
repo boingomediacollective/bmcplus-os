@@ -17,6 +17,7 @@ struct InstalledApp {
 };
 
 namespace Installed {
+QString flatpakFolder();
 QStringList folders();                                    // where the .desktop files are, best first
 QList<InstalledApp> read(const QStringList &folders);
 QStringList words(const QString &exec);                   // an Exec line as a program and its words, without the %f parts
