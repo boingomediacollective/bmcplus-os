@@ -20,6 +20,7 @@ ROOT=/var/lib/bmcplus/space; [ -w "$ROOT" ] || ROOT=$DATA/bmcplus
 SPACES=$ROOT/windows
 NOTES=$ROOT/windows-notes
 ENTRIES=$DATA/applications
+OFFLINE=${XDG_CONFIG_HOME:-$HOME/.config}/bmcplus/offline   # spaces cut off from the internet in Settings, one a line
 SELF=$(readlink -f "$0")
 
 slug() { tr '[:upper:]' '[:lower:]' <<<"$1" | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-40 | sed 's/-*$//'; }
@@ -61,6 +62,8 @@ box() {
 		--ro-bind-try /var/cache/fontconfig /var/cache/fontconfig --bind-try /run/media /run/media --bind-try /media /media --ro-bind-try /tmp/.X11-unix /tmp/.X11-unix
 		--unsetenv DBUS_SESSION_BUS_ADDRESS --unsetenv WAYLAND_DISPLAY)
 	for f in "${FOLDERS[@]}"; do [ -L "$HOME/$f" ] || a+=(--bind-try "$HOME/$f" "$HOME/$f"); done
+	[ -d "$HOME/Shared" ] && a+=(--bind-try "$HOME/Shared" "$HOME/Shared")
+	grep -qxF -- "$space" "$OFFLINE" 2>/dev/null && a+=(--unshare-net)
 	[ -n "${XDG_RUNTIME_DIR:-}" ] && a+=(--ro-bind-try "$XDG_RUNTIME_DIR/pulse" "$XDG_RUNTIME_DIR/pulse")
 	[ -n "${XAUTHORITY:-}" ] && a+=(--ro-bind-try "$XAUTHORITY" "$XAUTHORITY")
 	# The file itself, when it is somewhere a program can't see.
@@ -163,9 +166,14 @@ case ${1:-} in
 run)
 	file=$(readlink -f -- "${2:?}"); [ -f "$file" ] || { echo "failed That file isn’t there anymore."; exit 1; }
 	[ -x "$WINE/bin/wine" ] || { echo "failed This version of bmcOS can’t open Windows programs."; exit 1; }
-	space=$(space_for "$file"); use "$space" || exit 1
+	space=$(space_for "$file")
+	# The defender looks first. 10 means it said no; anything else but 0 means it isn't answering.
+	if [ -x /usr/bin/bmc-guard ]; then
+		why=$(/usr/bin/bmc-guard check "$file" 2>/dev/null); [ $? != 10 ] || { echo "failed ${why:-The defender stopped this file.}"; exit 1; }
+	fi
+	use "$space" || exit 1
 	cd "$(dirname "$file")" || exit 1
-	case $file in "$HOME"/Desktop/*|"$HOME"/Documents/*|"$HOME"/Downloads/*|"$HOME"/Music/*|"$HOME"/Pictures/*|"$HOME"/Videos/*|"$SPACES"/*|/run/media/*|/media/*) ;; */.*|/tmp/*|"$HOME/$(basename "$file")") SHOWN=$file ;; *) SHOWN=$(dirname "$file") ;; esac
+	case $file in "$HOME"/Desktop/*|"$HOME"/Documents/*|"$HOME"/Downloads/*|"$HOME"/Music/*|"$HOME"/Pictures/*|"$HOME"/Videos/*|"$HOME"/Shared/*|"$SPACES"/*|/run/media/*|/media/*) ;; */.*|/tmp/*|"$HOME/$(basename "$file")") SHOWN=$file ;; *) SHOWN=$(dirname "$file") ;; esac
 	follow "$space" /unix "$file" "${@:3}" ;;
 open)
 	space=${2:?}; line=$(cat "$NOTES/entries/${3:?}") || exit 1
