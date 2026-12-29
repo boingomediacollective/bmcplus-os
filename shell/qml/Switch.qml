@@ -11,7 +11,7 @@ Press {
     Rectangle { anchors.fill: parent; radius: 12; color: s.on ? Theme.on : Theme.light ? "#8495b0" : "#5d687c" }
     Rectangle {
         width: 18; height: 18; radius: 9; y: 3; x: s.on ? 19 : 3
-        color: s.on ? Theme.onInk : "#ffffff"
+        color: s.on ? Theme.pickInk : "#ffffff"
         Behavior on x { NumberAnimation { duration: Theme.quick; easing.type: Easing.OutCubic } }
     }
 }

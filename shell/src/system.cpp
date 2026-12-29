@@ -30,7 +30,7 @@ System::System(QObject *parent) : QObject(parent)
     m_light = Readings::wantsLightLook(m_memTotal, cpu, gpu);
     m_hardware = {{u"laptop"_s, m_read.laptop()}, {u"processor"_s, cpu}, {u"graphics"_s, gpu},
                   // Part of the memory is always held back by the hardware, so round up to what was sold.
-                  {u"memory"_s, qCeil(m_memTotal)}, {u"storage"_s, qRound(m_read.storageGb())}};
+                  {u"memory"_s, qCeil(m_memTotal)}, {u"storage"_s, qRound(m_read.storageGb())}, {u"screen"_s, m_read.screen()}};
     for (int i = 0; i < kTrail; ++i) {
         m_cpuTrail << 0.;
         m_gpuTrail << 0.;

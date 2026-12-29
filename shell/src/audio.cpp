@@ -61,7 +61,7 @@ void Audio::setMuted(bool m)
 
 void Audio::play(const QString &name)
 {
-    const QString file = qEnvironmentVariable("BMC_BRAND", u"/usr/share/bmcplus"_s) + u"/sounds/"_s + name + u".wav"_s;
+    const QString file = qEnvironmentVariable("BMC_BRAND", u"/usr/share/bmcplus"_s) + u"/sounds/"_s + name + u".flac"_s;
     if (m_effects && QFile::exists(file))
         QProcess::startDetached(u"pw-play"_s, {file});
 }

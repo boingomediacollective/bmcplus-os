@@ -19,8 +19,8 @@ Item {
                 onClicked: Shell.settingsPage = modelData[0]
                 Rectangle { anchors.fill: parent; radius: 7; color: n.on ? Theme.on : n.hovered ? Theme.fill2 : "transparent" }
                 Row { x: 10; spacing: 11; anchors.verticalCenter: parent.verticalCenter
-                    Glyph { name: n.modelData[2]; size: 17; color: n.on ? Theme.onInk : Theme.ink; anchors.verticalCenter: parent.verticalCenter }
-                    T { text: n.label; font.weight: n.on ? Font.DemiBold : Font.Normal; color: n.on ? Theme.onInk : Theme.ink } }
+                    Glyph { name: n.modelData[2]; size: 17; color: n.on ? Theme.pickInk : Theme.ink; anchors.verticalCenter: parent.verticalCenter }
+                    T { text: n.label; font.weight: n.on ? Font.DemiBold : Font.Normal; color: n.on ? Theme.pickInk : Theme.ink } }
             }
         }
     }

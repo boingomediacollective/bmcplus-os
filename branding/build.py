@@ -5,9 +5,9 @@ Usage: build.py OUT_DIR    (needs Pillow, numpy and rsvg-convert)
 """
 import math
 import pathlib
+import shutil
 import subprocess
 import sys
-import wave
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -141,67 +141,9 @@ def boot_screen():
         pill.crop(b).save(g / f"select_{k}.png")
 
 
-RATE = 48000
-
-
-def tone(freq, secs, attack, release, partials=((1, 1.),)):
-    t = np.arange(int(secs * RATE)) / RATE
-    x = sum(a * np.sin(2 * np.pi * freq * p * t) for p, a in partials)
-    env = np.minimum(1, t / attack) * np.minimum(1, np.maximum(0, secs - t) / release)
-    return x * env
-
-
-def room(x, secs, wet, seed=1):
-    rng = np.random.default_rng(seed)
-    n = int(secs * RATE)
-    tail = rng.normal(size=(2, n)) * np.exp(-np.arange(n) / RATE * 5 / secs)
-    size = len(x) + n
-    f = np.fft.rfft(x, size)
-    out = []
-    for ch in tail:
-        y = np.fft.irfft(f * np.fft.rfft(ch, size), size)
-        out.append(np.pad(x, (0, n)) + y / (np.abs(y).max() + 1e-9) * wet)
-    return np.stack(out, 1)
-
-
-def save(name, x, peak):
-    x = x / np.abs(x).max() * peak
-    fade = int(.02 * RATE)
-    x[-fade:] *= np.linspace(1, 0, fade)[:, None]
-    with wave.open(str(folder("sounds") / f"{name}.wav"), "wb") as w:
-        w.setnchannels(2)
-        w.setsampwidth(2)
-        w.setframerate(RATE)
-        w.writeframes((x * 32767).astype("<i2").tobytes())
-
-
 def sounds():
-    soft = ((1, 1), (2, .22), (3, .06))
-    n = int(4.2 * RATE)
-    mix = np.zeros(n)
-
-    def add(x, at, gain):
-        i = int(at * RATE)
-        x = x[:n - i]
-        mix[i:i + len(x)] += x * gain
-
-    t = np.arange(int(2.2 * RATE)) / RATE                       # low bloom
-    add(np.sin(2 * np.pi * np.cumsum(38 + 35 * np.exp(-t * 3)) / RATE) * np.exp(-t * 1.6) * np.minimum(1, t / .02), .55, 1.0)
-    for i, f in enumerate((73.4, 110, 146.8, 220, 293.7, 370, 440)):   # D major, opening upward
-        add(tone(f, 3.4 - i * .1, .55 + i * .09, 1.9, soft), .12 * i, .30 / (1 + i * .22))
-    for at, f in ((.62, 1174.7), (.80, 1480), (1.02, 1760)):    # light catching the glass
-        add(tone(f, 1.6, .012, 1.5) * np.exp(-np.arange(int(1.6 * RATE)) / RATE * 3), at, .10)
-    save("startup", room(mix, 2.2, .35), .62)
-    small = {"notify": ((0, 880, .5), (.09, 1318.5, .7)), "unlock": ((0, 587.3, .35), (.07, 880, .5)),
-             "lock": ((0, 880, .3), (.07, 587.3, .5)), "error": ((0, 196, .28), (.11, 185, .34)),
-             "open": ((0, 740, .22),), "trash": ((0, 330, .16), (.05, 247, .24))}
-    for name, notes in small.items():
-        n = int(1.1 * RATE)
-        mix = np.zeros(n)
-        for at, f, secs in notes:
-            x = tone(f, secs, .006, secs * .9, soft) * np.exp(-np.arange(int(secs * RATE)) / RATE * 6)
-            add(x, at, .6)
-        save(name, room(mix[:int(.8 * RATE)], .5, .16), {"notify": .3, "error": .3}.get(name, .2))
+    for f in (HERE / "sounds").glob("*.flac"):
+        shutil.copy(f, folder("sounds"))
 
 
 if __name__ == "__main__":

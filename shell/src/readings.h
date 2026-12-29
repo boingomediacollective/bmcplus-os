@@ -25,6 +25,8 @@ public:
     QString graphicsName() const;
     double storageGb() const;                  // built-in drives only
 
+    QString screen() const;                    // "1920 by 1080", or empty
+
     static QString tidyProcessor(QString raw);
     static QString pciName(const QString &pciIds, const QString &vendor, const QString &device);
     static bool wantsLightLook(double memoryGb, const QString &processor, const QString &graphics);

@@ -135,6 +135,19 @@ QString Readings::graphicsName() const
     return u"Basic graphics"_s;
 }
 
+QString Readings::screen() const
+{
+    for (const QString &c : list(u"/sys/class/drm"_s)) {
+        // The first mode listed is the one the screen was made for.
+        if (read(u"/sys/class/drm/"_s + c + u"/status"_s) != "connected"_L1)
+            continue;
+        const QString mode = read(u"/sys/class/drm/"_s + c + u"/modes"_s).section(u'\n', 0, 0);
+        if (mode.contains(u'x'))
+            return QString(mode).replace(u"x"_s, u" by "_s);
+    }
+    return {};
+}
+
 double Readings::storageGb() const
 {
     double total = 0;

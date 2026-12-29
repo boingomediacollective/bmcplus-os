@@ -12,7 +12,7 @@ Item {
 
     readonly property var stack: {
         let y = 78, out = {}
-        const tall = { perf: 160, export: 88, cal: 318, clock: 92, notes: 150 }
+        const tall = { perf: Sys.hasGpu ? 160 : 122, export: 72, cal: 318, clock: 92, notes: 150 }
         for (const k of ["perf", "export", "cal", "clock", "notes"]) if (Shell.widgets.includes(k)) { out[k] = y; y += tall[k] + 14 }
         return out
     }
@@ -54,7 +54,7 @@ Item {
                     readonly property bool today: day === d.now.getDate()
                     width: 33; height: 26
                     Rectangle { visible: parent.today; anchors.fill: parent; anchors.leftMargin: 1; anchors.rightMargin: 1; radius: 7; color: Theme.on }
-                    T { anchors.centerIn: parent; text: parent.day > 0 ? parent.day : ""; font.pixelSize: 13; font.weight: parent.today ? Font.DemiBold : Font.Normal; color: parent.today ? Theme.onInk : Theme.ink }
+                    T { anchors.centerIn: parent; text: parent.day > 0 ? parent.day : ""; font.pixelSize: 13; font.weight: parent.today ? Font.DemiBold : Font.Normal; color: parent.today ? Theme.pickInk : Theme.ink }
                 }
             }
         }

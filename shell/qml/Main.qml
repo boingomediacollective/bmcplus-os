@@ -4,7 +4,7 @@ import org.kde.layershell as LayerShell
 import BMC.System
 
 // The windows that make up the desktop, from the back to the front.
-Item {
+Parts {
     id: root
     property bool started: false
 

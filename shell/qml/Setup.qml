@@ -91,7 +91,7 @@ Item {
         name: "check"; title: "Checking this laptop"; about: "BMC+ OS fits itself to the hardware it finds."; width: 480
         Repeater {
             model: [["Laptop", Sys.hardware.laptop], ["Processor", Sys.hardware.processor], ["Graphics", Sys.hardware.graphics], ["Memory", Sys.hardware.memory + " GB"],
-                    ["Storage", Sys.hardware.storage > 0 ? Sys.hardware.storage + " GB" : "None built in"], ["Screen", Math.round(Screen.width * Screen.devicePixelRatio) + " by " + Math.round(Screen.height * Screen.devicePixelRatio)]]
+                    ["Storage", Sys.hardware.storage > 0 ? Sys.hardware.storage + " GB" : "None built in"], ["Screen", Sys.hardware.screen || Screen.width + " by " + Screen.height]]
             Item {
                 required property var modelData
                 width: parent.width; height: 38
@@ -150,7 +150,7 @@ Item {
         name: "dock"; title: "Set up your dock"; about: "This is your real dock. Watch it change."; width: 480; back: true
         DockPicker { width: parent.width }
         Item { width: 1; height: 16 }
-        Btn { width: parent.width; big: true; main: true; label: "Finish"; onClicked: { Audio.play("unlock"); Shell.stage = "ready" } }
+        Btn { width: parent.width; big: true; main: true; label: "Finish"; onClicked: { Audio.play("click"); Shell.stage = "ready" } }
     }
     DockBar {
         visible: s.step === "dock"; preview: true

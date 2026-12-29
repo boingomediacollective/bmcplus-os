@@ -7,7 +7,7 @@ Item {
     property string problem
     property bool byPin: Account.usesPin
     focus: true
-    Component.onCompleted: forceActiveFocus()
+    Component.onCompleted: byPin ? forceActiveFocus() : pw.forceActiveFocus()
     function press(n) {
         if (typed.length >= Account.pinLength) return
         problem = ""; typed += n
@@ -48,48 +48,34 @@ Item {
             }
         }
     }
+    // Asks for whichever was set in setup or Settings: the PIN or the password.
     Rectangle {
         id: panel
-        width: Math.min(500, l.width * .35); height: Math.min(690, l.height * .8); radius: 24
+        width: 340; height: inner.implicitHeight + 56; radius: 20
         x: l.width * .927 - width; anchors.verticalCenter: parent.verticalCenter
         color: Qt.rgba(.05, .07, .115, .8); border.color: Qt.rgba(1, 1, 1, .16)
-        readonly property real key: Math.min(96, (height - 260) / 4.5)
-        SequentialAnimation { id: shake; loops: 2; NumberAnimation { target: inner; property: "x"; from: 0; to: 9; duration: 45 } NumberAnimation { target: inner; property: "x"; to: -9; duration: 70 } NumberAnimation { target: inner; property: "x"; to: 0; duration: 45 } }
-        Item {
-            id: inner; width: parent.width; height: parent.height
-            Column {
-                anchors.centerIn: parent; spacing: panel.key * .24
-                T { text: l.byPin ? "Enter your PIN" : "Enter your password"; font.pixelSize: 24; font.weight: Font.DemiBold; color: "#f6f8fc"; anchors.horizontalCenter: parent.horizontalCenter }
+        Column {
+            id: inner
+            x: 28; y: 28; width: parent.width - 56; spacing: 0
+            transform: Translate { id: nudge }
+            SequentialAnimation { id: shake; loops: 2; NumberAnimation { target: nudge; property: "x"; from: 0; to: 8; duration: 45 } NumberAnimation { target: nudge; property: "x"; to: -8; duration: 70 } NumberAnimation { target: nudge; property: "x"; to: 0; duration: 45 } }
+            T { text: l.byPin ? "Enter your PIN" : "Enter your password"; font.pixelSize: 18; font.weight: Font.DemiBold; color: "#f6f8fc"; bottomPadding: 14 }
+            Rectangle {
+                visible: l.byPin; width: parent.width; height: 48; radius: 11; color: Qt.rgba(.012, .035, .11, .6); border.width: 2; border.color: "#6ea8ff"
+                Accessible.role: Accessible.EditableText; Accessible.name: "PIN, " + l.typed.length + " of " + Account.pinLength + " numbers"
                 Row {
-                    visible: l.byPin; spacing: 20; anchors.horizontalCenter: parent.horizontalCenter
-                    Accessible.role: Accessible.StaticText; Accessible.name: l.typed.length + " of " + Account.pinLength + " numbers"
-                    Repeater { model: Account.pinLength; Rectangle { required property int index; width: 16; height: 16; radius: 8; color: index < l.typed.length ? "white" : "transparent"; border.width: 1.5; border.color: "#aab6ca" } }
+                    anchors.centerIn: parent; spacing: 16
+                    Repeater { model: Account.pinLength; Rectangle { required property int index; width: 11; height: 11; radius: 6; color: index < l.typed.length ? "white" : "transparent"; border.width: 1.5; border.color: "#aab6ca" } }
                 }
-                Field { id: pw; visible: !l.byPin; label: "Password"; secret: true; width: panel.width - 90; onVisibleChanged: if (visible) forceActiveFocus(); onAccepted: l.open(text) }
-                T { text: l.problem || " "; color: "#ffc2c8"; font.weight: Font.Medium; anchors.horizontalCenter: parent.horizontalCenter; Accessible.role: Accessible.AlertMessage }
-                Btn { visible: !l.byPin; label: "Unlock"; big: true; main: true; width: panel.width - 90; onClicked: l.open(pw.text) }
-                Grid {
-                    visible: l.byPin; columns: 3; rowSpacing: 12; columnSpacing: 30; anchors.horizontalCenter: parent.horizontalCenter
-                    Repeater {
-                        model: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "erase"]
-                        Press {
-                            id: k
-                            required property string modelData
-                            width: panel.key; height: panel.key; radius: width / 2; enabled: modelData !== ""; activeFocusOnTab: false
-                            label: modelData === "erase" ? "Delete" : modelData
-                            onClicked: { modelData === "erase" ? l.typed = l.typed.slice(0, -1) : l.press(modelData); l.forceActiveFocus() }
-                            Rectangle { visible: k.modelData !== "" && k.modelData !== "erase"; anchors.fill: parent; radius: width / 2; color: Qt.rgba(1, 1, 1, k.down ? .32 : k.hovered ? .18 : .09); border.color: Qt.rgba(1, 1, 1, .14) }
-                            T { visible: k.modelData !== "erase"; text: k.modelData; font.pixelSize: panel.key * .36; color: "white"; anchors.centerIn: parent }
-                            Glyph { visible: k.modelData === "erase"; name: "erase"; size: 28; color: "#f6f8fc"; anchors.centerIn: parent }
-                        }
-                    }
-                }
-                Press {
-                    label: l.byPin ? "Use password instead" : "Use PIN instead"; visible: l.byPin || Account.usesPin
-                    width: sw.implicitWidth + 16; height: 30; anchors.horizontalCenter: parent.horizontalCenter
-                    onClicked: { l.byPin = !l.byPin; l.typed = ""; l.problem = ""; if (l.byPin) l.forceActiveFocus() }
-                    T { id: sw; text: parent.label; color: "#c4cddd"; font.pixelSize: 15; anchors.centerIn: parent }
-                }
+            }
+            Field { id: pw; visible: !l.byPin; label: "Password"; secret: true; width: parent.width; onVisibleChanged: if (visible) forceActiveFocus(); onAccepted: l.open(text) }
+            T { text: l.problem || " "; color: "#ffc2c8"; font.weight: Font.Medium; width: parent.width; wrapMode: Text.WordWrap; topPadding: 10; bottomPadding: 10; Accessible.role: Accessible.AlertMessage }
+            Btn { visible: !l.byPin; label: "Unlock"; big: true; main: true; width: parent.width; onClicked: l.open(pw.text) }
+            Press {
+                label: l.byPin ? "Use password instead" : "Use PIN instead"; visible: Account.usesPin
+                width: sw.implicitWidth; height: 30
+                onClicked: { l.byPin = !l.byPin; l.typed = ""; l.problem = ""; if (l.byPin) l.forceActiveFocus() }
+                T { id: sw; text: parent.label; color: "#c4cddd"; anchors.verticalCenter: parent.verticalCenter }
             }
         }
     }

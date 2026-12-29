@@ -1,0 +1,27 @@
+#!/bin/bash
+# Runs the shell on a pretend screen and drives it like a person would, for quick looks and tests.
+# The window manager here is sway, because KWin needs a graphics device; tests/boot runs the real thing.
+#   session.sh WIDTH HEIGHT SCALE < commands
+# Commands: click X Y [right] | move X Y | scroll N | drag X1 Y1 X2 Y2 | key [ctrl+]NAME | type TEXT | wait SECONDS | shot FILE
+set -u
+W=$1 H=$2 SCALE=$3; HERE=$(cd "$(dirname "$0")"; pwd); OUT=${OUT:-/work}
+if [ "$HERE/poke.c" -nt "$OUT/hand" ]; then
+  T=$(mktemp -d)
+  wayland-scanner client-header "$HERE/poke.xml" "$T/poke-client.h"; wayland-scanner private-code "$HERE/poke.xml" "$T/p.c"
+  cc -O1 -o "$OUT/hand" "$HERE/poke.c" "$T/p.c" -I"$T" -lwayland-client -lxkbcommon || exit 1
+fi
+export XDG_RUNTIME_DIR=$(mktemp -d) HOME=${KEEP_HOME:-$(mktemp -d)} LC_ALL=C.UTF-8 BMC_BRAND=${BMC_BRAND:-$OUT/brand} OUT W H SCALE
+export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=wayland
+cat > "$HOME/drive" <<'D'
+"${SHELL_BIN:-$OUT/build/bmc-shell}" > "${LOG:-$OUT/shell.log}" 2>&1 &
+"$OUT/hand" $(awk "BEGIN{print int($W/$SCALE), int($H/$SCALE)}") ${WARM:-2.5} < "$HOME/commands"
+swaymsg -q exit
+D
+cat > "$HOME/commands"
+cat > "$HOME/config" <<R
+output HEADLESS-1 mode ${W}x${H} scale $SCALE bg #000000 solid_color
+default_border none
+for_window [app_id=".*"] floating enable
+exec bash $HOME/drive
+R
+timeout "${LIMIT:-100}" dbus-run-session sway -c "$HOME/config" 2> "$OUT/sway.log"

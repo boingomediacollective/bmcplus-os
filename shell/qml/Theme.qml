@@ -29,7 +29,7 @@ QtObject {
         "gold": light ? ["#7d5200", "#ffffff"] : ["#ffd27a", "#07101f"] })
     readonly property var pick: highlights[Shell.highlight] ?? highlights["blue"]
     readonly property color on: pick[0]
-    readonly property color onInk: pick[1]
+    readonly property color pickInk: pick[1]
     readonly property color main: light ? "#0a1c3a" : "#dfe5ef"
     readonly property color mainInk: light ? "#ffffff" : "#07101f"
 

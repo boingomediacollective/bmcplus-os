@@ -10,6 +10,7 @@
 #include <QDBusReply>
 #include <QIcon>
 #include <QUrl>
+#include <QJSValue>
 #include <QPainterPath>
 #include <QRegion>
 #include <QSettings>
@@ -131,7 +132,11 @@ void Desk::setTouchpad(const QString &property, const QVariant &value)
         QDBusInterface(kKWin, path, kDevice).setProperty(property.toLatin1(), value);
 }
 
-void Desk::save(const QString &key, const QVariant &value) { QSettings().setValue(key, value); }
+void Desk::save(const QString &key, const QVariant &value)
+{
+    // Lists arrive from the screens as script values.
+    QSettings().setValue(key, value.canConvert<QJSValue>() ? value.value<QJSValue>().toVariant() : value);
+}
 
 QVariant Desk::load(const QString &key, const QVariant &fallback) const
 {

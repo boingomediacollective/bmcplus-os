@@ -17,7 +17,7 @@ Window {
     onVisibilityChanged: settle()
     function settle() { if (active || (Shell.filled && fillsLast)) { fillsLast = active && fills; Shell.filled = fillsLast } }
     property bool fillsLast: false
-    Component.onCompleted: { Desk.windowIcon(w, Theme.pic("icons/" + appId + ".png")); Audio.play("open") }
+    Component.onCompleted: { Desk.windowIcon(w, Theme.pic("icons/" + appId + ".png")); }
     Component.onDestruction: if (fillsLast) Shell.filled = false
     Connections {
         target: Shell

@@ -91,7 +91,7 @@ QtObject {
         if (pane !== "notes") unseen = true
         if (!quietTime) { Audio.play("notify"); toast(icon, title, body) }
     }
-    function lock() { if (inside) { pane = ""; Audio.play("lock"); stage = "lock" } }
-    function enter() { stage = "desk"; Audio.play("unlock") }
+    function lock() { if (inside) { pane = ""; Audio.play("click"); stage = "lock" } }
+    function enter() { stage = "desk"; Audio.play("click") }
     function skipSetup() { Account.useTestAccount(); enter() }
 }
