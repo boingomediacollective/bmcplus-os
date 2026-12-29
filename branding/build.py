@@ -143,6 +143,7 @@ def boot_screen():
             "s": (c, s - c, s - c, s), "se": (s - c, s - c, s, s)}
     for k, b in cuts.items():
         pill.crop(b).save(g / f"select_{k}.png")
+        Image.new("RGBA", pill.crop(b).size).save(g / f"item_{k}.png")   # same size but clear, so every line sits alike
 
 
 def sounds():

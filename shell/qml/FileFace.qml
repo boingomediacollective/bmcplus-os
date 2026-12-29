@@ -27,7 +27,7 @@ Item {
             GradientStop { position: 0; color: f.dark ? "#3a4256" : "#f4f6fa" }
             GradientStop { position: 1; color: f.dark ? "#1d2331" : "#cfd7e4" }
         }
-        border.color: Qt.rgba(1, 1, 1, .2)
+        border.color: Theme.light ? "#97a8c4" : Qt.rgba(1, 1, 1, .2)
         Glyph { visible: f.mark !== ""; name: f.mark || "info"; size: f.size * .34; color: f.dark ? "#dfe5ef" : "#2a3550"; anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: f.size * .16 } }
         T {
             readonly property string tail: f.name.includes(".") ? f.name.split(".").pop() : ""

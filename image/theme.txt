@@ -7,13 +7,14 @@ terminal-box: "terminal_*.png"
   left = 7%
   top = 30%
   width = 42%
-  height = 48%
+  height = 64%
   item_font = "Geisttitle Medium 26"
   item_color = "#f1f4f9"
   selected_item_color = "#07101f"
-  item_height = 72
+  item_height = 52
   item_padding = 26
-  item_spacing = 14
+  item_spacing = 34
   scrollbar = false
+  item_pixmap_style = "item_*.png"
   selected_item_pixmap_style = "select_*.png"
 }
