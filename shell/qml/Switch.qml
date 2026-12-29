@@ -3,7 +3,7 @@ Press {
     id: s
     property bool on: false
     signal flipped(bool on)
-    width: 40; height: 24; radius: 12
+    width: 40; height: 24; radius: 12; solid: true
     Accessible.role: Accessible.CheckBox
     Accessible.checkable: true
     Accessible.checked: on

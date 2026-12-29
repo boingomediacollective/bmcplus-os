@@ -6,7 +6,7 @@ Column {
         title: "Size"
         Row { spacing: 14; Slide { width: 170; label: "Dock size"; value: (Shell.dockSize - 70) / 70; step: 5 / 70; onMoved: v => Shell.dockSize = Math.round((70 + v * 70) / 5) * 5 } T { text: Shell.dockSize + "%"; width: 42; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter } }
     }
-    Line { title: "Hide when a window fills the screen"; Switch { label: "Hide when a window fills the screen"; on: Shell.dockHides; onFlipped: v => Shell.dockHides = v } }
+    Line { title: "Slide away when a window needs the space"; Switch { label: "Slide away when a window needs the space"; on: Shell.dockHides; onFlipped: v => Shell.dockHides = v } }
     T { text: "Apps in the dock"; quiet: true; topPadding: 8; bottomPadding: 6 }
     Grid {
         id: g
@@ -23,7 +23,7 @@ Column {
                     T { text: r.modelData.name; font.weight: Font.Medium }
                     T { visible: r.modelData.hint ?? false; text: r.modelData.hint ?? ""; quiet: true; font.pixelSize: 12 }
                 }
-                Switch { label: r.modelData.name; on: Shell.docked.includes(r.modelData.id); anchors { right: parent.right; verticalCenter: parent.verticalCenter } onFlipped: Shell.docked = Shell.flip(Shell.docked, r.modelData.id) }
+                Switch { label: r.modelData.name; on: Shell.docked.includes(r.modelData.id); anchors { right: parent.right; verticalCenter: parent.verticalCenter } onFlipped: v => v ? Shell.dockIn(r.modelData.id) : Shell.undock(r.modelData.id) }
             }
         }
     }

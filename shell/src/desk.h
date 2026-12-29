@@ -22,6 +22,7 @@ public:
 
     // Live blur behind one rounded panel of a window. An empty size turns it off.
     Q_INVOKABLE void blur(QWindow *window, qreal x, qreal y, qreal w, qreal h, qreal radius);
+    Q_INVOKABLE void reach(QWindow *window, const QRectF &part);      // the only part of it that takes the pointer
     Q_INVOKABLE void windowIcon(QWindow *window, const QString &file);
     Q_INVOKABLE void lockAfter(int minutes);
     // While locked or in setup, no shortcut or swipe may show or switch windows behind the cover.

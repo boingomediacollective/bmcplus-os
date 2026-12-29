@@ -1,4 +1,4 @@
-// bmcOS startup: light crosses the platinum logo while a thin circle turns under it.
+// bmcOS startup: light crosses the white logo while a thin circle turns under it.
 // Plymouth calls refresh about 50 times a second. It ends the moment the desktop is ready.
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);

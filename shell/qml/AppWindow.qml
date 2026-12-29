@@ -17,21 +17,22 @@ Window {
     minimumWidth: room[2]; minimumHeight: 320
     visible: true
     onClosing: e => { if (body.item?.keepOpen?.()) e.accepted = false; else Shell.closed(key) }
-    onActiveChanged: { if (active) Shell.ownFront = app.name; else if (Shell.ownFront === app.name) Shell.ownFront = "bmcOS"; settle() }
+    onActiveChanged: { if (active) { Shell.ownFront = app.name; Shell.latest[appId] = key } else if (Shell.ownFront === app.name) Shell.ownFront = "bmcOS"; settle() }
     onVisibilityChanged: settle()
     function settle() { if (active || (Shell.ownFilled && fillsLast)) { fillsLast = active && fills; Shell.ownFilled = fillsLast } }
     property bool fillsLast: false
     Component.onCompleted: { Desk.windowIcon(w, Theme.pic("icons/" + appId + ".png")); }
-    Component.onDestruction: if (fillsLast) Shell.ownFilled = false
+    Component.onDestruction: { if (fillsLast) Shell.ownFilled = false; if (Shell.ownFront === app?.name && !Shell.openApps.count) Shell.ownFront = "bmcOS" }
     Connections {
         target: Shell
         function onRaise(id, file) {
-            if (id !== w.appId) return
+            if (id !== w.appId || Shell.current(id) !== w.key) return
             if (file) { body.item?.show?.(file); if (w.active) return }
             if (w.visibility === Window.Minimized) w.showNormal()
             else if (w.active) { w.showMinimized(); return }
             w.raise(); w.requestActivate()
         }
+        function onShut(id) { if (id === w.appId) w.close() }
     }
     Shortcut { sequence: "Ctrl+W"; onActivated: w.close() }
     Spot {
