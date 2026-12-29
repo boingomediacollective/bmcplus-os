@@ -20,10 +20,10 @@ find_package(KPipeWire 6 REQUIRED)
 find_package(PlasmaWaylandProtocols REQUIRED)
 qt_standard_project_setup(REQUIRES 6.8)
 
-qt_add_library(bmccore STATIC
-  src/account.cpp src/account.h src/readings.cpp src/readings.h src/system.cpp src/system.h
-  src/network.cpp src/network.h src/files.cpp src/files.h src/browser.cpp src/browser.h
-  src/programs.cpp src/programs.h src/drives.cpp src/drives.h src/capture.cpp src/capture.h src/audio.cpp src/audio.h src/desk.cpp src/desk.h src/glyphs.cpp src/glyphs.h)
+# Everything in src/ belongs to the core, so a new part needs no line here.
+file(GLOB BMC_CORE CONFIGURE_DEPENDS src/*.cpp src/*.h)
+list(FILTER BMC_CORE EXCLUDE REGEX "/main\.cpp$")
+qt_add_library(bmccore STATIC ${BMC_CORE})
 target_include_directories(bmccore PUBLIC src)
 target_compile_definitions(bmccore PUBLIC BMC_VERSION="${PROJECT_VERSION}")
 target_link_libraries(bmccore PUBLIC Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Svg Qt6::Network
@@ -44,7 +44,13 @@ install(TARGETS bmc-shell DESTINATION ${CMAKE_INSTALL_BINDIR})
 add_subdirectory(decoration)
 
 enable_testing()
-qt_add_executable(test-core ../tests/test_core.cpp)
-target_link_libraries(test-core PRIVATE bmccore Qt6::Test)
-add_test(NAME core COMMAND test-core)
-target_compile_definitions(test-core PRIVATE SHELL_QML="${CMAKE_CURRENT_SOURCE_DIR}/qml")
+# Each tests/test_NAME.cpp is its own test program.
+file(GLOB BMC_TESTS CONFIGURE_DEPENDS ../tests/test_*.cpp)
+foreach(t ${BMC_TESTS})
+  get_filename_component(n ${t} NAME_WE)
+  string(REPLACE "test_" "" n ${n})
+  qt_add_executable(test-${n} ${t})
+  target_link_libraries(test-${n} PRIVATE bmccore Qt6::Test)
+  target_compile_definitions(test-${n} PRIVATE SHELL_QML="${CMAKE_CURRENT_SOURCE_DIR}/qml")
+  add_test(NAME ${n} COMMAND test-${n})
+endforeach()

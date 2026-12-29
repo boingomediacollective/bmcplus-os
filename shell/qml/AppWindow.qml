@@ -12,7 +12,7 @@ Window {
     title: body.item?.title || app.name
     color: Theme.solid
     readonly property var sizes: ({ settings: [900, 590, 700], files: [940, 600, 620], text: [760, 560, 420], photos: [900, 620, 480], player: [860, 560, 480], calc: [320, 480, 280] })
-    readonly property var room: sizes[appId] ?? [560, 380, 420]
+    readonly property var room: app.size ?? sizes[appId] ?? [560, 380, 420]
     width: Math.min(room[0], Screen.width - 40); height: Math.min(room[1], Screen.height - 90)
     minimumWidth: room[2]; minimumHeight: 320
     visible: true
@@ -45,7 +45,8 @@ Window {
     Loader {
         id: body
         anchors.fill: parent; focus: true
-        sourceComponent: ({ settings: settings, trash: trash, files: files, text: text, photos: photos, player: player, calc: calc })[w.appId] ?? later
+        // An app with `page` in Shell.apps lives in its own file; the rest are listed here.
+        Component.onCompleted: if (w.app.page) setSource(w.app.page); else sourceComponent = ({ settings: settings, trash: trash, files: files, text: text, photos: photos, player: player, calc: calc })[w.appId] ?? later
         onLoaded: if (w.file) item.show?.(w.file)
         Connections { target: body.item; ignoreUnknownSignals: true; function onDone() { Shell.closed(w.key) } }
     }
