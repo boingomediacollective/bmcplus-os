@@ -1,5 +1,6 @@
 //! The shared drive: one folder on a PC at home, reachable by linked laptops and nothing else.
 pub mod account;
+pub mod backup;
 pub mod client;
 pub mod host;
 pub mod link;

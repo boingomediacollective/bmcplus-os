@@ -53,10 +53,10 @@ async fn talk(app: Arc<App>, s: UnixStream) {
                     Ok(Tell::Clash { path, copy, by }) => json!({"say": "clash", "path": path, "copy": copy, "by": by}),
                     Ok(Tell::Unsaved(path)) => json!({"say": "unsaved", "path": path}),
                     Ok(Tell::Trash) => json!({"say": "trash"}),
-                    Ok(Tell::State | Tell::Kept) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                    Ok(Tell::State | Tell::Kept | Tell::Projects) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
                         // Progress can come in a flood. A few times a second is enough.
                         tokio::time::sleep(std::time::Duration::from_millis(150)).await;
-                        while matches!(hear.try_recv(), Ok(Tell::State | Tell::Kept)) {}
+                        while matches!(hear.try_recv(), Ok(Tell::State | Tell::Kept | Tell::Projects)) {}
                         status(&a)
                     }
                     Err(_) => return,
@@ -112,7 +112,7 @@ pub fn status(app: &App) -> Value {
     let (total, free) = app.remote.room();
     json!({
         "say": "status", "state": state, "drive": drive, "person": person, "at": app.mount, "total": total, "free": free,
-        "people": *locked(&app.remote.people), "direct": app.remote.drive().is_some_and(|d| d.direct()), "kept": app.remote.kept.progress(),
+        "people": *locked(&app.remote.people), "direct": app.remote.drive().is_some_and(|d| d.direct()), "kept": app.remote.kept.progress(), "lost": app.remote.kept.lost(),
     })
 }
 
@@ -174,6 +174,15 @@ async fn answer(app: &Arc<App>, q: &Value) -> Result<Value, &'static str> {
             app.remote.kept.choose(&path()?, q["on"].as_bool().unwrap_or(false));
             let _ = app.remote.tell.send(Tell::Kept);
             Ok(json!(true))
+        }
+        "both" => {
+            app.remote.ask(Ask::SetProject { path: path()?.to_string(), on: q["on"].as_bool().unwrap_or(false) }).await.map_err(why)?;
+            Ok(json!(true))
+        }
+        "restore" => {
+            let r = if q["on"].as_bool().unwrap_or(false) { app.remote.kept.put_back(&app.remote).await.map_err(why) } else { app.remote.kept.let_go(); Ok(()) };
+            let _ = app.remote.tell.send(Tell::State);
+            r.map(|_| json!(true))
         }
         _ => Err("failed"),
     }

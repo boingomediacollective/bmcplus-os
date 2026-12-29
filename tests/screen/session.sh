@@ -2,6 +2,7 @@
 # Runs the shell on a pretend screen and drives it like a person would, for quick looks and tests.
 # The window manager here is sway, because KWin needs a graphics device; tests/boot runs the real thing.
 #   session.sh WIDTH HEIGHT SCALE < commands
+# BEFORE is a program to run beside the shell, such as bmc-drive.
 # Commands: double X Y | click X Y [right] | move X Y | scroll N | drag X1 Y1 X2 Y2 [picture before letting go] | key [ctrl+]NAME | type TEXT | ctrl down|up | wait SECONDS | shot FILE
 set -u
 W=$1 H=$2 SCALE=$3; HERE=$(cd "$(dirname "$0")"; pwd); OUT=${OUT:-/work}
@@ -32,6 +33,7 @@ esac
 N
 chmod +x "$XDG_RUNTIME_DIR/bin/nmcli"
 cat > "$HOME/drive" <<'D'
+[ -z "${BEFORE:-}" ] || $BEFORE &
 "${SHELL_BIN:-$OUT/build/bmc-shell}" > "${LOG:-$OUT/shell.log}" 2>&1 &
 "$OUT/hand" $(awk "BEGIN{print int($W/$SCALE), int($H/$SCALE)}") ${WARM:-2.5} < "$HOME/commands"
 swaymsg -q exit

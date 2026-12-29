@@ -62,13 +62,16 @@ pub enum Ask {
     Room,
     /// Stays open and sends `Event`s.
     Watch,
+    /// What both laptops keep a copy of, and which drive says so.
+    Projects,
+    SetProject { path: String, on: bool },
 }
 
 impl Ask {
     /// Asked twice, these must still happen once.
     pub fn changes(&self) -> bool {
         use Ask::*;
-        matches!(self, Begin { .. } | Commit { .. } | SetTime { .. } | MakeFolder { .. } | Move { .. } | Delete { .. } | PutBack { .. })
+        matches!(self, Begin { .. } | Commit { .. } | SetTime { .. } | MakeFolder { .. } | Move { .. } | Delete { .. } | PutBack { .. } | SetProject { .. })
     }
 }
 
@@ -93,6 +96,7 @@ pub enum Answer {
     Room { total: u64, free: u64 },
     Done,
     Fault(Fault),
+    Projects { drive: String, paths: Vec<String> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -138,6 +142,7 @@ pub enum Event {
     /// Who has the drive open right now.
     Here { people: Vec<String> },
     TrashChanged,
+    Projects,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

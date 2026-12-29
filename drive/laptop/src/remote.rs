@@ -39,6 +39,7 @@ pub enum Tell {
     Unsaved(String),
     Trash,
     Kept,
+    Projects,
 }
 
 pub struct Remote {
@@ -98,6 +99,7 @@ impl Remote {
                     }
                     Ok(Event::Clash { path, copy, by }) => { let _ = self.tell.send(Tell::Clash { path, copy, by }); }
                     Ok(Event::Here { people }) => { *locked(&self.people) = people; let _ = self.tell.send(Tell::State); }
+                    Ok(Event::Projects) => { let _ = self.tell.send(Tell::Projects); }
                     Ok(Event::TrashChanged) => { let _ = self.tell.send(Tell::Trash); }
                     Ok(Event::Anything) | Err(broadcast::error::RecvError::Lagged(_)) => {
                         self.forget_lists(None);

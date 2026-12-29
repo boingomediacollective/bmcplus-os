@@ -1,5 +1,5 @@
 """What people do with ~/Shared, end to end. Run: python3 -m pytest drive/tests -x -q (needs FUSE)."""
-import errno, hashlib, os, shutil, subprocess, sys, time
+import errno, hashlib, json, os, shutil, subprocess, sys, time
 import pytest
 sys.path.insert(0, os.path.dirname(__file__))
 from rig import Rig, wait
@@ -181,3 +181,48 @@ def test_restart_and_unlink(all):
     m.ask(do="unlink"); m.wait_state("new")
     assert not (m.home / "data/bmc/drive/link.json").exists()
     assert (b / "x").read_text() == "x"
+
+def test_backup_on_both_laptops_and_a_lost_drive(all):
+    r, m, s, a, b, pc = all
+    (a / "Film/Cuts").mkdir(parents=True); (a / "Film/Cuts/one.txt").write_text("one"); (a / "Film/Empty").mkdir()
+    rel = f"{a.name}/Film"
+    assert m.ask(do="both", path=rel, on=True) == {"id": m.n, "ok": True}
+    safe = lambda l: next((k for k in l.status["kept"] if k["path"] == rel and k["both"] and not k["mine"] and k["state"] == "" and k["done"] == k["total"] > 0), None)
+    wait(lambda: safe(m)); wait(lambda: safe(s))
+    (b / "Film").rename(b / "Movie"); rel = f"{a.name}/Movie"
+    wait(lambda: safe(m)); wait(lambda: safe(s))
+    # The drive breaks, and an empty one takes its place.
+    r.stop_pc()
+    r.place.rename(r.dir / "broken")
+    for d in ("Files", "System/Uploads", "System/Trash"): (r.place / d).mkdir(parents=True)
+    (r.place / "System/drive.json").write_text('{"id":"new"}'); r.saved["drive"] = "new"
+    r.start_pc(); m.wait_state("on", 40); s.wait_state("on", 40)
+    wait(lambda: m.status["lost"] and s.status["lost"], 20)
+    assert "ok" in m.ask(do="restore", on=True)
+    assert (r.files / a.name / "Movie/Cuts/one.txt").read_text() == "one" and (r.files / a.name / "Movie/Empty").is_dir()
+    wait(lambda: safe(m) and not m.status["lost"])
+    assert "ok" in s.ask(do="restore", on=True)
+    assert os.listdir(r.files / a.name / "Movie/Cuts") == ["one.txt"]
+    wait(lambda: safe(s) and not s.status["lost"])
+    m.ask(do="both", path=rel, on=False)
+    for l in (m, s): wait(lambda: not list((l.home / "data/bmc/drive/kept/files").iterdir()), 20)
+
+def test_second_drive(all):
+    r, m, s, a, b, pc = all
+    (a / "f.txt").write_text("one")
+    second = r.dir / "F/BMC+ Backup"
+    for d in ("Files", "Older"): (second / d).mkdir(parents=True)
+    (second / "backup.json").write_text(json.dumps({"id": "b", "of": r.saved["drive"], "done": 0}))
+    r.stop_pc(); r.saved["backup"] = [str(second), "b"]; r.start_pc()
+    m.wait_state("on", 40); s.wait_state("on", 40)
+    copy = second / "Files" / a.name
+    wait(lambda: (copy / "f.txt").exists() and (copy / "f.txt").read_text() == "one", 20)
+    (b / "f.txt").write_text("two, longer"); wait(lambda: (copy / "f.txt").read_text() == "two, longer", 20)
+    assert [p.read_text() for p in (second / "Older").rglob("f.txt")] == ["one"]
+    # A new drive filled from it comes back as the same drive, with nobody linking again.
+    r.stop_pc(); r.place.rename(r.dir / "broken2")
+    for d in ("Files", "System/Uploads", "System/Trash"): (r.place / d).mkdir(parents=True)
+    (r.place / "System/drive.json").write_text(json.dumps({"id": r.saved["drive"]})); (r.place / "System/fill.json").write_text(json.dumps(str(second)))
+    r.start_pc(); m.wait_state("on", 40)
+    wait(lambda: (a / "f.txt").exists() and (a / "f.txt").read_text() == "two, longer", 30)
+    assert not m.status["lost"]

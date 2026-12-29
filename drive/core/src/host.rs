@@ -1,6 +1,7 @@
 //! The PC's side. Knows its linked laptops, one folder, and answers nothing else.
 use crate::{
     account::Accounts,
+    backup,
     hex, link,
     names::{self, Rel},
     net::Net,
@@ -34,6 +35,8 @@ pub const PAUSED: u32 = 2;
 const MOST_LINKED: usize = 16;
 const MOST_CODES: usize = 4;
 const REMEMBERED: usize = 1024;
+const BACKUP_QUIET: Duration = Duration::from_secs(if cfg!(feature = "pretend") { 2 } else { 60 });
+const BACKUP_LATEST: Duration = Duration::from_secs(15 * 60);
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Linked {
@@ -66,11 +69,14 @@ pub struct Saved {
     pub drive: Option<String>,
     pub linked: Vec<Linked>,
     pub codes: Vec<Code>,
+    /// The second drive's folder and its name tag.
+    #[serde(default)]
+    pub backup: Option<(PathBuf, String)>,
 }
 
 impl Saved {
     pub fn fresh(name: &str) -> Self {
-        Saved { key: hex(&random::<32>()), name: name.into(), place: None, drive: None, linked: vec![], codes: vec![] }
+        Saved { key: hex(&random::<32>()), name: name.into(), place: None, drive: None, linked: vec![], codes: vec![], backup: None }
     }
     fn secret(&self) -> Result<SecretKey> {
         ensure!(self.key.len() == 64 && self.key.is_ascii(), "broken key");
@@ -90,6 +96,20 @@ pub enum Notice {
     /// The drive was plugged in or pulled out.
     Drive(bool),
     Linked { laptop: String, person: String },
+    Backup(Backup),
+}
+/// How the second drive is doing.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Backup {
+    /// Not plugged in.
+    Away,
+    Copying,
+    /// Filling a new shared drive from it.
+    Filling,
+    /// Everything is on it, as of then.
+    Done(i64),
+    Full,
+    Trouble,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SavedLists {
@@ -121,6 +141,11 @@ struct Inner {
     events: broadcast::Sender<Event>,
     notices: mpsc::UnboundedSender<Notice>,
     paused: std::sync::atomic::AtomicBool,
+    backup: Option<(PathBuf, String)>,
+    backup_said: Mutex<Option<Backup>>,
+    /// Held while the second drive is in use.
+    copying: Mutex<()>,
+    halt: std::sync::atomic::AtomicBool,
 }
 
 #[derive(Clone)]
@@ -148,11 +173,16 @@ impl Host {
             events: broadcast::channel(512).0,
             notices,
             paused: false.into(),
+            backup: saved.backup,
+            backup_said: Mutex::default(),
+            copying: Mutex::default(),
+            halt: false.into(),
         }));
         for c in saved.codes {
             host.meet(c);
         }
         tokio::spawn(host.clone().mind_the_drive());
+        tokio::spawn(host.clone().mind_the_backup());
         tokio::spawn(host.clone().accept(host.0.endpoint.clone()));
         Ok((host, hear))
     }
@@ -165,6 +195,7 @@ impl Host {
         for (_, m) in locked(&self.0.meetings).drain() {
             m.abort();
         }
+        self.0.halt.store(true, std::sync::atomic::Ordering::SeqCst);
         self.0.endpoint.close().await;
         locked(&self.0.store).take();
     }
@@ -172,7 +203,9 @@ impl Host {
     /// Stop sharing without forgetting anyone, and let go of the drive so it can be unplugged.
     pub fn pause(&self, on: bool) {
         self.0.paused.store(on, std::sync::atomic::Ordering::SeqCst);
+        self.0.halt.store(on, std::sync::atomic::Ordering::SeqCst);
         if on {
+            drop(locked(&self.0.copying)); // a copy under way stops within a moment
             for v in locked(&self.0.visits).values() {
                 v.conn.close(PAUSED.into(), b"paused");
             }
@@ -227,7 +260,7 @@ impl Host {
 
     fn look_for_drive(&self) {
         let Some((place, id)) = &self.0.place else { return };
-        let here = !self.paused() && Store::identify(place).as_ref() == Some(id);
+        let here = !self.paused() && Store::identify(place).as_ref() == Some(id) && !backup::waiting(place);
         let mut store = locked(&self.0.store);
         if here == store.is_some() {
             return;
@@ -253,6 +286,91 @@ impl Host {
         drop(store);
         self.note(Notice::Drive(here));
         let _ = self.0.events.send(Event::Changed { folder: String::new() });
+    }
+
+    // The second drive
+
+    fn say_backup(&self, b: Backup) {
+        let mut said = locked(&self.0.backup_said);
+        if *said != Some(b) {
+            *said = Some(b);
+            self.note(Notice::Backup(b));
+        }
+    }
+
+    /// Copies a while after the last change, at least every quarter hour while there are changes, and
+    /// looks everything over whenever a drive comes back and once a day.
+    async fn mind_the_backup(self) {
+        let Some((place, id)) = self.0.backup.clone() else { return };
+        let mut hear = self.0.events.subscribe();
+        let (mut last_change, mut first_change) = (None::<Instant>, None::<Instant>);
+        let mut looked = Instant::now();
+        let mut was_here = false;
+        loop {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            if self.0.endpoint.is_closed() {
+                return;
+            }
+            loop {
+                match hear.try_recv() {
+                    Ok(Event::Changed { .. } | Event::Anything) | Err(broadcast::error::TryRecvError::Lagged(_)) => {
+                        last_change = Some(Instant::now());
+                        first_change = first_change.or(last_change);
+                    }
+                    Ok(_) => {}
+                    Err(_) => break,
+                }
+            }
+            if self.paused() {
+                was_here = false;
+                continue;
+            }
+            let (Some((from, of)), p, i) = (self.0.place.clone(), place.clone(), id.clone()) else { return };
+            let f = from.clone();
+            let (here, filling) = tokio::task::spawn_blocking(move || (backup::read(&p).is_some_and(|m| m.id == i), backup::waiting(&f))).await.unwrap_or_default();
+            if !here {
+                was_here = false;
+                self.say_backup(Backup::Away);
+                continue;
+            }
+            let due = !was_here
+                || looked.elapsed() > Duration::from_secs(24 * 60 * 60)
+                || last_change.is_some_and(|t| t.elapsed() > BACKUP_QUIET)
+                || first_change.is_some_and(|t| t.elapsed() > BACKUP_LATEST);
+            if !due && !filling || !filling && self.store().is_err() {
+                continue;
+            }
+            let (me, to) = (self.clone(), place.clone());
+            self.say_backup(if filling { Backup::Filling } else { Backup::Copying });
+            let r = tokio::task::spawn_blocking(move || {
+                let _busy = locked(&me.0.copying);
+                if filling { backup::fill(&from, &of, &to, &me.0.halt) } else { backup::copy(&from, &of, &to, &me.0.halt) }
+            })
+            .await
+            .unwrap_or_else(|e| Err(std::io::Error::other(e)));
+            looked = Instant::now();
+            (last_change, first_change) = (None, None);
+            was_here = !filling;
+            if filling && r.as_ref().is_ok_and(|r| r.full || r.missed > 0) {
+                tokio::time::sleep(Duration::from_secs(20)).await;
+            }
+            match r {
+                Ok(r) if r.full => self.say_backup(Backup::Full),
+                Ok(r) => {
+                    self.say_backup(Backup::Done(now_ms()));
+                    if r.missed > 0 {
+                        first_change = Some(Instant::now()); // try those again in a while
+                    }
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => was_here = false,
+                Err(e) => {
+                    log::warn!("backup: {e}");
+                    self.say_backup(Backup::Trouble);
+                    first_change = Some(Instant::now());
+                    tokio::time::sleep(Duration::from_secs(20)).await;
+                }
+            }
+        }
     }
 
     /// Changes made on the PC itself.
@@ -674,6 +792,11 @@ fn work(s: &Store, who: &Who, ask: Ask, data: &[u8]) -> Result<(Answer, Vec<u8>)
             let (total, free) = s.room()?;
             Answer::Room { total, free }
         }
+        Ask::Projects => {
+            let (drive, paths) = s.projects();
+            Answer::Projects { drive, paths }
+        }
+        Ask::SetProject { path, on } => done(s.set_project(&p(&path)?, on)?),
         Ask::Hello { .. } | Ask::Watch => return Err(Fault::Failed),
     };
     Ok((a, vec![]))

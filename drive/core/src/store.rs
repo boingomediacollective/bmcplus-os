@@ -33,6 +33,7 @@ const RESERVE: u64 = 1 << 30;
 const MOST_ENTRIES: usize = 100_000;
 const MOST_STAGES: usize = 64;
 const STAGE_IDLE: Duration = Duration::from_secs(60 * 60);
+const MOST_PROJECTS: usize = 200;
 const MOST_NOTES: usize = 20_000;
 
 type Res<T> = Result<T, Fault>;
@@ -54,6 +55,9 @@ struct Note {
 struct Notes {
     turn: u64,
     files: HashMap<String, Note>,
+    /// Active projects: both laptops keep a copy of these as a backup.
+    #[serde(default)]
+    projects: Vec<String>,
 }
 #[derive(Serialize, Deserialize)]
 struct Mark {
@@ -122,13 +126,18 @@ fn time_of(changed: i64) -> SystemTime {
 impl Store {
     /// Make the folder on a drive someone picked. Keeps what is already in it.
     pub fn create(drive: &Path) -> io::Result<PathBuf> {
+        Self::create_as(drive, &hex(&random::<16>()))
+    }
+
+    /// The same, for a drive that takes another one's place.
+    pub fn create_as(drive: &Path, id: &str) -> io::Result<PathBuf> {
         let place = if drive.file_name().is_some_and(|n| n == FOLDER) { drive.to_owned() } else { drive.join(FOLDER) };
         std::fs::create_dir_all(place.join(FILES))?;
         std::fs::create_dir_all(place.join(SYSTEM).join(STAGE))?;
         std::fs::create_dir_all(place.join(SYSTEM).join(TRASH))?;
         let mark = place.join(SYSTEM).join(MARK);
         if !mark.exists() {
-            std::fs::write(mark, serde_json::to_vec(&Mark { id: hex(&random::<16>()) })?)?;
+            std::fs::write(mark, serde_json::to_vec(&Mark { id: id.into() })?)?;
         }
         Ok(place)
     }
@@ -180,6 +189,32 @@ impl Store {
         };
         s.tidy();
         Ok(s)
+    }
+
+    pub fn projects(&self) -> (String, Vec<String>) {
+        (self.id.clone(), locked(&self.turn).projects.clone())
+    }
+    pub fn set_project(&self, p: &Rel, on: bool) -> Res<()> {
+        if p.is_root() {
+            return Err(Fault::BadName);
+        }
+        if on {
+            self.stat(p)?;
+        }
+        {
+            let mut n = locked(&self.turn);
+            n.projects.retain(|x| Rel::parse(x).is_ok_and(|x| x.key() != p.key()));
+            if on {
+                if n.projects.len() >= MOST_PROJECTS {
+                    return Err(Fault::TooMuch);
+                }
+                n.projects.push(p.to_string());
+            }
+        }
+        self.dirty.store(true, std::sync::atomic::Ordering::Relaxed);
+        self.save();
+        (self.tell)(Event::Projects);
+        Ok(())
     }
 
     pub fn files_folder(&self) -> PathBuf {
@@ -545,7 +580,7 @@ impl Store {
             }
         }
         shift(&self.files, from.as_str(), &self.files, at.as_str()).map_err(|e| self.gone(e))?;
-        Self::carry(&mut notes, from, &at);
+        let moved = Self::carry(&mut notes, from, &at);
         let m = self.files.symlink_metadata(at.as_str()).map_err(fault)?;
         if m.is_file() {
             self.sign(&mut notes, who, &at, &m);
@@ -558,17 +593,28 @@ impl Store {
         }
         self.changed(from);
         self.changed(&at);
+        if moved {
+            (self.tell)(Event::Projects);
+        }
         Ok((at, entry, clash))
     }
 
-    fn carry(notes: &mut Notes, from: &Rel, to: &Rel) {
+    fn carry(notes: &mut Notes, from: &Rel, to: &Rel) -> bool {
         let (a, b) = (from.key(), to.key());
         let moved: Vec<String> = notes.files.keys().filter(|k| **k == a || k.strip_prefix(&a).is_some_and(|r| r.starts_with('/'))).cloned().collect();
+        let mut any = false;
+        for x in &mut notes.projects {
+            if Rel::parse(x).is_ok_and(|x| x.starts_with(from)) {
+                any = true;
+                *x = format!("{to}{}", &x[from.as_str().len()..]);
+            }
+        }
         for k in moved {
             if let Some(n) = notes.files.remove(&k) {
                 notes.files.insert(format!("{b}{}", &k[a.len()..]), n);
             }
         }
+        any
     }
 
     fn bin(&self, who: &Who, p: &Rel, m: &Metadata, replaced: bool) -> Res<()> {
@@ -637,11 +683,18 @@ impl Store {
             Err(e) => return Err(self.gone(e)),
         }
         let key = p.key();
+        // The trash has it now, so the laptops can let go of their copies.
+        let some = notes.projects.len();
+        notes.projects.retain(|x| Rel::parse(x).is_ok_and(|x| !x.starts_with(p)));
+        let fewer = notes.projects.len() < some;
         notes.files.retain(|k, _| *k != key && !k.strip_prefix(&key).is_some_and(|r| r.starts_with('/')));
         self.dirty.store(true, std::sync::atomic::Ordering::Relaxed);
         drop(notes);
         self.changed(p);
         (self.tell)(Event::TrashChanged);
+        if fewer {
+            (self.tell)(Event::Projects);
+        }
         Ok(())
     }
 

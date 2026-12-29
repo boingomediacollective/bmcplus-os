@@ -166,7 +166,7 @@ async fn main() -> Result<()> {
 
     let keep = at.join("kept");
     folder(&keep)?;
-    let remote = Remote::new(kept::Kept::open(keep.clone(), kept::reserve_for(&keep))?);
+    let remote = Remote::new(kept::Kept::open(keep.clone(), kept::reserve_for(&keep), !Path::new("/run/bmcplus/live").exists())?);
     let (want, _) = broadcast::channel(8);
     let app = Arc::new(App {
         remote: remote.clone(),
