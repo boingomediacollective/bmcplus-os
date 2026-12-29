@@ -137,6 +137,12 @@ void Programs::clearDesk()
     for (const auto &w : up.isEmpty() ? std::exchange(m_away, {}) : up)
         if (w && w->isMinimized() == up.isEmpty())
             w->requestToggleMinimized();
-    if (!up.isEmpty())
+    if (!up.isEmpty()) {
         m_away = up;
+        for (const auto &w : up)
+            if (w->isActive())
+                m_last = w;
+    } else if (m_last) {
+        m_last->requestActivate();
+    }
 }

@@ -34,4 +34,5 @@ private:
     static QString idOf(const QString &appId);
     QPointer<KWayland::Client::PlasmaWindowManagement> m_all;
     QList<QPointer<KWayland::Client::PlasmaWindow>> m_away;
+    QPointer<KWayland::Client::PlasmaWindow> m_last;   // in front before the desktop was cleared
 };
