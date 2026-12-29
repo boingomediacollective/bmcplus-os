@@ -22,7 +22,7 @@ for size in 16 32 128 256 512; do
   sips -z $((size * 2)) $((size * 2)) Resources/icon-1024.png --out "$OUT/icon.iconset/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$OUT/icon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
-cp Resources/*.ttf Resources/Geist-LICENSE.txt Resources/glass-plus.png Resources/logo.png Resources/wall.jpg "$APP/Contents/Resources/"
+cp Resources/*.ttf Resources/Geist-LICENSE.txt Resources/logo.png Resources/wall.jpg "$APP/Contents/Resources/"
 
 if [ -n "$IMAGE_DIR" ]; then
   manifests=("$IMAGE_DIR"/bmcplus-os-*.json)

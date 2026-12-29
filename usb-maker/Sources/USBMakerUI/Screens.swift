@@ -3,7 +3,6 @@ import USBMakerCore
 
 public struct RootView: View {
     @ObservedObject var model: AppModel
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     public static let size = CGSize(width: 920, height: 600)
 
     public init(model: AppModel) { self.model = model }
@@ -19,24 +18,19 @@ public struct RootView: View {
                 .padding(.top, 64)
         }
         .frame(width: Self.size.width, height: Self.size.height)
-        .clipped()
         .preferredColorScheme(.dark)
     }
 
+    /// Taller than the window at the top, so it also fills the title bar.
     private var backdrop: some View {
-        ZStack {
-            Theme.picture("wall.jpg").resizable().scaledToFill()
-            Theme.picture("glass-plus.png").resizable().scaledToFit()
-                .frame(height: 640)
-                .offset(x: 230, y: 20)
-            Theme.picture("logo.png").resizable().scaledToFit()
-                .frame(width: 92)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                .padding(26)
-                .accessibilityLabel("BMC+")
-        }
-        .frame(width: Self.size.width, height: Self.size.height)
-        .accessibilityElement(children: .ignore)
+        Theme.picture("wall.jpg").resizable().scaledToFill()
+            .frame(width: Self.size.width, height: Self.size.height + 40)
+            .clipped()
+            .frame(height: Self.size.height, alignment: .bottom)
+            .overlay(alignment: .bottomTrailing) {
+                Theme.picture("logo.png").resizable().scaledToFit().frame(width: 92).padding(26)
+            }
+            .accessibilityHidden(true)
     }
 
     private var panel: some View {
@@ -158,21 +152,21 @@ private struct StickRow: View {
                     .font(.system(size: 20)).frame(width: 26)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(row.disk.name).font(Theme.font(15, "Medium")).lineLimit(1)
-                    Text(row.problem ?? detail).font(Theme.font(12.5)).opacity(0.8).lineLimit(1)
+                    Text(row.problem ?? detail).font(Theme.font(12.5)).opacity(row.problem == nil ? 0.8 : 1).lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 Text(ByteText.size(row.disk.size)).font(Theme.font(14, "Medium"))
             }
-            .foregroundStyle(isSelected ? Color.white : Theme.ink)
+            .foregroundStyle(isSelected ? Color.white : (row.problem == nil ? Theme.ink : Theme.quiet))
             .padding(.horizontal, 16)
             .frame(height: 64)
-            .background(isSelected ? Theme.blue : Color.white.opacity(0.06),
+            .background(isSelected ? Theme.blue : Color.white.opacity(row.problem == nil ? 0.08 : 0.03),
                         in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowButton())
         .disabled(row.problem != nil)
-        .opacity(row.problem == nil ? 1 : 0.55)
+        
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 

@@ -8,7 +8,9 @@ public struct USBMakerApp: App {
 
     public var body: some Scene {
         Window("BMC+ USB Maker", id: "main") {
-            RootView(model: delegate.model).ignoresSafeArea()
+            // The title bar takes the top 28 points; the picture runs under it.
+            Color.clear.frame(width: RootView.size.width, height: RootView.size.height - 28)
+                .overlay(alignment: .bottom) { RootView(model: delegate.model) }
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)

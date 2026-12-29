@@ -38,11 +38,10 @@ struct MainButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.font(15, "SemiBold"))
-            .foregroundStyle(Theme.onPlatinum)
+            .foregroundStyle(isEnabled ? Theme.onPlatinum : Theme.quiet)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Theme.platinum, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .background(isEnabled ? Theme.platinum : Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .brightness(configuration.isPressed ? -0.08 : 0)
-            .opacity(isEnabled ? 1 : 0.35)
             .contentShape(Rectangle())
     }
 }
@@ -68,4 +67,9 @@ struct LinkButton: ButtonStyle {
             .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Rectangle())
     }
+}
+
+/// Keeps a row's own colors, where the plain style would dim a disabled row.
+struct RowButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
