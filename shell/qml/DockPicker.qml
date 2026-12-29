@@ -9,13 +9,14 @@ Column {
     Line { title: "Hide when a window fills the screen"; Switch { label: "Hide when a window fills the screen"; on: Shell.dockHides; onFlipped: v => Shell.dockHides = v } }
     T { text: "Apps in the dock"; quiet: true; topPadding: 8; bottomPadding: 6 }
     Grid {
-        columns: 2; columnSpacing: 24
+        id: g
+        columns: d.width > 520 ? 3 : 2; columnSpacing: 24
         Repeater {
             model: Shell.apps.filter(a => a.id !== "trash")
             Item {
                 id: r
                 required property var modelData
-                width: (d.width - 24) / 2; height: 44
+                width: (d.width - 24 * (g.columns - 1)) / g.columns; height: 42
                 Rectangle { width: parent.width; height: 1; color: Theme.fill2 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter

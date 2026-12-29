@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import BMC.System
 // First-time setup, from the intro to the founder card.
 Item {
@@ -147,14 +148,14 @@ Item {
         Btn { width: parent.width; big: true; main: true; label: "Continue"; onClicked: Shell.stage = "dock" }
     }
     Card {
-        name: "dock"; title: "Set up your dock"; about: "This is your real dock. Watch it change."; width: 480; back: true
+        name: "dock"; title: "Set up your dock"; about: "This is your real dock. Watch it change."; width: 600; back: true
         DockPicker { width: parent.width }
         Item { width: 1; height: 16 }
         Btn { width: parent.width; big: true; main: true; label: "Finish"; onClicked: { Audio.play("click"); Shell.stage = "ready" } }
     }
     DockBar {
         visible: s.step === "dock"; preview: true
-        x: Shell.dockLeft ? 12 : Math.max((s.width - width) / 2, 524); y: Shell.dockLeft ? (s.height - height) / 2 : s.height - height - 12
+        x: Shell.dockLeft ? 12 : Math.max((s.width - width) / 2, 720); y: Shell.dockLeft ? (s.height - height) / 2 : s.height - height - 12
         z: -1 + (Shell.dockLeft ? 2 : 1)
     }
 
@@ -163,9 +164,11 @@ Item {
         Rectangle { anchors.fill: parent; color: "#02040a"; opacity: .86 }
         Column {
             anchors.centerIn: parent; spacing: 0
+            Rectangle { id: corners; width: 520; height: 310; radius: 22; visible: false; layer.enabled: true; layer.smooth: true }
             Rectangle {
                 id: founder
                 width: 520; height: 310; radius: 22; anchors.horizontalCenter: parent.horizontalCenter; clip: true
+                layer.enabled: true; layer.smooth: true; layer.effect: MultiEffect { maskEnabled: true; maskSource: corners; maskThresholdMin: .5; maskSpreadAtMin: 1 }
                 border.color: Qt.rgba(.89, .91, .96, .34)
                 gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#06080d" } GradientStop { position: .8; color: "#1b2130" } }
                 Image { source: Theme.pic("art/plus-crystal.png"); width: 380; height: 380; x: 210; y: -60; sourceSize: Qt.size(760, 760) }

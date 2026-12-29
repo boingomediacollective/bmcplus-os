@@ -29,7 +29,10 @@ Parts {
         }
     }
 
+    readonly property bool guarded: !Shell.inside
+    onGuardedChanged: if (started) Desk.guard(guarded)
     function begin() {
+        Desk.guard(guarded)
         Sys.ready()
         Desk.titleBars(Shell.look)
         
@@ -165,6 +168,8 @@ Parts {
             else if (name === "dimmer") Sys.brightness = Sys.brightness - .08
             else if (!Shell.inside) return
             else if (name === "menu" || name === "power") Shell.toggle("menu")
+            else if (name === "all-windows") Desk.overview()
+            else if (name === "show-desktop") Desk.showDesktop()
             else if (name === "search") Shell.toggle("find")
             else if (name === "notifications") Shell.toggle("notes")
             else if (name === "lock") Shell.lock()

@@ -24,6 +24,8 @@ public:
     Q_INVOKABLE void blur(QWindow *window, qreal x, qreal y, qreal w, qreal h, qreal radius);
     Q_INVOKABLE void windowIcon(QWindow *window, const QString &file);
     Q_INVOKABLE void lockAfter(int minutes);
+    // While locked or in setup, no shortcut or swipe may show or switch windows behind the cover.
+    Q_INVOKABLE void guard(bool on);
     Q_INVOKABLE void showDesktop();
     Q_INVOKABLE void overview();
     Q_INVOKABLE QVariant touchpad(const QString &property) const;

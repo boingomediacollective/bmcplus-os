@@ -96,6 +96,16 @@ void Desk::lockAfter(int minutes)
     m_idleId = minutes > 0 ? KIdleTime::instance()->addIdleTimeout(minutes * 60 * 1000) : -1;
 }
 
+void Desk::guard(bool on)
+{
+    auto block = QDBusMessage::createMethodCall(u"org.kde.kglobalaccel"_s, u"/kglobalaccel"_s, u"org.kde.KGlobalAccel"_s, u"blockGlobalShortcuts"_s);
+    block << on;
+    QDBusConnection::sessionBus().asyncCall(block);
+    auto m = kwinCall(u"/Effects"_s, u"org.kde.kwin.Effects"_s, on ? u"unloadEffect"_s : u"loadEffect"_s);
+    m << u"overview"_s;
+    QDBusConnection::sessionBus().asyncCall(m);
+}
+
 void Desk::showDesktop()
 {
     auto m = QDBusMessage::createMethodCall(u"org.kde.kglobalaccel"_s, u"/component/kwin"_s,
