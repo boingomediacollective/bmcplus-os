@@ -6,6 +6,7 @@ Item {
     property string app
     property int size: 50
     property bool bare: false
+    property string pic: Shell.app(app)?.icon ?? ""     // an added app's own icon
     readonly property bool ours: ["hub", "files", "toolbox", "settings", "shared", "trash", "text", "photos", "player", "calc", "terminal", "recorder"].includes(app)
     width: size; height: size
     Rectangle {
@@ -21,7 +22,7 @@ Item {
         anchors.centerIn: parent
         width: a.ours && !a.bare ? a.size * .86 : a.size; height: width
         sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(width * Screen.devicePixelRatio))
-        source: a.app ? Theme.pic("icons/" + a.app + ".png") : ""
+        source: a.pic ? a.pic : a.app ? Theme.pic("icons/" + a.app + ".png") : ""
         smooth: true
     }
 }
