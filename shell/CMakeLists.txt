@@ -46,7 +46,9 @@ qt_add_qml_module(bmc-shell URI BMC VERSION 1.0 RESOURCE_PREFIX /qt/qml QML_FILE
 target_link_libraries(bmc-shell PRIVATE bmccore Qt6::QuickControls2 LayerShellQt::Interface)
 install(TARGETS bmc-shell DESTINATION ${CMAKE_INSTALL_BINDIR})
 
+find_package(PkgConfig REQUIRED)
 add_subdirectory(decoration)
+add_subdirectory(apps)
 
 enable_testing()
 # Each tests/test_NAME.cpp is its own test program.

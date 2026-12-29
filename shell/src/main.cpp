@@ -10,7 +10,9 @@
 #include "network.h"
 #include "programs.h"
 #include "session.h"
+#include "share.h"
 #include "system.h"
+#include "toolbox.h"
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -68,10 +70,14 @@ int main(int argc, char **argv)
     std::optional<Session> session;
     std::optional<Network> network;
     std::optional<Drives> drives;
+    std::optional<Toolbox> toolbox;
+    std::optional<Share> share;
     if (!greeting) {
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Net", &network.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Toolbox", &toolbox.emplace(&programs));
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Share", &share.emplace(&programs));
     }
     qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");
 

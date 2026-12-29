@@ -37,6 +37,7 @@ public:
     Q_INVOKABLE void save(const QString &key, const QVariant &value);
     Q_INVOKABLE QVariant load(const QString &key, const QVariant &fallback) const;
     Q_INVOKABLE void titleBars(const QString &look);
+    Q_INVOKABLE void windowMotion(double pace);                       // 0 none, 1 as KWin made it
 
 public Q_SLOTS:
     Q_SCRIPTABLE void toggleMenu() { Q_EMIT action(QStringLiteral("menu")); }

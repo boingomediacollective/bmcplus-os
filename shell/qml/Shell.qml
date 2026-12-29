@@ -20,6 +20,14 @@ QtObject {
     property string wall: Desk.load("wall", "dark")
     property string highlight: Desk.load("highlight", "blue")
     property bool moving: Desk.load("moving", true)
+    property string motion: Desk.load("motion", "")           // off, quick or smooth; nothing follows the look
+    property bool dockGrows: Desk.load("dockGrows", true)
+    property bool gaming: Desk.load("gaming", false)          // game launchers show up in the Toolbox
+    property string toolboxPage: "get"
+    readonly property var powerWords: ({ auto: "Quick when plugged in, and easier on the battery when not.", edit: "Quicker response while you work.", render: "Full speed until you change it back.", live: "Full speed, with the background held still.", quiet: "Cooler, quieter and easier on the battery." })
+    onMotionChanged: { Desk.save("motion", motion); Desk.windowMotion(Theme.pace) }
+    onDockGrowsChanged: Desk.save("dockGrows", dockGrows)
+    onGamingChanged: Desk.save("gaming", gaming)
     property bool dockLeft: Desk.load("dockLeft", false)
     property int dockSize: Desk.load("dockSize", 100)
     property bool dockHides: Desk.load("dockHides", true)
@@ -38,7 +46,7 @@ QtObject {
     property string note: Desk.load("note", "")
 
     onLookChanged: { Desk.save("look", look); Desk.titleBars(look) }
-    onEffectsChanged: Desk.save("effects", effects)
+    onEffectsChanged: { Desk.save("effects", effects); Desk.windowMotion(Theme.pace) }
     onWallChanged: Desk.save("wall", wall)
     onHighlightChanged: Desk.save("highlight", highlight)
     onMovingChanged: Desk.save("moving", moving)
@@ -58,10 +66,10 @@ QtObject {
 
     // `page` is the app's own file, such as "HubApp.qml", and `size` its window: [width, height, least width].
     // `later` says plainly what a not-yet-built app will do and when it comes.
-    readonly property var apps: [
+    readonly property var ownApps: [
         { id: "hub", name: "BMC Hub", group: 0, later: "Runs bmcplus.tv from your desktop: uploads, lives, scripts and shows.", when: "Arrives in stage 4" },
         { id: "files", name: "Files", group: 0 },
-        { id: "toolbox", name: "BMC+ Toolbox", group: 0, later: "Installs apps and controls power and motion.", when: "Arrives in stage 5" },
+        { id: "toolbox", name: "BMC+ Toolbox", group: 0, page: "ToolboxApp.qml", size: [960, 640, 700] },
         { id: "settings", name: "Settings", group: 0 },
         { id: "brave", name: "Brave", group: 1, later: "Your web browser. It isn’t in this version.", when: "Arrives in the next version" },
         { id: "obs", name: "OBS Studio", group: 1, later: "Records and goes live, linked to BMC Hub.", when: "Arrives with stage 4" },
@@ -71,6 +79,14 @@ QtObject {
         { id: "calc", name: "Calculator", group: 2 }, { id: "recorder", name: "Recorder", group: 2 }, { id: "terminal", name: "Terminal", group: 2, later: "The command line.", when: "It isn’t in this version" },
         { id: "shared", name: "BMC Shared", group: 3, later: "The folder you both share, on the drive at home.", when: "Arrives in stage 3" },
         { id: "trash", name: "Trash", group: 9 }]
+    // Apps people add keep their own icon. One that already has a place, like Photoshop, takes it.
+    readonly property var apps: ownApps.filter(a => a.group < 2)
+        .concat(Programs.installed.filter(a => !ownApps.some(o => o.id === a.id)).map(a => ({ id: a.id, name: a.name, group: 1, icon: a.icon })))
+        .concat(ownApps.filter(a => a.group > 1))
+    property Connections arrivals: Connections {
+        target: Programs
+        function onArrived(id, name) { if (!shell.docked.includes(id)) shell.docked = shell.docked.concat([id]); shell.notify("check", name, "It’s installed, and in your dock.", [{ name: "Open", go: () => shell.open(id) }]) }
+    }
     property var docked: Desk.load("docked", ["hub", "files", "toolbox", "settings", "brave", "obs", "photoshop", "shared"])
     onDockedChanged: Desk.save("docked", docked)
 
@@ -114,7 +130,7 @@ QtObject {
         pane = ""
         if (id === "recorder") { pane = "record"; return }
         if (Programs.has(id)) { Programs.show(id); return }
-        if (page) settingsPage = page
+        if (page) id === "toolbox" ? toolboxPage = page : settingsPage = page
         openWith(id, "")
     }
     // Each app has one window; the text editor gets one for every file.

@@ -1,0 +1,64 @@
+import QtQuick
+import BMC.System
+import "catalog.js" as Catalog
+Column {
+    id: y
+    property var box
+    readonly property var apps: Programs.installed.filter(a => a.main)
+    readonly property var job: Toolbox.jobs["update"] ?? null
+    readonly property var layer: typeof Windows === "undefined" ? null : Windows
+    property string said
+    Connections { target: Toolbox; function onUpdated(any) { y.said = any ? "Your apps are up to date now." : "Everything is already up to date." } }
+
+    Item {
+        width: parent.width; height: 36
+        T { text: "Your apps"; font.pixelSize: 24; font.weight: Font.DemiBold; font.letterSpacing: -.5; anchors.verticalCenter: parent.verticalCenter }
+        Btn {
+            visible: y.apps.some(a => a.flatpak); anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            readonly property bool busy: y.job && y.job.state !== "failed"
+            label: busy ? (y.job.part ? "Updating, " + Math.round(y.job.part * 100) + "%" : "Checking…") : "Update all"
+            onClicked: { y.said = ""; busy ? Toolbox.stop("update") : Toolbox.update() }
+        }
+    }
+    T { visible: text !== ""; topPadding: 8; width: parent.width; wrapMode: Text.WordWrap; quiet: y.job?.state !== "failed"; color: y.job?.state === "failed" ? Theme.error : Theme.quiet; text: y.job?.state === "failed" ? Catalog.trouble(y.job, Toolbox.room) : y.said }
+    Item { width: 1; height: 12 }
+    Column {
+        visible: y.apps.length === 0; spacing: 12; width: parent.width
+        T { quiet: true; width: parent.width; wrapMode: Text.WordWrap; text: "Apps you add show up here, where you can update or remove them. bmcOS starts without any extras." }
+        Btn { main: true; label: "Get apps"; onClicked: y.box.go("get") }
+    }
+    Repeater {
+        model: y.apps
+        Item {
+            id: r
+            required property var modelData
+            required property int index
+            readonly property string jobId: modelData.flatpak || modelData.file
+            readonly property var job: Toolbox.jobs[jobId] ?? null
+            readonly property bool going: job?.state === "removing"
+            width: y.width; height: 62; opacity: going ? .5 : 1
+            Rectangle { visible: r.index > 0; width: parent.width; height: 1; color: Theme.fill2 }
+            AppIcon { app: r.modelData.id; size: 38; anchors.verticalCenter: parent.verticalCenter }
+            Column {
+                x: 52; width: parent.width - x - acts.width - 14; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                T { text: r.modelData.name; font.pixelSize: 15; font.weight: Font.DemiBold; width: parent.width; elide: Text.ElideRight }
+                T { quiet: true; font.pixelSize: 13; text: r.going ? "Removing…" : r.job?.state === "failed" ? "It couldn’t be removed. Close it and try again." : r.modelData.windows ? "Windows program" : Toolbox.sizes[r.modelData.flatpak] ? Catalog.size(Toolbox.sizes[r.modelData.flatpak]) : "" }
+            }
+            Row {
+                id: acts
+                visible: !r.going; spacing: 8; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                Btn { label: "Open"; Accessible.name: "Open " + r.modelData.name; onClicked: Shell.open(r.modelData.id) }
+                Btn {
+                    visible: r.modelData.flatpak !== "" || (r.modelData.windows !== "" && y.layer !== null)
+                    label: "Remove"; Accessible.name: "Remove " + r.modelData.name
+                    onClicked: {
+                        const m = r.modelData
+                        y.box.asking = { title: "Remove " + m.name + "?", yes: "Remove",
+                            body: m.windows ? "The program and everything it kept in its own space go away." : "The app goes away. Files you made with it stay, and so do its settings in case you want it back.",
+                            go: () => m.windows ? y.layer.remove(m.file) : Toolbox.remove(m.flatpak) }
+                    }
+                }
+            }
+        }
+    }
+}
