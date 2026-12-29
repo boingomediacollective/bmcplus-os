@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Exec=foot
+Icon=/usr/share/bmcplus/icons/terminal.png
+StartupWMClass=foot
+Categories=System;TerminalEmulator;

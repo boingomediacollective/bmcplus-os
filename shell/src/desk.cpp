@@ -34,6 +34,7 @@ Desk::Desk(QObject *parent) : QObject(parent)
     auto bus = QDBusConnection::sessionBus();
     bus.registerService(u"tv.bmcplus.Shell"_s);
     bus.registerObject(u"/Shell"_s, this, QDBusConnection::ExportScriptableSlots);
+    shortcut(u"menu"_s, tr("BMC+ menu"), {QKeySequence(Qt::META)});
     shortcut(u"lock"_s, tr("Lock"), {Qt::META | Qt::Key_L});
     shortcut(u"search"_s, tr("Search"), {Qt::META | Qt::Key_S, Qt::META | Qt::Key_Q});
     shortcut(u"settings"_s, tr("Settings"), {Qt::META | Qt::Key_I});

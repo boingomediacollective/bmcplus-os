@@ -36,6 +36,3 @@ BorderlessMaximizedWindows=false
 
 [Xwayland]
 Scale=1.25
-
-[ModifierOnlyShortcuts]
-Meta=tv.bmcplus.Shell,/Shell,tv.bmcplus.Shell,toggleMenu

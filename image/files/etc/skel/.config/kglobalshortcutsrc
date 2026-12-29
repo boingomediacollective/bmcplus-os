@@ -2,3 +2,7 @@
 Overview=Meta+Tab,Meta+W,Toggle Overview
 Walk Through Windows=Alt+Tab,Meta+Tab\tAlt+Tab,Walk Through Windows
 Walk Through Windows (Reverse)=Alt+Shift+Tab,Meta+Shift+Tab\tAlt+Shift+Tab,Walk Through Windows (Reverse)
+Window Maximize=Meta+Up,Meta+PgUp,Maximize Window
+Window Quick Tile Top=none,Meta+Up,Quick Tile Window to the Top
+Window Minimize=Meta+Down,Meta+PgDown,Minimize Window
+Window Quick Tile Bottom=none,Meta+Down,Quick Tile Window to the Bottom

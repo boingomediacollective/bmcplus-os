@@ -55,6 +55,22 @@ key esc
 key meta-d
 wait 2
 shot show-desktop
+key meta-d
+wait 2
+key meta-down
+wait 2
+shot minimized
 click 995 1020
 wait 15
 shot brave
+key ctrl-l
+type brave://policy
+key ret
+wait 5
+shot brave-policy
+key meta-up
+wait 3
+shot brave-big
+click 45 22
+wait 2
+shot menu

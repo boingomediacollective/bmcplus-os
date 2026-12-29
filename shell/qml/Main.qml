@@ -18,7 +18,7 @@ Parts {
             screen: modelData
             width: modelData.width; height: modelData.height
             visible: true; color: "black"; title: "Background"
-            LayerShell.Window.scope: "bmc-background"
+            LayerShell.Window.scope: "desktop"
             LayerShell.Window.layer: LayerShell.Window.LayerBackground
             LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
             LayerShell.Window.exclusionZone: -1
@@ -45,7 +45,7 @@ Parts {
         id: bar
         visible: Shell.inside; color: "transparent"; title: "Top bar"
         width: Screen.width - 28; height: 46
-        LayerShell.Window.scope: "bmc-bar"
+        LayerShell.Window.scope: "dock"
         LayerShell.Window.layer: LayerShell.Window.LayerTop
         LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
         LayerShell.Window.margins.left: Shell.filled ? 0 : 14
@@ -67,7 +67,7 @@ Parts {
         readonly property int extra: 46
         width: Shell.dockLeft ? (gone >= 1 ? 3 : face.width + 12 + 180) : Math.max(face.width + 40, 260)
         height: Shell.dockLeft ? face.height + 40 : (gone >= 1 ? 3 : face.height + 12 + extra)
-        LayerShell.Window.scope: "bmc-dock"
+        LayerShell.Window.scope: "dock"
         LayerShell.Window.layer: LayerShell.Window.LayerTop
         LayerShell.Window.anchors: Shell.dockLeft ? LayerShell.Window.AnchorLeft : LayerShell.Window.AnchorBottom
         LayerShell.Window.exclusionZone: Shell.filled || Shell.dockHides ? 0 : (Shell.dockLeft ? face.width : face.height) + 18
@@ -91,7 +91,7 @@ Parts {
         id: over_
         visible: Shell.inside && Shell.pane !== ""; color: "transparent"; title: "Panel"
         width: Screen.width; height: Screen.height
-        LayerShell.Window.scope: "bmc-panel"
+        LayerShell.Window.scope: "dock"
         LayerShell.Window.layer: LayerShell.Window.LayerOverlay
         LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
         LayerShell.Window.exclusionZone: -1
@@ -103,7 +103,7 @@ Parts {
         id: pop
         visible: Shell.inside && toast.open; color: "transparent"; title: "Notification"
         width: 344; height: toast.height + 4
-        LayerShell.Window.scope: "bmc-toast"
+        LayerShell.Window.scope: "dock"
         LayerShell.Window.layer: LayerShell.Window.LayerOverlay
         LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorRight
         LayerShell.Window.margins.top: 12
@@ -129,7 +129,7 @@ Parts {
         id: cover
         visible: !Shell.inside || curtain.opacity > 0; color: "transparent"; title: "bmcOS"
         width: Screen.width; height: Screen.height
-        LayerShell.Window.scope: "bmc-cover"
+        LayerShell.Window.scope: "dock"
         LayerShell.Window.layer: LayerShell.Window.LayerOverlay
         LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
         LayerShell.Window.exclusionZone: -1
@@ -217,7 +217,7 @@ Parts {
         property string picture
         visible: picture !== "" && Shell.inside; color: "black"; title: "Screenshot"
         width: Screen.width; height: Screen.height
-        LayerShell.Window.scope: "bmc-shot"
+        LayerShell.Window.scope: "dock"
         LayerShell.Window.layer: LayerShell.Window.LayerOverlay
         LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
         LayerShell.Window.exclusionZone: -1
