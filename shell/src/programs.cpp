@@ -17,7 +17,7 @@ struct Program {
 const QHash<QString, Program> &known()
 {
     static const QHash<QString, Program> k{
-        {u"brave"_s, {u"brave-browser"_s, {uu"--password-store=basic"_s, u"--no-first-run"_s, u"--no-default-browser-check"_s}}},
+        {u"brave"_s, {u"brave-browser"_s, {u"--ozone-platform=wayland"_s, u"--password-store=basic"_s, u"--no-first-run"_s, u"--no-default-browser-check"_s}}},
         {u"terminal"_s, {u"foot"_s, {}}},
     };
     return k;
