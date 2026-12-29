@@ -1,6 +1,7 @@
 #include "CDeviceOpen.h"
 
 #include <Security/Authorization.h>
+#include <Security/AuthorizationTags.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <spawn.h>
