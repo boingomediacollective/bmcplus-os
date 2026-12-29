@@ -10,7 +10,7 @@ public struct ImageManifest: Codable, Equatable, Sendable {
     public var sha256: String
 }
 
-/// A BMC+ OS image that is ready to copy onto a stick.
+/// A bmcOS image that is ready to copy onto a stick.
 public struct OSImage: Equatable, Sendable {
     public var url: URL
     public var size: UInt64
@@ -25,7 +25,7 @@ public struct OSImage: Equatable, Sendable {
         self.sha256 = sha256
     }
 
-    public var title: String { version.map { "BMC+ OS \($0)" } ?? url.lastPathComponent }
+    public var title: String { version.map { "bmcOS \($0)" } ?? url.lastPathComponent }
 
     /// Reads the image's details and checks that it could start a laptop.
     public static func open(_ url: URL) throws -> OSImage {
@@ -50,9 +50,12 @@ public struct OSImage: Equatable, Sendable {
         guard let resources,
               let files = try? FileManager.default.contentsOfDirectory(at: resources, includingPropertiesForKeys: nil)
         else { return nil }
-        let images = files.filter { $0.lastPathComponent.hasPrefix("bmcplus-os-") && ["img", "iso"].contains($0.pathExtension) }
+        let images = files.filter { isImageName($0.lastPathComponent) && ["img", "iso"].contains($0.pathExtension) }
         return images.compactMap { try? open($0) }.first { $0.sha256 != nil }
     }
+
+    /// The OS was first called BMC+ OS, so both file names are accepted.
+    static func isImageName(_ name: String) -> Bool { name.hasPrefix("bmcos-") || name.hasPrefix("bmcplus-os-") }
 
     /// A disk image that starts from USB has a partition table in its first
     /// sectors. A plain disc image has zeros there and would not start.

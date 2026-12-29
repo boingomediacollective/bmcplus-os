@@ -78,10 +78,10 @@ final class ImageAndWriterTests: XCTestCase {
 
     @discardableResult
     private func makeImage(_ data: Data, sha: String? = nil, manifest: Bool = true) throws -> URL {
-        let url = folder.appendingPathComponent("bmcplus-os-0.1.0-x86_64.img")
+        let url = folder.appendingPathComponent("bmcos-0.1.0-x86_64.img")
         try data.write(to: url)
         if manifest {
-            let info = ImageManifest(name: "BMC+ OS", version: "0.1.0", file: url.lastPathComponent,
+            let info = ImageManifest(name: "bmcOS", version: "0.1.0", file: url.lastPathComponent,
                                      size: UInt64(data.count), sha256: sha ?? SHA256.hash(data: data).hex)
             try JSONEncoder().encode(info).write(to: url.deletingPathExtension().appendingPathExtension("json"))
         }
@@ -100,6 +100,12 @@ final class ImageAndWriterTests: XCTestCase {
         XCTAssertEqual(image.version, "0.1.0")
         XCTAssertNotNil(image.sha256)
         XCTAssertEqual(OSImage.bundled(in: folder)?.version, "0.1.0")
+    }
+
+    func testBothImageNamesAreAccepted() {
+        XCTAssertTrue(OSImage.isImageName("bmcos-0.1.0-x86_64.img"))
+        XCTAssertTrue(OSImage.isImageName("bmcplus-os-0.1.0-x86_64.img"))
+        XCTAssertFalse(OSImage.isImageName("windows.iso"))
     }
 
     func testImageWithoutManifestIsNeverUsedAsTheBundledOne() throws {

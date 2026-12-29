@@ -70,7 +70,7 @@ public final class AppModel: ObservableObject {
 
     func chooseImage() {
         let panel = NSOpenPanel()
-        panel.message = "Choose the BMC+ OS file"
+        panel.message = "Choose the bmcOS file"
         panel.prompt = "Choose"
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
@@ -100,7 +100,7 @@ public final class AppModel: ObservableObject {
         Task {
             // The Mac must not fall asleep in the middle of a copy.
             let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled],
-                                                                 reason: "Writing BMC+ OS to a USB stick")
+                                                                 reason: "Writing bmcOS to a USB stick")
             defer { ProcessInfo.processInfo.endActivity(activity) }
             do {
                 let ejected = try await StickMaker(watcher: watcher).make(disk, from: image, cancel: flag) { progress in

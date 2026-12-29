@@ -7,7 +7,7 @@ WORK="$(mktemp -d)"
 swift build --product usbmaker-selftest
 TOOL="$(swift build --show-bin-path)/usbmaker-selftest"
 
-# The OS image: MBR with one FAT32 partition, the same layout BMC+ OS uses.
+# The OS image: MBR with one FAT32 partition, the same layout bmcOS uses.
 hdiutil create -quiet -size 96m -layout MBRSPUD -fs "MS-DOS FAT32" -volname BMCPLUS -type UDIF "$WORK/src.dmg"
 hdiutil convert -quiet "$WORK/src.dmg" -format UDTO -o "$WORK/src.cdr"
 IMG="$WORK/bmcplus-os-0.0.1-x86_64.img"
@@ -15,7 +15,7 @@ mv "$WORK/src.cdr" "$IMG"
 python3 - "$IMG" <<'PY'
 import hashlib, json, os, sys
 p = sys.argv[1]
-json.dump({"name": "BMC+ OS", "version": "0.0.1", "file": os.path.basename(p), "size": os.path.getsize(p),
+json.dump({"name": "bmcOS", "version": "0.0.1", "file": os.path.basename(p), "size": os.path.getsize(p),
            "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()}, open(p[:-4] + ".json", "w"))
 PY
 

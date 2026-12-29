@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds "BMC+ USB Maker.app" and its DMG. Run on a Mac with Xcode.
-#   scripts/build-app.sh [folder holding bmcplus-os-*.img and .json]
+#   scripts/build-app.sh [folder holding bmcos-*.img and .json]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,8 +25,9 @@ iconutil -c icns "$OUT/icon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/*.ttf Resources/Geist-LICENSE.txt Resources/logo.png Resources/wall.jpg "$APP/Contents/Resources/"
 
 if [ -n "$IMAGE_DIR" ]; then
-  manifests=("$IMAGE_DIR"/bmcplus-os-*.json)
-  [ "${#manifests[@]}" -eq 1 ] && [ -f "${manifests[0]}" ] || { echo "Need exactly one bmcplus-os-*.json in $IMAGE_DIR"; exit 1; }
+  shopt -s nullglob
+  manifests=("$IMAGE_DIR"/bmcos-*.json "$IMAGE_DIR"/bmcplus-os-*.json)
+  [ "${#manifests[@]}" -eq 1 ] && [ -f "${manifests[0]}" ] || { echo "Need exactly one bmcos-*.json in $IMAGE_DIR"; exit 1; }
   read -r file sha < <(python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); print(m["file"], m["sha256"])' "${manifests[0]}")
   [ "$file" = "$(basename "$file")" ] || { echo "Bad file name in manifest"; exit 1; }
   echo "$sha  $IMAGE_DIR/$file" | shasum -a 256 -c -

@@ -39,7 +39,7 @@ public final class StickMaker {
         do {
             // 3. macOS asks for the password, for this one device.
             let path = chosen.rawDevicePath
-            let prompt = "BMC+ USB Maker will erase \(chosen.name) (\(ByteText.size(chosen.size))) and write BMC+ OS to it."
+            let prompt = "BMC+ USB Maker will erase \(chosen.name) (\(ByteText.size(chosen.size))) and write bmcOS to it."
             fd = try await Self.background {
                 switch bmc_open_device(path, prompt) {
                 case let fd where fd >= 0: return fd

@@ -1,6 +1,6 @@
 # BMC+ USB Maker
 
-A Mac app that erases one USB stick and writes BMC+ OS to it. It ships as a DMG, for macOS 13 and later, on Apple and Intel Macs.
+A Mac app that erases one USB stick and writes bmcOS to it. It ships as a DMG, for macOS 13 and later, on Apple and Intel Macs.
 
 ## How it works
 
@@ -12,10 +12,10 @@ A Mac app that erases one USB stick and writes BMC+ OS to it. It ships as a DMG,
 
 ## The OS image
 
-A raw disk image named `bmcplus-os-<version>-x86_64.img`, with a `.json` of the same name beside it:
+A raw disk image named `bmcos-<version>-x86_64.img` (the older `bmcplus-os-` prefix works too), with a `.json` of the same name beside it:
 
 ```json
-{"name": "BMC+ OS", "version": "0.1.0", "file": "bmcplus-os-0.1.0-x86_64.img", "size": 123, "sha256": "..."}
+{"name": "bmcOS", "version": "0.1.0", "file": "bmcos-0.1.0-x86_64.img", "size": 123, "sha256": "..."}
 ```
 
 Pack it inside the app with `scripts/build-app.sh <folder>`, or run the "USB maker" workflow with the tag of a release that holds both files. An app built without an image asks for the file.

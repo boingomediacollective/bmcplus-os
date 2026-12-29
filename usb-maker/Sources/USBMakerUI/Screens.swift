@@ -87,7 +87,7 @@ private struct ChooseScreen: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        Heading(title: "Make a BMC+ OS stick",
+        Heading(title: "Make a bmcOS stick",
                 text: "Choose the USB stick to use. Everything on it will be erased.")
         Group {
             if model.rows.isEmpty { empty } else { list }
@@ -122,7 +122,7 @@ private struct ChooseScreen: View {
     private var imageLine: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text(model.image.map { "\($0.title), \(ByteText.size($0.size))" } ?? "This app needs the BMC+ OS file")
+                Text(model.image.map { "\($0.title), \(ByteText.size($0.size))" } ?? "This app needs the bmcOS file")
                     .font(Theme.font(13)).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle)
                 Spacer()
                 Button(model.image == nil ? "Choose file" : "Use another file") { model.chooseImage() }
@@ -187,7 +187,7 @@ private struct ConfirmScreen: View {
             Fact(name: "Stick", value: disk.name)
             Fact(name: "Size", value: ByteText.size(disk.size))
             Fact(name: "On it now", value: disk.volumes.isEmpty ? "No named volumes" : disk.volumes.joined(separator: ", "))
-            Fact(name: "Will become", value: model.image?.title ?? "BMC+ OS")
+            Fact(name: "Will become", value: model.image?.title ?? "bmcOS")
         }
         .padding(.top, 22)
         Text("macOS asks for your Mac password next. It unlocks this stick only.")
@@ -209,7 +209,7 @@ private struct WorkingScreen: View {
     let progress: WriteProgress?
 
     private let steps: [(WriteProgress.Phase, String)] = [
-        (.checking, "Check the BMC+ OS file"), (.writing, "Write it to the stick"), (.verifying, "Read it back and compare"),
+        (.checking, "Check the bmcOS file"), (.writing, "Write it to the stick"), (.verifying, "Read it back and compare"),
     ]
 
     var body: some View {
@@ -237,7 +237,7 @@ private struct WorkingScreen: View {
     private var title: String {
         switch progress?.phase {
         case nil, .checking: return "Checking the file"
-        case .writing: return "Writing BMC+ OS"
+        case .writing: return "Writing bmcOS"
         case .verifying: return "Checking the stick"
         }
     }
@@ -279,7 +279,7 @@ private struct DoneScreen: View {
     }
 
     var body: some View {
-        Heading(title: "Your stick is ready", text: "It was read back and matches BMC+ OS exactly.")
+        Heading(title: "Your stick is ready", text: "It was read back and matches bmcOS exactly.")
         VStack(alignment: .leading, spacing: 16) {
             ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .firstTextBaseline, spacing: 14) {

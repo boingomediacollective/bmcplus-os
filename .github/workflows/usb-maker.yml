@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       os_release:
-        description: "Release tag holding the BMC+ OS image to pack inside the app (empty for none)"
+        description: "Release tag holding the bmcOS image to pack inside the app (empty for none)"
         required: false
 
 concurrency:
@@ -51,12 +51,12 @@ jobs:
           mkdir -p shots
           swift run usbmaker-snapshots Resources shots
 
-      - name: Get the BMC+ OS image
+      - name: Get the bmcOS image
         if: inputs.os_release != ''
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.os_release }}
-        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'bmcplus-os-*' --dir os-image
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'bmcos-*' --pattern 'bmcplus-os-*' --dir os-image
 
       - name: Build the app and DMG
         env:
@@ -97,5 +97,5 @@ jobs:
           (cd shots && zip -q ../screens.zip *.png)
           gh release view usb-maker-preview >/dev/null 2>&1 || gh release create usb-maker-preview --prerelease \
             --target "$GITHUB_SHA" --title "BMC+ USB Maker (preview)" \
-            --notes "Mac app that writes BMC+ OS to a USB stick. Download the .dmg file."
+            --notes "Mac app that writes bmcOS to a USB stick. Download the .dmg file."
           gh release upload usb-maker-preview --clobber build/*.dmg build/*.sha256 screens.zip

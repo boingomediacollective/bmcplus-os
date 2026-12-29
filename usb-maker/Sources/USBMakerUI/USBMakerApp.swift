@@ -28,7 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard model.isWorking else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = "Stop making the stick?"
-        alert.informativeText = "If writing has started, the stick won't start BMC+ OS until you write it again."
+        alert.informativeText = "If writing has started, the stick won't start bmcOS until you write it again."
         alert.addButton(withTitle: "Keep going")
         alert.addButton(withTitle: "Stop and quit")
         guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }

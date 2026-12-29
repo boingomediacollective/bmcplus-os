@@ -2,7 +2,7 @@ import AppKit
 import CoreText
 import SwiftUI
 
-/// The BMC+ OS look, taken from the design board.
+/// The bmcOS look, taken from the design board.
 public enum Theme {
     static let ink = Color(red: 0.957, green: 0.965, blue: 0.980)
     static let quiet = Color(red: 0.675, green: 0.710, blue: 0.773)
