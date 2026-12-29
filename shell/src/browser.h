@@ -2,6 +2,7 @@
 #include <QFileSystemWatcher>
 #include <QObject>
 #include <QTimer>
+#include <QUrl>
 #include <QVariant>
 #include <atomic>
 #include <functional>
@@ -50,9 +51,12 @@ public:
     Q_INVOKABLE QString rename(const QString &path, const QString &name);
     Q_INVOKABLE void hold(const QStringList &paths, bool move);   // copy or cut
     Q_INVOKABLE void paste();
+    // Files dropped on a folder. Ours move, unless copy is asked for; anyone else's are copied.
+    Q_INVOKABLE bool bring(const QList<QUrl> &files, const QString &to, bool copy, bool ours);
     Q_INVOKABLE void stop();
     Q_INVOKABLE void remove(const QStringList &paths);            // for good; the trash is in Files
 
+    static bool fixed(const QString &path, const QString &home);   // Documents and the like, which stay put
     static QString kind(const QString &name, bool folder);
 
 Q_SIGNALS:
@@ -65,6 +69,7 @@ Q_SIGNALS:
 private:
     struct Work;
     void show(const QString &path);
+    bool carry(const QStringList &paths, const QString &to, bool move);
     void refresh();
     void start(const QString &doing, std::function<QString(std::atomic_bool &)> job);
     void say(const QString &problem);

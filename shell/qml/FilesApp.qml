@@ -35,11 +35,15 @@ FocusScope {
     function drop(paths) {   // to the trash; other drives have none, so ask first
         if (!paths.length) return
         if (away) { sure = paths; return }
-        let worked = 0
-        for (const p of paths) if (Files.moveToTrash(p)) worked++
-        if (worked) Audio.play("trash")
-        if (worked < paths.length) Shell.notify("info", "Files", "Something couldn’t be moved to the trash.")
+        Shell.bin(paths)
     }
+    function lift(cell, item, at) {
+        if (editing) return
+        if (!picked.includes(item.path)) { picked = [item.path]; anchor = item.path }
+        menu.visible = false
+        lifter.start(cell, at, picked)
+    }
+    Lift { id: lifter }
     function rename() { if (picked.length === 1) editing = picked[0] }
     function fresh() { const p = b.newFolder(); if (p) { picked = [p]; editing = p } }
     function step(n) {
@@ -102,6 +106,7 @@ FocusScope {
                     Press {
                         label: cr.modelData.name; width: ct.implicitWidth + 14; height: 28; onClicked: b.go(cr.modelData.path)
                         Rectangle { anchors.fill: parent; radius: 6; color: parent.hovered ? Theme.fill2 : "transparent" }
+                        Spot { radius: 6; to: cr.modelData.path }
                         T { id: ct; text: cr.modelData.name; anchors.centerIn: parent; font.weight: cr.index === b.crumbs.length - 1 ? Font.DemiBold : Font.Normal }
                     }
                 }
@@ -136,16 +141,19 @@ FocusScope {
                 id: pl
                 property string icon
                 property bool here: false
+                property string to
+                property var act
                 width: places.width; height: 34; ringInside: true
                 Rectangle { anchors.fill: parent; radius: 7; color: pl.here ? Theme.on : pl.hovered ? Theme.fill2 : "transparent" }
+                Spot { radius: 7; enabled: pl.to !== "" || pl.act !== undefined; to: pl.to; act: pl.act }
                 Glyph { name: pl.icon; size: 16; x: 10; color: pl.here ? Theme.pickInk : Theme.ink; anchors.verticalCenter: parent.verticalCenter }
                 T { x: 36; width: parent.width - 60; text: pl.label; elide: Text.ElideRight; font.weight: pl.here ? Font.DemiBold : Font.Normal; color: pl.here ? Theme.pickInk : Theme.ink; anchors.verticalCenter: parent.verticalCenter }
             }
             Repeater {
                 model: [["Home", "home", ""], ["Desktop", "desktop", "/Desktop"], ["Documents", "lines", "/Documents"], ["Downloads", "down", "/Downloads"], ["Music", "music", "/Music"], ["Pictures", "picture", "/Pictures"], ["Videos", "play", "/Videos"]]
-                Place { required property var modelData; label: modelData[0]; icon: modelData[1]; here: b.path === a.home + modelData[2]; onClicked: b.go(a.home + modelData[2]) }
+                Place { required property var modelData; label: modelData[0]; icon: modelData[1]; here: b.path === a.home + modelData[2]; to: a.home + modelData[2]; onClicked: b.go(a.home + modelData[2]) }
             }
-            Place { label: "Trash"; icon: "trash"; onClicked: Shell.open("trash") }
+            Place { label: "Trash"; icon: "trash"; act: files => Shell.bin(Files.locals(files)); onClicked: Shell.open("trash") }
             T { visible: Drives.list.length > 0; text: "Drives"; quiet: true; font.pixelSize: 13; topPadding: 14; leftPadding: 10; bottomPadding: 5 }
             Repeater {
                 model: Drives.list
@@ -153,7 +161,7 @@ FocusScope {
                     id: dr
                     required property var modelData
                     width: places.width; height: 34
-                    Place { label: dr.modelData.name; icon: "usb"; here: dr.modelData.at !== "" && b.path.startsWith(dr.modelData.at); onClicked: Drives.open(dr.modelData.id) }
+                    Place { label: dr.modelData.name; icon: "usb"; to: dr.modelData.at; here: dr.modelData.at !== "" && b.path.startsWith(dr.modelData.at); onClicked: Drives.open(dr.modelData.id) }
                     Tool { visible: dr.modelData.at !== ""; icon: "eject"; label: "Eject " + dr.modelData.name; width: 26; height: 26; anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter } onClicked: { if (b.path.startsWith(dr.modelData.at)) b.go(a.home); Drives.eject(dr.modelData.id) } }
                 }
             }
@@ -164,6 +172,7 @@ FocusScope {
     Item {
         id: main
         x: side.width + 1; y: 55; width: parent.width - x; height: parent.height - 55 - 36
+        Spot { to: b.path; radius: 0; quietly: true }
         Row {
             x: 12; y: 10; spacing: 8
             Btn { label: "New folder"; icon: "plus"; onClicked: a.fresh() }
@@ -200,6 +209,8 @@ FocusScope {
             property var item
             property alias over: hv.hovered
             anchors.fill: parent
+            Spot { enabled: parent.item.folder; to: parent.item.path }
+            DragHandler { target: null; onActiveChanged: if (active) a.lift(parent.parent, parent.item, centroid.pressPosition) }
             HoverHandler { id: hv; onHoveredChanged: if (hovered) a.hot = parent.item.path; else if (a.hot === parent.item.path) a.hot = "" }
             TapHandler { onTapped: { menu.visible = false; a.pick(parent.item, point.modifiers) } onDoubleTapped: a.open(parent.item) }
             TapHandler { acceptedButtons: Qt.RightButton; onTapped: e => { if (!a.picked.includes(parent.item.path)) a.picked = [parent.item.path]; const p = parent.mapToItem(main, e.position.x, e.position.y); menu.show(p.x, p.y) } }
@@ -207,7 +218,7 @@ FocusScope {
         GridView {
             id: grid
             readonly property int across: Math.max(1, Math.floor(width / cellWidth))
-            visible: !a.list; anchors { fill: parent; topMargin: 52; leftMargin: 10; rightMargin: 4 } clip: true; focus: true
+            visible: !a.list; anchors { fill: parent; topMargin: 52; leftMargin: 10; rightMargin: 4 } clip: true; focus: true; acceptedButtons: Qt.NoButton
             cellWidth: 116; cellHeight: 122; model: b.items; reuseItems: true
             delegate: Item {
                 id: cell
@@ -224,7 +235,7 @@ FocusScope {
         }
         ListView {
             id: rows
-            visible: a.list; anchors { fill: parent; topMargin: 52; leftMargin: 10; rightMargin: 10 } clip: true; model: b.items; reuseItems: true
+            visible: a.list; anchors { fill: parent; topMargin: 52; leftMargin: 10; rightMargin: 10 } clip: true; model: b.items; reuseItems: true; acceptedButtons: Qt.NoButton
             delegate: Item {
                 id: row
                 required property var modelData
@@ -271,9 +282,10 @@ FocusScope {
             T { visible: b.problem; text: b.problem; color: Theme.error; font.pixelSize: 13 }
         }
         Row {
-            visible: b.busy; spacing: 10; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-            T { text: b.doing; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
-            Btn { label: "Stop"; height: 26; onClicked: b.stop() }
+            readonly property var worker: b.busy ? b : Shell.mover
+            visible: worker.busy; spacing: 10; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+            T { text: parent.worker.doing; font.pixelSize: 13; anchors.verticalCenter: parent.verticalCenter }
+            Btn { label: "Stop"; height: 26; onClicked: parent.worker.stop() }
         }
     }
     Ask {

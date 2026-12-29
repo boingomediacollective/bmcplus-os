@@ -9,6 +9,7 @@
 #include <QDBusPendingCall>
 #include <QDBusReply>
 #include <QIcon>
+#include <QGuiApplication>
 #include <QUrl>
 #include <QJSValue>
 #include <QPainterPath>
@@ -106,6 +107,11 @@ void Desk::guard(bool on)
     auto m = kwinCall(u"/Effects"_s, u"org.kde.kwin.Effects"_s, on ? u"unloadEffect"_s : u"loadEffect"_s);
     m << u"overview"_s;
     QDBusConnection::sessionBus().asyncCall(m);
+}
+
+bool Desk::ctrl() const
+{
+    return QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier;
 }
 
 void Desk::overview()

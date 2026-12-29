@@ -138,6 +138,13 @@ QString Browser::kind(const QString &name, bool folder)
     return kinds.value(QFileInfo(name).suffix().toLower(), u"other"_s);
 }
 
+bool Browser::fixed(const QString &path, const QString &home)
+{
+    static const QStringList names{u"Desktop"_s, u"Documents"_s, u"Downloads"_s, u"Music"_s, u"Pictures"_s, u"Videos"_s};
+    const QFileInfo f(path);
+    return path == home || (f.path() == home && names.contains(f.fileName()));
+}
+
 QString Browser::title() const
 {
     if (m_path == m_home)
@@ -345,35 +352,70 @@ void Browser::stop()
 void Browser::paste()
 {
     const Clip clip = g_clip;
-    const QString here = m_path;
-    for (const QString &p : clip.paths)
+    if (carry(clip.paths, m_path, clip.move) && clip.move)
+        hold({}, false);
+}
+
+bool Browser::bring(const QList<QUrl> &files, const QString &to, bool copy, bool ours)
+{
+    QStringList paths;
+    for (const QUrl &u : files)
+        if (u.isLocalFile())
+            paths << QDir::cleanPath(u.toLocalFile());
+    // Letting go where it already was isn't a mistake.
+    paths.removeIf([&](const QString &p) { return p == to || (!copy && ours && QFileInfo(p).path() == to); });
+    if (paths.isEmpty())
+        return false;
+    if (ours && !copy)
+        for (const QString &p : std::as_const(paths))
+            if (fixed(p, m_home)) {
+                say(tr("%1 is one of your main folders, so it stays where it is.").arg(QFileInfo(p).fileName()));
+                return false;
+            }
+    // Another program's file is never taken away from it, and neither is one on another drive.
+    const bool move = ours && !copy && QStorageInfo(paths.first()).device() == QStorageInfo(to).device();
+    return carry(paths, to, move);
+}
+
+bool Browser::carry(const QStringList &paths, const QString &here, bool move)
+{
+    if (paths.isEmpty())
+        return false;
+    if (m_work) {
+        say(tr("Something is still being moved or copied. Try again when it’s done."));
+        return false;
+    }
+    if (!QFileInfo(here).isDir()) {
+        say(tr("That folder can’t be opened."));
+        return false;
+    }
+    for (const QString &p : paths)
         if (here == p || here.startsWith(p + u'/')) {
             say(tr("A folder can’t go inside itself."));
-            return;
+            return false;
         }
-    if (clip.move)
-        hold({}, false);
-    start(clip.move ? tr("Moving…") : tr("Copying…"), [clip, here](std::atomic_bool &stop) -> QString {
-        for (const QString &from : clip.paths) {
+    start(move ? tr("Moving…") : tr("Copying…"), [paths, here, move](std::atomic_bool &stop) -> QString {
+        for (const QString &from : paths) {
             if (stop)
                 return {};
             const QFileInfo f(from);
             if (!f.exists() && !f.isSymLink())
                 return tr("%1 isn’t there anymore.").arg(f.fileName());
-            if (clip.move && f.path() == here)
+            if (move && f.path() == here)
                 continue;
             const QString to = here + u'/' + freeName(QDir(here), f.fileName());
-            if (clip.move && ::rename(QFile::encodeName(from).constData(), QFile::encodeName(to).constData()) == 0)
+            if (move && ::rename(QFile::encodeName(from).constData(), QFile::encodeName(to).constData()) == 0)
                 continue;
             if (const QString p = copyTree(from, to, stop); !p.isEmpty() || stop) {
                 removeTree(to);
                 return p;
             }
-            if (clip.move && !removeTree(from))
+            if (move && !removeTree(from))
                 return tr("Copied %1, but couldn’t remove the original.").arg(f.fileName());
         }
         return {};
     });
+    return true;
 }
 
 void Browser::remove(const QStringList &paths)

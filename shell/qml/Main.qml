@@ -57,7 +57,7 @@ Parts {
 
     Window {
         id: dock
-        readonly property bool tuck: Shell.filled && Shell.dockHides
+        readonly property bool tuck: Shell.filled && Shell.dockHides && !face.dragging && !edge.containsDrag
         property bool peek: false
         readonly property real slide: tuck && !peek ? 1 : 0
         property real gone: slide
@@ -73,6 +73,7 @@ Parts {
         LayerShell.Window.exclusionZone: Shell.filled || Shell.dockHides ? 0 : (Shell.dockLeft ? face.width : face.height) + 18
         LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
         HoverHandler { id: over; onHoveredChanged: hovered ? (dock.peek = true) : leave.restart() }
+        DropArea { id: edge; anchors.fill: parent; keys: ["text/uri-list"]; onEntered: e => e.accepted = true; onDropped: d => d.accept(Qt.IgnoreAction) }
         Timer { id: leave; interval: 450; onTriggered: if (!over.hovered) dock.peek = false }
         DockBar {
             id: face

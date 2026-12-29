@@ -27,6 +27,7 @@ public:
     // While locked or in setup, no shortcut or swipe may show or switch windows behind the cover.
     Q_INVOKABLE void guard(bool on);
     Q_INVOKABLE void overview();
+    Q_INVOKABLE bool ctrl() const;                                    // held right now, also while dragging
     Q_INVOKABLE QVariant touchpad(const QString &property) const;
     Q_INVOKABLE void setTouchpad(const QString &property, const QVariant &value);
     Q_INVOKABLE bool hasTouchpad() const { return !touchpads().isEmpty(); }

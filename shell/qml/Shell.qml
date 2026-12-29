@@ -73,6 +73,30 @@ QtObject {
     property var docked: Desk.load("docked", ["hub", "files", "toolbox", "settings", "brave", "obs", "photoshop", "shared"])
     onDockedChanged: Desk.save("docked", docked)
 
+    // Files and folders kept in the dock.
+    property var pins: Desk.load("pins", [])
+    onPinsChanged: Desk.save("pins", pins)
+    function unpin(path) { pins = pins.filter(p => p !== path) }
+    function pin(paths) {
+        const fresh = paths.filter(p => !pins.includes(p))
+        if (!fresh.length) return
+        pins = pins.concat(fresh)
+        notify("files", "Kept in the dock", fresh.length === 1 ? fresh[0].split("/").pop() : fresh.length + " items", [{ name: "Undo", go: () => pins = pins.filter(p => !fresh.includes(p)) }])
+    }
+    function openPin(path) {
+        const kind = Files.kindAt(path)
+        if (kind) { openFile(path, kind); return }
+        unpin(path); notify("info", path.split("/").pop(), "It isn’t there anymore, so it left the dock.")
+    }
+    // Everything that is dropped goes through one mover, so closing a window never stops it halfway.
+    property Browser mover: Browser { onProblemChanged: if (problem) shell.notify("info", "Files", problem) }
+    function land(files, to, ours) { mover.bring(files, to, Desk.ctrl(), ours) }
+    function bin(paths) {
+        const done = paths.filter(p => Files.moveToTrash(p)).length
+        if (done) Audio.play("trash")
+        if (done < paths.length) notify("info", "Files", "Something couldn’t be moved to the trash.")
+    }
+
     property ListModel openApps: ListModel {}
     property ListModel notices: ListModel {}
     property bool unseen: false

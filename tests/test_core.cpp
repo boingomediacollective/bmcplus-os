@@ -271,6 +271,29 @@ private Q_SLOTS:
         QTRY_VERIFY(!b.busy());
         QVERIFY(QFile::exists(home + u"/a.mov"_s) && !QFile::exists(home + u"/Videos/cut/a.mov"_s));
 
+        // Dragging: ours move, with Ctrl they copy, and another program's are only ever copied.
+        const auto url = [&](const char *p) { return QUrl::fromLocalFile(home + QLatin1StringView(p)); };
+        const QString spot = home + u"/Spot #1"_s;
+        QDir().mkpath(spot);
+        put(home + u"/one 100%.txt"_s, "1");
+        put(home + u"/two.txt"_s, "2");
+        QVERIFY(b.bring({url("/one 100%.txt")}, spot, false, true));
+        QTRY_VERIFY(!b.busy());
+        QVERIFY(QFile::exists(spot + u"/one 100%.txt"_s) && !QFile::exists(home + u"/one 100%.txt"_s));
+        QVERIFY(!b.bring({QUrl::fromLocalFile(spot + u"/one 100%.txt"_s)}, spot, false, true));   // already there
+        for (const bool ours : {true, false}) {
+            QVERIFY(b.bring({url("/two.txt")}, spot, ours, ours));
+            QTRY_VERIFY(!b.busy());
+        }
+        QVERIFY(QFile::exists(home + u"/two.txt"_s) && QFile::exists(spot + u"/two.txt"_s) && QFile::exists(spot + u"/two 2.txt"_s));
+        QVERIFY(!b.bring({QUrl::fromLocalFile(spot)}, spot, false, true));
+        QDir().mkpath(spot + u"/in"_s);
+        QVERIFY(!b.bring({QUrl::fromLocalFile(spot)}, spot + u"/in"_s, false, true) && b.problem().contains(u"itself"));
+        QVERIFY(!b.bring({QUrl(u"https://example.com/a.png"_s)}, spot, false, false));
+        QVERIFY(!b.bring({url("/Videos")}, spot, false, true) && b.problem().contains(u"main folders"));
+        QDir(spot).removeRecursively();
+        QFile::remove(home + u"/two.txt"_s);
+
         b.search(u"B.MOV"_s);
         QCOMPARE(b.items().size(), 2);
         QVERIFY(!b.rename(home + u"/note.txt"_s, u"../x"_s).isEmpty());
@@ -283,6 +306,9 @@ private Q_SLOTS:
 
         // The trash gives things back to the folder they came from.
         Files f(nullptr, home + u"/Desktop"_s, home + u"/.trash"_s);
+        QCOMPARE(f.kindAt(home + u"/Videos"_s), u"folder"_s);
+        QCOMPARE(f.kindAt(home + u"/gone.txt"_s), QString());
+        QCOMPARE(f.locals({QUrl::fromLocalFile(home + u"/plan.txt"_s), QUrl(u"https://example.com/plan.txt"_s)}), QStringList{home + u"/plan.txt"_s});
         QVERIFY(f.moveToTrash(home + u"/Videos/cut/deep"_s));
         QVERIFY(!QFile::exists(home + u"/Videos/cut/deep"_s));
         QVERIFY(f.putBack(u"deep"_s));

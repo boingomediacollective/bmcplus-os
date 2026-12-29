@@ -37,6 +37,6 @@ FROM packages AS system
 COPY image/files/ /
 COPY --from=build /out/usr/ /usr/
 COPY --from=build /brand/ /usr/share/bmcplus/
-ARG BMC_VERSION=0.1.0
+ARG BMC_VERSION=0.1.1
 COPY image/setup.sh /tmp/
 RUN BMC_VERSION=$BMC_VERSION sh /tmp/setup.sh && rm -rf /tmp/* /var/tmp/*

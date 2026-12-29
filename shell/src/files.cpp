@@ -86,7 +86,7 @@ bool Files::moveToTrash(const QString &name)
     const bool whole = name.startsWith(u'/');
     const QString from = whole ? QDir::cleanPath(name) : m_desktop.absoluteFilePath(name);
     const QFileInfo f(from);
-    if ((!whole && !plain(name)) || (!f.exists() && !f.isSymLink()))
+    if ((!whole && !plain(name)) || (!f.exists() && !f.isSymLink()) || Browser::fixed(from, QDir::homePath()))
         return false;
     const QString spot = freeName(QDir(m_trash.filePath(u"files"_s)), f.fileName());
     QFile info(m_trash.filePath(u"info/"_s + spot + u".trashinfo"_s));
@@ -180,5 +180,20 @@ QStringList Files::beside(const QString &path) const
     for (const QFileInfo &o : f.dir().entryInfoList(QDir::Files, QDir::Name | QDir::IgnoreCase))
         if (Browser::kind(o.fileName(), false) == kind)
             out << o.absoluteFilePath();
+    return out;
+}
+
+QString Files::kindAt(const QString &path) const
+{
+    const QFileInfo f(path);
+    return f.exists() ? Browser::kind(f.fileName(), f.isDir()) : QString();
+}
+
+QStringList Files::locals(const QList<QUrl> &files) const
+{
+    QStringList out;
+    for (const QUrl &u : files)
+        if (u.isLocalFile() && QFileInfo::exists(u.toLocalFile()))
+            out << QDir::cleanPath(u.toLocalFile());
     return out;
 }

@@ -80,7 +80,8 @@ int main(int argc, char **argv)
         else if (!strcmp(w[0], "drag")) {
             int x = atoi(w[1]), y = atoi(w[2]), X = atoi(w[3]), Y = atoi(w[4]);
             move(x, y); button(0x110, 1);
-            for (int i = 1; i <= 12; i++) move(x + (X - x) * i / 12, y + (Y - y) * i / 12);
+            for (int i = 1; i <= 12; i++) { move(x + (X - x) * i / 12, y + (Y - y) * i / 12); nap(.04); }
+            if (n > 5) { nap(.3); char c[600]; snprintf(c, sizeof c, "grim '%s'", w[5]); if (system(c)) fprintf(stderr, "no picture\n"); }
             button(0x110, 0); nap(.3);
         } else if (!strcmp(w[0], "type")) { for (char *c = all + 5; *c; c++) stroke(xkb_utf32_to_keysym(*c), 0); nap(.1); }
         else if (!strcmp(w[0], "key")) {

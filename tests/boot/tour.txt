@@ -77,3 +77,14 @@ shot brave-big
 click 45 22
 wait 2
 shot menu
+key esc
+key meta-d
+wait 2
+key meta-e
+wait 3
+drag 1209 440 848 1060
+wait 2
+shot dragged-to-dock
+drag 1209 440 300 400
+wait 2
+shot main-folder-stays

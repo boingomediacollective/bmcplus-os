@@ -8,6 +8,8 @@ Item {
     Timer { interval: 1000; running: d.visible; repeat: true; onTriggered: { const n = new Date(); if (n.getMinutes() !== d.now.getMinutes()) d.now = n } }
 
     property string hot
+    Lift { id: lifter }
+    Spot { to: Desk.home + "/Desktop"; quietly: true }
     TapHandler { onTapped: { if (d.hot) return; Shell.pane = ""; menu.visible = false; grid.chosen = "" } }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: e => { if (!d.hot) menu.show(e.position.x, e.position.y, "") } }
 
@@ -93,6 +95,8 @@ Item {
                 width: 96; height: 100
                 Rectangle { anchors.fill: parent; radius: 10; color: grid.chosen === it.modelData.name ? Qt.rgba(.13, .41, .92, .45) : hov.hovered ? Qt.rgba(1, 1, 1, .1) : "transparent" }
                 HoverHandler { id: hov; onHoveredChanged: if (hovered) d.hot = it.modelData.name; else if (d.hot === it.modelData.name) d.hot = "" }
+                Spot { enabled: it.modelData.folder; to: it.modelData.path }
+                DragHandler { target: null; onActiveChanged: if (active && !grid.editing) { grid.chosen = it.modelData.name; menu.visible = false; lifter.start(it, centroid.pressPosition, [it.modelData.path]) } }
                 Component.onDestruction: if (d.hot === it.modelData.name) d.hot = ""
                 TapHandler { onTapped: { grid.chosen = it.modelData.name; menu.visible = false } onDoubleTapped: Shell.openFile(it.modelData.path, it.modelData.kind) }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: e => { grid.chosen = it.modelData.name; const p = it.mapToItem(d, e.position.x, e.position.y); menu.show(p.x, p.y, it.modelData.name) } }
@@ -131,6 +135,7 @@ Item {
         x: Shell.dockLeft ? 104 : 20; y: d.height - 196; width: 92; height: 98; radius: 10
         onClicked: Shell.open("trash")
         Rectangle { anchors.fill: parent; radius: 10; color: Qt.rgba(1, 1, 1, bin.hovered ? .1 : 0) }
+        Spot { act: files => Shell.bin(Files.locals(files)) }
         AppIcon { app: "trash"; bare: true; size: 64; anchors.horizontalCenter: parent.horizontalCenter; y: 6 }
         T { text: "Trash"; color: Shell.wall === "ice" ? "#0a1c3a" : "white"; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 6 } }
     }

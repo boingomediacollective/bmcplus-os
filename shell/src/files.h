@@ -2,6 +2,7 @@
 #include <QDir>
 #include <QFileSystemWatcher>
 #include <QObject>
+#include <QUrl>
 #include <QVariant>
 
 // The files and folders on the desktop, and the trash bin.
@@ -22,6 +23,8 @@ public:
     Q_INVOKABLE QVariantMap readText(const QString &path) const;               // {text} or {problem}
     Q_INVOKABLE QString saveText(const QString &path, const QString &text);    // returns a problem, or nothing
     Q_INVOKABLE QString freshPath(const QString &folder, const QString &name) const;
+    Q_INVOKABLE QString kindAt(const QString &path) const;                     // what is there now, or nothing
+    Q_INVOKABLE QStringList locals(const QList<QUrl> &files) const;            // the ones on this laptop, as paths
     Q_INVOKABLE QStringList beside(const QString &path) const;                 // files of the same kind in that folder
 
 Q_SIGNALS:
