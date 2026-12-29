@@ -1,6 +1,7 @@
 # The bmcOS system. build.sh turns the last stage into the USB image.
 FROM ubuntu:26.04 AS tools
 ENV DEBIAN_FRONTEND=noninteractive
+RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\n' > /etc/apt/apt.conf.d/80retries
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
     build-essential cmake ninja-build extra-cmake-modules pkg-config \
     qt6-base-dev qt6-declarative-dev qt6-wayland-dev qt6-svg-dev liblayershellqtinterface-dev libkdecorations3-dev \
@@ -18,6 +19,7 @@ RUN cmake -S /src/shell -B /b -G Ninja -DCMAKE_INSTALL_PREFIX=/usr && ninja -C /
 
 FROM ubuntu:26.04 AS packages
 ENV DEBIAN_FRONTEND=noninteractive
+RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\n' > /etc/apt/apt.conf.d/80retries
 RUN printf 'path-exclude=/usr/share/doc/*\npath-include=/usr/share/doc/*/copyright\npath-exclude=/usr/share/man/*\npath-exclude=/usr/share/info/*\npath-exclude=/usr/share/locale/*\npath-include=/usr/share/locale/en*\npath-include=/usr/share/locale/locale.alias\n' > /etc/dpkg/dpkg.cfg.d/slim && \
     printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d && \
     mkdir -p /etc/initramfs-tools/conf.d && printf 'MODULES=list\nCOMPRESS=zstd\nCOMPRESSLEVEL=12\nRESUME=none\n' > /etc/initramfs-tools/conf.d/bmcplus
