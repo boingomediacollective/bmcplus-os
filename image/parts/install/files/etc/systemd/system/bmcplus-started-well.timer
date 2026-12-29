@@ -1,0 +1,5 @@
+[Unit]
+Description=Give the desktop a moment before calling this start a good one
+[Timer]
+OnActiveSec=20
+AccuracySec=1

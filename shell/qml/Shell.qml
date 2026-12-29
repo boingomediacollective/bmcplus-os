@@ -7,7 +7,8 @@ QtObject {
     id: shell
 
     // Setup: intro, check, signin, user, pin, look, dock, ready. Then desk or lock.
-    property string stage: Account.resume() ? "lock" : "intro"
+    // "laptop" is the installer or the recovery screen; from there nothing else can be reached.
+    property string stage: Laptop.mode === "install" || Laptop.mode === "recovery" ? "laptop" : Account.resume() ? "lock" : "intro"
     readonly property bool inside: stage === "desk"
     property string pane: ""          // menu, power, find, widgets, notes, wifi or nothing
     property string ownFront: "bmcOS"

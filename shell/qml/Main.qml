@@ -145,13 +145,14 @@ Parts {
                 active: cover.visible
                 property bool locked: false
                 Component.onCompleted: locked = Shell.stage === "lock"
-                sourceComponent: locked ? lockFace : setupFace
+                sourceComponent: Shell.stage === "laptop" ? laptopFace : locked ? lockFace : setupFace
                 Connections { target: Shell; function onStageChanged() { if (!Shell.inside) face_.locked = Shell.stage === "lock" } }
             }
         }
     }
     Component { id: lockFace; Lock {} }
     Component { id: setupFace; Setup {} }
+    Component { id: laptopFace; LaptopCare {} }
 
     Instantiator {
         model: Shell.openApps
@@ -235,7 +236,18 @@ Parts {
         target: Shell
         property bool greeted: false
         function onStageChanged() {
-            if (Shell.inside && !greeted) { greeted = true; Desk.lockAfter(Shell.lockAfter); if (Sys.fromUsb) hello.start() }
+            if (Shell.inside && !greeted) { greeted = true; Desk.lockAfter(Shell.lockAfter); if (Sys.fromUsb) hello.start(); if (Laptop.mode === "desk") Laptop.ask("look") }
+        }
+    }
+    // What happened while this laptop was starting.
+    Connections {
+        target: Laptop
+        property bool told: false
+        function onAnswered(name, r) {
+            if (name !== "look" || told || Laptop.mode !== "desk") return
+            told = true
+            if (r.fell_back) Shell.notify("restart", "Back on the previous version", "The new version didn’t start twice, so bmcOS " + r.version + " is running. Your files are all here.")
+            if (r.by_code) Shell.notify("lock", "You used your recovery code", "Pick a new laptop password now.", [{ name: "Change it", go: () => Shell.open("settings", "laptop") }])
         }
     }
     Timer { id: hello; interval: 1600; onTriggered: Shell.notify("usb", "Running from your USB", "Try anything. Nothing is saved, and your laptop’s own drive isn’t touched.") }

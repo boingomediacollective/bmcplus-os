@@ -121,6 +121,15 @@ def startup_frames(width=475, frames=48):
             dr.ellipse((x - lw / 2, y - lw / 2, x + lw / 2, y + lw / 2), fill=(230, 235, 244, 255))
         im.resize((size, size), Image.LANCZOS).save(ply / f"ring-{n:02d}.png", optimize=True)
 
+    # Where the password goes on an installed laptop.
+    w, h, k = 380, 54, 4
+    im = Image.new("RGBA", (w * k, h * k), (0, 0, 0, 0))
+    ImageDraw.Draw(im).rounded_rectangle((2, 2, w * k - 3, h * k - 3), 13 * k, fill=(14, 20, 36, 255), outline=(142, 163, 201, 255), width=6)
+    im.resize((w, h), Image.LANCZOS).save(ply / "field.png", optimize=True)
+    im = Image.new("RGBA", (10 * k, 10 * k), (0, 0, 0, 0))
+    ImageDraw.Draw(im).ellipse((0, 0, 10 * k - 1, 10 * k - 1), fill=(241, 244, 249, 255))
+    im.resize((10, 10), Image.LANCZOS).save(ply / "dot.png", optimize=True)
+
 
 def boot_screen():
     """Background and highlight pieces for the GRUB boot screen."""

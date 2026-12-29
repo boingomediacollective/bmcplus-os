@@ -1,0 +1,7 @@
+# Installing on the laptop's own drive, and starting from it
+python3
+cryptsetup-bin
+efibootmgr
+dosfstools
+e2fsprogs
+fdisk
