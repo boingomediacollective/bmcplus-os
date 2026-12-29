@@ -7,18 +7,22 @@ Item {
     property string problem
     property bool byPin: Account.usesPin
     property bool forgot: false
+    signal opened()
     focus: true
     Component.onCompleted: byPin ? forceActiveFocus() : pw.forceActiveFocus()
     function press(n) {
-        if (typed.length >= Account.pinLength) return
+        if (typed.length >= Account.pinLength || Account.busy) return
         problem = ""; typed += n
         if (typed.length === Account.pinLength) check.start()
     }
-    function open(secret) {
-        const why = Account.unlock(secret, byPin)
-        typed = ""; pw.text = ""
-        if (!why) { Shell.enter(); return }
-        problem = why; Audio.play("error"); shake.restart()
+    function open(secret) { if (!Account.busy) Account.unlock(secret, byPin) }
+    Connections {
+        target: Account
+        function onAnswered(why) {
+            l.typed = ""; pw.text = ""
+            if (!why) { l.opened(); return }
+            l.problem = why; Audio.play("error"); shake.restart()
+        }
     }
     Timer { id: check; interval: 120; onTriggered: l.open(l.typed) }
     Keys.onPressed: e => {
@@ -88,8 +92,10 @@ Item {
                     }
                 }
             }
+            T { visible: l.byPin && Account.trial; text: "Trial PIN: 1234"; color: "#c4cddd"; anchors.horizontalCenter: parent.horizontalCenter }
+            T { visible: !l.byPin; text: "Forgot it? Reset it at bmcplus.tv on your phone. Then type the new one here while this laptop is online."; color: "#c4cddd"; font.pixelSize: 13; width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter }
             Press {
-                label: l.byPin ? "Forgot your PIN?" : "Back to PIN"; visible: Account.usesPin
+                label: l.byPin ? "Forgot your PIN?" : "Back to PIN"; visible: Account.usesPin && !Account.trial
                 width: sw.implicitWidth + 12; height: 24; anchors.horizontalCenter: parent.horizontalCenter
                 onClicked: { l.byPin = !l.byPin; l.forgot = !l.byPin; l.typed = ""; l.problem = ""; l.byPin ? l.forceActiveFocus() : pw.forceActiveFocus() }
                 T { id: sw; text: parent.label; color: "#c4cddd"; anchors.centerIn: parent }

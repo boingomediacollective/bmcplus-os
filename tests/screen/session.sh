@@ -12,6 +12,25 @@ if [ "$HERE/poke.c" -nt "$OUT/hand" ]; then
 fi
 export XDG_RUNTIME_DIR=$(mktemp -d) HOME=${KEEP_HOME:-$(mktemp -d)} LC_ALL=C.UTF-8 BMC_BRAND=${BMC_BRAND:-$OUT/brand} OUT W H SCALE
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=wayland
+# A lock keeper and a pretend BMC+ of our own. Wi-Fi is pretend too: join any network.
+export BMC_LOCK_SOCKET=$XDG_RUNTIME_DIR/lock.sock BMC_API=http://127.0.0.1:${API_PORT:-8931}
+mkdir "$XDG_RUNTIME_DIR/lock"
+"${LOCKD_BIN:-$OUT/build/bmc-lockd}" --socket "$BMC_LOCK_SOCKET" --dir "$XDG_RUNTIME_DIR/lock" & P1=$!
+python3 "$HERE/pretend-bmc.py" "${API_PORT:-8931}" & P2=$!
+trap "kill $P1 $P2" EXIT
+mkdir "$XDG_RUNTIME_DIR/bin"; export PATH=$XDG_RUNTIME_DIR/bin:$PATH
+[ "${ONLINE:-1}" = 1 ] && touch "$XDG_RUNTIME_DIR/joined"
+cat > "$XDG_RUNTIME_DIR/bin/nmcli" <<'N'
+#!/bin/sh
+J=$XDG_RUNTIME_DIR/joined
+case "$*" in
+  *TYPE,STATE*) echo wifi:$([ -e $J ] && echo connected || echo disconnected) ;;
+  "radio wifi") echo enabled ;;
+  *IN-USE*) [ -e $J ] && echo '*:Studio:82:WPA2' || echo ' :Studio:82:WPA2'; echo ' :Coffee shop:40:' ;;
+  *connect*) read -r p; sleep 1; [ "$p" = password1 ] || { echo Secrets were required; exit 4; }; touch $J ;;
+esac
+N
+chmod +x "$XDG_RUNTIME_DIR/bin/nmcli"
 cat > "$HOME/drive" <<'D'
 "${SHELL_BIN:-$OUT/build/bmc-shell}" > "${LOG:-$OUT/shell.log}" 2>&1 &
 "$OUT/hand" $(awk "BEGIN{print int($W/$SCALE), int($H/$SCALE)}") ${WARM:-2.5} < "$HOME/commands"

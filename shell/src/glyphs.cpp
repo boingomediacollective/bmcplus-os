@@ -29,6 +29,7 @@ const QHash<QString, QString> &shapes()
         {u"maximize"_s, u"M5 5h14v14H5z"_s},
         {u"close"_s, u"M6 6l12 12M18 6L6 18"_s},
         {u"plus"_s, u"M12 5v14M5 12h14"_s},
+        {u"person"_s, u"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c.8-3.700 3.800-5.500 7.500-5.500s6.700 1.800 7.500 5.500"_s},
         {u"check"_s, u"M5 12.5l4.500 4.500L19 7.500"_s},
         {u"trash"_s, u"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"_s},
         {u"erase"_s, u"M9 6h11v12H9l-6-6zM12.5 9.5l5 5M17.5 9.5l-5 5"_s},

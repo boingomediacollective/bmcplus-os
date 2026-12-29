@@ -6,8 +6,8 @@ import BMC.System
 QtObject {
     id: shell
 
-    // Setup: intro, check, signin, user, pin, look, dock, ready. Then desk or lock.
-    property string stage: Account.resume() ? "lock" : "intro"
+    // Setup: intro, check, signin, user, pin, look, dock, ready. Then desk. The lock screen is a program of its own.
+    property string stage: Account.ready ? "desk" : "intro"
     readonly property bool inside: stage === "desk"
     property string pane: ""          // menu, power, find, widgets, notes, wifi or nothing
     property string ownFront: "bmcOS"
@@ -158,8 +158,9 @@ QtObject {
         if (pane !== "notes") unseen = true
         if (!quietTime) { Audio.play("notify"); toast(icon, title, body, acts ?? []) }
     }
-    function lock() { if (inside) { pane = ""; Audio.play("click"); stage = "lock" } }
-    function enter() { Account.remember(); stage = "desk"; Audio.play("click") }
+    function lock() { if (inside) { pane = ""; Desk.lock() } }
+    function enter() { stage = "desk"; Audio.play("click") }
+    function signIn() { if (inside) pane = "signin" }   // the shared BMC+ sign-in, over whatever is open
     // Panels get out of the picture first.
     property int recordScreen: 0
     property string wanted
@@ -178,5 +179,5 @@ QtObject {
         shutter.interval = wait || what === "record" ? 260 : 1
         shutter.restart()
     }
-    function skipSetup() { Account.useTestAccount(); enter() }
+    function skipSetup() { Account.startTrial(); Desk.lockOnStart(true); enter() }
 }
