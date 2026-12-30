@@ -505,18 +505,19 @@ class Work:
         if self.own().dev != d.dev or self.saved(d) not in ("none", "closed"):
             raise Problem("The USB changed. Restart and try again.")
         self.step("Making room", 5, erased=True)
-        if len(d.parts()) > 1:
+        if len(d.parts()) > 2:      # the second part stays: bmcOS may be running from it
             run("cryptsetup", "erase", "--batch-mode", d.part(3), check=False)
             self.wipe(d.part(3))
-            for n in (3, 2):
-                run("sfdisk", "--no-reread", "--no-tell-kernel", "--quiet", "--delete", d.dev, n, check=False)
-                run("partx", "--delete", "--nr", n, d.dev, check=False)
-        new = 6 if d.size > 28 * GB else 5
-        run("sfdisk", "--no-reread", "--no-tell-kernel", "--quiet", "--wipe-partitions", "always", "--append", d.dev,
-            feed=f"size={new << 21}, type=83\ntype=83\n")
-        run("partx", "--update", "--nr", "2:3", d.dev)
-        run("udevadm", "settle", "--timeout=20", check=False)
-        run("mkfs.ext4", "-q", "-F", "-m", "0", "-L", STICK_NEW, d.part(2))
+        else:
+            if len(d.parts()) > 1:
+                run("sfdisk", "--no-reread", "--no-tell-kernel", "--quiet", "--delete", d.dev, 2, check=False)
+                run("partx", "--delete", "--nr", 2, d.dev, check=False)
+            new = 6 if d.size > 28 * GB else 5
+            run("sfdisk", "--no-reread", "--no-tell-kernel", "--quiet", "--wipe-partitions", "always", "--append", d.dev,
+                feed=f"size={new << 21}, type=83\ntype=83\n")
+            run("partx", "--update", "--nr", "2:3", d.dev)
+            run("udevadm", "settle", "--timeout=20", check=False)
+            run("mkfs.ext4", "-q", "-F", "-m", "0", "-L", STICK_NEW, d.part(2))
         self.step("Encrypting your space", 30)
         run("cryptsetup", "luksFormat", "--type", "luks2", "--cipher", "aes-xts-plain64", "--key-size", "512", "--label", STICK,
             *self.kdf(), "--key-file", "{0}", d.part(3), secrets_=(pw,))
