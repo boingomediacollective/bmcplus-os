@@ -560,7 +560,7 @@ class Work:
 
     def news_check(self, q):
         """Looks on GitHub in the background; `news` has the answer once "checking" is over."""
-        if self.hub.login() and not self.checking:
+        if self.hub.client and self.hub.login() and not self.checking:
             self.checking, self.signing = True, {}
 
             def go():
@@ -587,7 +587,7 @@ class Work:
                         return
                     if self.hub.finished(deal):
                         self.signing = {}
-                        self.hub.newest(self.slot_version())
+                        self.news_check(q)
                         return
                     if time.time() > deal["until"]:
                         raise Problem("That code ran out. Get a new one.")

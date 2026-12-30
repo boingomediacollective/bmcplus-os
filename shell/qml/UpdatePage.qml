@@ -29,7 +29,7 @@ Column {
             info: !p.info.ready ? "Updates aren’t set up in this version yet." : !p.info.account ? "Sign in to GitHub to get new versions."
             : p.info.checking ? "Looking for a new version" : p.staged ? "bmcOS " + p.info.staged + " takes over when you restart." : p.fresh ? "bmcOS " + p.fresh.version + " is out."
             : p.info.checked ? "Up to date. Checked " + Qt.formatDateTime(new Date(p.info.checked * 1000), "MMMM d, h:mm AP") + "." : "Not checked yet."
-            Btn { visible: !!p.info.account && !p.working; enabled: !p.info.checking; label: "Check now"; onClicked: p.go("news_check") }
+            Btn { visible: !!p.info.ready && !!p.info.account && !p.working; enabled: !p.info.checking; label: "Check now"; onClicked: p.go("news_check") }
         }
         T { visible: text !== ""; text: p.trouble; color: Theme.error; font.weight: Font.Medium; width: parent.width; wrapMode: Text.WordWrap; bottomPadding: 12; Accessible.role: Accessible.AlertMessage }
     }
