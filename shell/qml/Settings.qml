@@ -100,7 +100,7 @@ Item {
         Image { source: Theme.pic("logo/bmc-plus" + (Theme.light ? "-ink" : "") + ".png"); width: 130; height: width * 1526 / 4887; mipmap: true }
         Item { width: 1; height: 16 }
         Repeater {
-            model: [["Version", "bmcOS " + Sys.version], ["Edition", "Founders"], ["Running from", Sys.fromUsb ? "USB. Nothing is saved when you turn it off." : "This laptop"], ["Laptop", Sys.hardware.laptop], ["Processor", Sys.hardware.processor], ["Graphics", Sys.hardware.graphics], ["Memory", Sys.hardware.memory + " GB"]]
+            model: [["Version", "bmcOS " + Sys.version], ["Edition", "Founders"], ["Running from", Sys.fromUsb ? Sys.keeps ? "USB. What you save stays on it." : "USB. Nothing is saved when you turn it off." : "This laptop"], ["Laptop", Sys.hardware.laptop], ["Processor", Sys.hardware.processor], ["Graphics", Sys.hardware.graphics], ["Memory", Sys.hardware.memory + " GB"]]
             Line { required property var modelData; required property int index; first: index === 0; title: modelData[0]; T { text: parent.parent.modelData[1]; quiet: true } }
         } } }
 }

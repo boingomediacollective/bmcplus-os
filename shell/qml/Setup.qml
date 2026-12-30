@@ -118,7 +118,7 @@ Item {
         SignIn { id: bmc; width: parent.width; onDone: s.signedIn() }
     }
     Card {
-        name: "user"; title: "Choose your username"; about: "You’ll see it on this laptop." + (Sys.fromUsb ? " It’s forgotten when the USB restarts." : "")
+        name: "user"; title: "Choose your username"; about: "You’ll see it on this laptop." + (!Sys.keeps ? " It’s forgotten when the USB restarts." : "")
         Label { text: "Username" }
         Field { id: uname; label: "Username"; width: parent.width; onAccepted: s.takeName() }
         T {

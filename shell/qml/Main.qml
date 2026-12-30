@@ -175,7 +175,11 @@ Parts {
             else if (name === "mute") Audio.muted = !Audio.muted
             else if (name === "brighter") Sys.brightness = Sys.brightness + .08
             else if (name === "dimmer") Sys.brightness = Sys.brightness - .08
+            else if (name === "play") Playing.toggle()
+            else if (name === "next-song") Playing.next()
+            else if (name === "last-song") Playing.previous()
             else if (!Shell.inside) return
+            else if (name === "controls") Shell.toggle("quick")
             else if (name === "menu" || name === "power") Shell.toggle("menu")
             else if (name === "all-windows") Desk.overview()
             else if (name === "show-desktop") Programs.clearDesk()
@@ -232,6 +236,7 @@ Parts {
             if (Shell.inside && !greeted) { greeted = true; Desk.lockAfter(Shell.lockAfter); if (Sys.fromUsb && !Laptop.kept) hello.start(); if (Laptop.kept) Laptop.ask("look") }
         }
     }
+<<<<<<< HEAD
     // What happened while this laptop was starting.
     Connections {
         target: Laptop
@@ -267,4 +272,7 @@ Parts {
     }
     Timer { id: newsWatch; interval: 5000; onTriggered: Laptop.ask("news") }
     Timer { id: hello; interval: 1600; onTriggered: Shell.notify("usb", "Running from your USB", "This is a fresh start: nothing is saved, and your laptop’s own drive isn’t touched.") }
+=======
+    Timer { id: hello; interval: 1600; onTriggered: Shell.notify("usb", "Running from your USB", (Sys.keeps ? "What you save stays on this USB." : "Try anything. Nothing is saved.") + " Your laptop’s own drive isn’t touched.") }
+>>>>>>> origin/claude/project-thread-tibw8w
 }
