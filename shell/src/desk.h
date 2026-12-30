@@ -1,5 +1,6 @@
 #pragma once
 #include <QDir>
+#include <QFileSystemWatcher>
 #include <QFile>
 #include <QObject>
 #include <QUrl>
@@ -14,6 +15,7 @@ class Desk : public QObject {
     Q_PROPERTY(QString brand READ brand CONSTANT)
     Q_PROPERTY(QString home READ home CONSTANT)
     Q_PROPERTY(bool preview READ preview CONSTANT)
+    Q_PROPERTY(QString ringing MEMBER m_ringing NOTIFY ringingChanged)   // lock screen only: alarm, timer, reminder or nothing
 public:
     explicit Desk(bool greeting = false, QObject *parent = nullptr);
     QString brand() const;
@@ -32,6 +34,7 @@ public:
     Q_INVOKABLE void lock();                 // the window manager's own lock
     Q_INVOKABLE void lockOnStart(bool on);    // so a window manager that stops by accident comes back locked
     Q_INVOKABLE void leaveLock();             // lock screen only: opens the laptop
+    Q_INVOKABLE void hush();                  // lock screen only: stops what rings
     Q_INVOKABLE void overview();
     Q_INVOKABLE bool ctrl() const;                                    // held right now, also while dragging
     Q_INVOKABLE QVariant touchpad(const QString &property) const;
@@ -49,10 +52,13 @@ public Q_SLOTS:
 Q_SIGNALS:
     void action(const QString &name);
     void idle();
+    void ringingChanged();
 
 private:
     void shortcut(const QString &name, const QString &label, const QList<QKeySequence> &keys);
     QStringList touchpads() const;
     bool m_greeting;
+    QString m_ringing;
+    QFileSystemWatcher m_rings;
     int m_idleId = -1;
 };

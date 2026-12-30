@@ -1,3 +1,4 @@
 # Installing apps, and what they need to open and save files and share the screen
 flatpak
+libflatpak0
 xdg-desktop-portal-kde

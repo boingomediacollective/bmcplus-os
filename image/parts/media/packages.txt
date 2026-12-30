@@ -1,0 +1,2 @@
+# Going live and recording, linked to BMC Hub
+obs-studio

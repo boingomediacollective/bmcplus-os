@@ -32,7 +32,7 @@ Glass {
     width: tall ? 70 * unit : flow.implicitWidth + 20 * unit
     height: tall ? flow.implicitHeight + 20 * unit : 70 * unit
     // A file dropped on an app that can show it opens there. Anywhere else, the dock keeps it.
-    readonly property var takes: ({ photos: ["picture"], player: ["video", "sound"], text: ["text"], brave: ["pdf", "picture", "text"] })
+    readonly property var takes: ({ pdf: ["pdf"], calendar: ["calendar"], fonts: ["font"], photos: ["picture"], player: ["video", "sound"], text: ["text"], brave: ["pdf", "picture", "text"] })
     function dropped(id, files) {
         const paths = Files.locals(files)
         const fits = paths.length > 0 && paths.every(p => (takes[id] ?? []).includes(Files.kindAt(p)))

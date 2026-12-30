@@ -44,7 +44,9 @@ void Relay::pass(const QVideoFrame &frame)
 {
     if (!m_to)
         return;
-    if (!frame.isValid() || frame.handleType() == QVideoFrame::NoHandle) {
+    if (!frame.isValid())      // the end of a video: its last picture stays, instead of a black screen
+        return;
+    if ( frame.handleType() == QVideoFrame::NoHandle) {
         m_to->setVideoFrame(frame);
         return;
     }
@@ -55,6 +57,12 @@ void Relay::pass(const QVideoFrame &frame)
     auto *there = new QObject;
     there->moveToThread(m_hand);
     QMetaObject::invokeMethod(there, [this, there] { work(); there->deleteLater(); }, Qt::QueuedConnection);
+}
+
+void Relay::wipe()
+{
+    if (m_to)
+        m_to->setVideoFrame({});
 }
 
 void Relay::work()

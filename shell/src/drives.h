@@ -9,12 +9,14 @@ class Drives : public QObject {
 public:
     explicit Drives(QObject *parent = nullptr);
     Q_INVOKABLE void open(const QString &id);
+    Q_INVOKABLE void peek(const QString &id);                      // opens it quietly and answers with `peeked`
     Q_INVOKABLE void eject(const QString &id);
 
 Q_SIGNALS:
     void changed();
     void pluggedIn(const QString &id, const QString &name);
     void unplugged(const QString &name);
+    void peeked(const QString &id, const QString &path);           // no path: it couldn't be read
     void opened(const QString &path);
     void ejected(const QString &name);
     void failed(const QString &why);

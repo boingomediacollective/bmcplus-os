@@ -19,7 +19,8 @@ Parts {
             LayerShell.Window.exclusionZone: -1
             LayerShell.Window.keyboardInteractivity: index === 0 ? LayerShell.Window.KeyboardInteractivityExclusive : LayerShell.Window.KeyboardInteractivityNone
             Component.onCompleted: if (index === 0) requestActivate()
-            Loader { anchors.fill: parent; focus: true; sourceComponent: w.index === 0 ? face : quiet }
+            Loader { anchors.fill: parent; focus: true; sourceComponent: w.index > 0 ? quiet : Lost.locked ? lost : face }
+            Component { id: lost; LostFace {} }
             Component { id: face; Lock { onOpened: { Audio.play("click"); bye.start() } } }
             Component { id: quiet; LockFace {} }
         }

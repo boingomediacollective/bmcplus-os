@@ -28,6 +28,7 @@ public:
     bool filled() const;
     QVariantList installed() const;
     QHash<QString, QList<int>> pids() const;                          // app id -> the processes its windows belong to
+    Q_INVOKABLE QString appOf(const QString &window) const { return idOf(window); }   // the app id for a window class
     void rescan();                                                    // look for installed apps again, now
     Q_INVOKABLE bool has(const QString &id) const;
     Q_INVOKABLE void show(const QString &id);                         // to the front, or start it

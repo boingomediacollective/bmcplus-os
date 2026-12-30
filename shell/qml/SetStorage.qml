@@ -27,6 +27,7 @@ Column {
         Repeater { model: Store.large.slice(0, 10); Line { id: f; required property var modelData; title: modelData.name; info: Store.size(modelData.bytes) + ", in " + modelData.path.replace(Desk.home, "Home").split("/").slice(0, -1).join("/"); Btn { label: "Show"; onClicked: Shell.openFile(f.modelData.path.split("/").slice(0, -1).join("/")) } } }
     }
     Card { title: "Drives"
+        OptSwitch { title: "Offer to copy camera cards"; info: "Photos and videos go into a folder for each day."; find: "import sd dcim photos"; key: "cameraCards" }
         OptChips { title: "When you plug in a USB drive"; key: "usb"; options: [{ id: "ask", name: "Ask me" }, { id: "open", name: "Open it" }, { id: "nothing", name: "Nothing" }] }
         Line { visible: Shell.app("disks") !== undefined; title: "Erase or format a drive"; Btn { label: "Open Disks"; onClicked: Shell.open("disks") } }
         Line { title: "Remove apps"; Btn { label: "Open Apps"; onClicked: Shell.settingsPage = "apps" } }

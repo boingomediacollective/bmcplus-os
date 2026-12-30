@@ -31,7 +31,7 @@ Item {
     Shortcut { sequence: "Alt+Left"; onActivated: s.walk("past", "ahead") }
     Shortcut { sequence: "Alt+Right"; onActivated: s.walk("ahead", "past") }
 
-    Rectangle { id: side; width: 236; height: parent.height; color: Theme.fill; Rectangle { width: 1; height: parent.height; anchors.right: parent.right; color: Theme.fill2 } }
+    Rectangle { id: side; width: Math.round(236 * Math.max(1, Math.min(1.35, Theme.text))); height: parent.height; color: Theme.fill; Rectangle { width: 1; height: parent.height; anchors.right: parent.right; color: Theme.fill2 } }
     Field {
         id: search
         x: 12; y: 12; width: side.width - 24; height: 34; big: 14; label: "Search settings"; hint: "Search settings"; room: 36
@@ -106,7 +106,7 @@ Item {
         ScrollBar.vertical: ScrollBar { contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Theme.fill2 } }
         // The control that has the keyboard stays in view.
         readonly property Item held: s.Window.activeFocusItem
-        onHeldChanged: { let o = held; while (o && o !== sheet) o = o.parent; if (!o || !held.byKey && held.byKey !== undefined) return; const y = held.mapToItem(sheet, 0, 0).y; if (y < contentY + 20) contentY = Math.max(0, y - 60); else if (y + held.height > contentY + height - 20) contentY = Math.min(contentHeight - height, y + held.height - height + 60) }
+        onHeldChanged: { let o = held; while (o && o !== sheet) o = o.parent; if (!o || !held.byKey && held.byKey !== undefined) return; const y = held.mapToItem(sheet, 0, 0).y; if (y < contentY + 20) contentY = Math.max(0, y - 60); else if (y + held.height > contentY + height - 20) contentY = Math.max(0, Math.min(contentHeight - height, y + held.height - height + 60)) }
         Item {
             id: sheet
             width: flick.width; height: page_.implicitHeight + 60
@@ -115,7 +115,7 @@ Item {
                 id: page_
                 x: Math.max(28, (parent.width - width) / 2); y: 18; width: Math.min(parent.width - 56, 720)
                 Item {
-                    width: parent.width; height: 50
+                    width: parent.width; height: 50 * Math.max(1, Theme.text)
                     Row {
                         id: arrows
                         anchors.verticalCenter: parent.verticalCenter; spacing: 2

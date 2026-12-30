@@ -20,6 +20,6 @@ Column {
     }
     Card { title: "Undo"
         Line { title: "Make an undo point now"; info: "Before trying several things."; Btn { label: "Make one"; onClicked: Machine.mark("Made by you") } }
-        Repeater { model: Machine.undos.slice(0, 5); Line { id: u; required property var modelData; required property int index; title: modelData.what; info: "Before this change, " + modelData.at; Btn { label: "Go back"; icon: "undo"; onClicked: Machine.undo(u.index) } } }
+        Repeater { model: Machine.undos.slice(0, 5); Line { id: u; required property var modelData; required property int index; title: modelData.what; info: "Before this change, " + Shell.day(new Date(modelData.at), true) + ", " + Qt.formatTime(new Date(modelData.at), Shell.clock24 ? "HH:mm" : "h:mm AP"); Btn { label: "Go back"; icon: "undo"; onClicked: Machine.undo(u.index) } } }
     }
 }

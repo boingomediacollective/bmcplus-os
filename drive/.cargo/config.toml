@@ -1,0 +1,3 @@
+# One file that runs on any PC, and in the sandbox, without Microsoft's C library beside it.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

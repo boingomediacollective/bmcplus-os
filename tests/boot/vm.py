@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Starts a bmcOS image in a virtual laptop, drives it, takes pictures and checks the built-in drive.
 
-  vm.py IMAGE OUT_DIR [--secure] [--size 1920x1080] [--memory 4096] [--serial] < commands
+  vm.py IMAGE OUT_DIR [--secure] [--size 1920x1080] [--memory 4096] [--files DIR] < commands
 
 The image sits on a pretend 32 GB USB stick. The laptop also has a pretend built-in drive holding random data, whose
 checksum must be the same afterwards. So must the part of the stick that the USB maker wrote; what bmcOS saves goes after it. The processor has no AVX, like the Gateway's.
 Commands: wait S | shot NAME | click X Y [right] | move X Y | drag X Y X2 Y2 | scroll N | type TEXT | key [meta-]NAME | hold NAME S | until-change S
+          | listen S (the system inside asks for pictures at 10.0.2.2:8765 with "shot NAME", "say WORDS" or "done")
+--files puts a folder on a second USB stick, called PROGRAMS, that is plugged in from the start.
+  plug MB (one more USB stick, empty) | words TEXT (anywhere: more words for the start line, such as modules_load=vivid for a pretend camera)
 Coordinates are screen pixels.
 """
 import argparse, hashlib, json, os, pathlib, shutil, socket, subprocess, sys, time
@@ -21,6 +24,7 @@ ap.add_argument("--second", default="", help="another USB stick to plug in, such
 ap.add_argument("--vars", help="the laptop's own memory of its start list, kept between starts")
 ap.add_argument("--stick", help="the stick to use, kept as it is afterwards; made from the image if it isn't there yet")
 ap.add_argument("--stick-size", type=int, default=32, help="in GB")
+ap.add_argument("--files", default="")
 ap.add_argument("--extra", default="", help="more words for the start line, for finding problems")
 a = ap.parse_args()
 W, H = map(int, a.size.split("x"))
@@ -48,12 +52,23 @@ if not drive.exists():
     subprocess.run(["mkfs.fat", "-F", "32", "--offset", "2048", drive, "102400"], check=True, stdout=subprocess.DEVNULL)
     with open(drive, "r+b") as f:
         f.seek(140 << 20); f.write(os.urandom(64 << 20))
+todo = sys.stdin.readlines()
+a.extra = " ".join([a.extra] + [l.strip()[6:] for l in todo if l.startswith("words ")]).strip()
 if a.extra:
     copy = out / "copy.img"; shutil.copy(a.image, copy); a.image = str(copy)
     cfg = out / "grub.cfg"
     subprocess.run(["mcopy", "-n", "-o", "-i", f"{copy}@@1M", "::boot/grub/grub.cfg", cfg], check=True)
     cfg.write_text(cfg.read_text().replace(" noresume", " noresume " + a.extra))
     subprocess.run(["mcopy", "-o", "-i", f"{copy}@@1M", cfg, "::boot/grub/grub.cfg"], check=True)
+programs_on = []
+if a.files:
+    programs = out / "programs.img"; programs.unlink(missing_ok=True)
+    size = sum(f.stat().st_size for f in pathlib.Path(a.files).rglob("*") if f.is_file())
+    with open(programs, "wb") as f:
+        f.truncate(size + size // 20 + (256 << 20) & ~0xfffff)
+    subprocess.run(["mkfs.fat", "-F", "32", "-n", "PROGRAMS", programs], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["mcopy", "-s", "-Q", "-i", programs, *pathlib.Path(a.files).iterdir(), "::"], check=True)
+    programs_on = ["-drive", f"id=programs,if=none,format=raw,file={programs}", "-device", "usb-storage,bus=x.0,drive=programs,removable=on"]
 stick = pathlib.Path(a.stick) if a.stick else out / "stick.img"
 if not a.no_stick and not (a.stick and stick.exists()):
     subprocess.run(["cp", "--sparse=always", a.image, stick], check=True)
@@ -78,7 +93,7 @@ cmd = ["qemu-system-x86_64", "-machine", "q35" + (",smm=on" if a.secure else "")
        "-device", "usb-tablet,bus=x.0", "-device", "usb-kbd,bus=x.0",
        "-vga", "none", "-device", f"virtio-vga,xres={W},yres={H}", "-display", "none",
        "-audiodev", "none,id=n", "-device", "intel-hda", "-device", "hda-duplex,audiodev=n",
-       "-nic", "user,model=virtio-net-pci", "-qmp", f"unix:{sock},server,nowait", "-serial", f"file:{out / 'serial.txt'}"]
+       "-nic", "user,model=virtio-net-pci", "-qmp", f"unix:{sock},server,nowait", "-serial", f"file:{out / 'serial.txt'}", *programs_on]
 if a.secure:
     cmd += ["-global", "driver=cfi.pflash01,property=secure,value=on"]
 vm = subprocess.Popen(cmd)
@@ -130,7 +145,29 @@ def keys(names, hold=80):
     do("send-key", keys=[{"type": "qcode", "data": n} for n in names], **{"hold-time": hold}); time.sleep(hold / 1000 + .08)
 
 
-for line in sys.stdin:
+def listen(seconds):
+    """Does what the system inside asks for, until it says done or falls silent for too long."""
+    door = socket.create_server(("127.0.0.1", 8765)); end = time.time() + seconds
+    try:
+        while time.time() < end:
+            door.settimeout(max(1, end - time.time()))
+            line, _ = door.accept()
+            with line, line.makefile("rw") as f:
+                line.settimeout(10); words = f.readline().strip()
+                kind, _, rest = words.partition(" ")
+                if kind == "shot": shot("".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in rest)[:60])
+                elif kind == "say":
+                    print(rest, flush=True)
+                    with open(out / "said.txt", "a") as said: said.write(rest + "\n")
+                f.write("ok\n"); f.flush()
+                if kind == "done": return
+    except TimeoutError:
+        print("nothing more was heard", flush=True)
+    finally:
+        door.close()
+
+
+for line in todo:
     w = line.split()
     if not w or w[0].startswith("#"):
         continue
@@ -162,6 +199,11 @@ for line in sys.stdin:
             if d != last: last, since = d, time.time()
             time.sleep(.5)
         print(f"{time.time() - start:6.1f}s  still", flush=True)
+    elif c == "listen": listen(float(w[1]))
+    elif c == "plug":
+        extra = out / "second-stick.img"; extra.write_bytes(b""); os.truncate(extra, int(w[1]) << 20)
+        do("blockdev-add", **{"node-name": "second", "driver": "raw", "file": {"driver": "file", "filename": str(extra)}})
+        do("device_add", driver="usb-storage", bus="x.0", drive="second", removable=True, id="second")
     elif c == "film":   # film NAME SECONDS EVERY: pictures only when something changed
         last = None; end = time.time() + float(w[2]); n = 0
         while time.time() < end:

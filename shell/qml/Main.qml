@@ -30,6 +30,19 @@ Parts {
         }
     }
 
+    Connections {
+        target: Shared
+        function show(path) { Shell.openWith("files", path.slice(0, path.lastIndexOf("/"))) }
+        function name(path) { return path.split("/").pop() }
+        function onClash(path, copy, by) {
+            const mine = by === Shared.person
+            Shell.notify("files", "Two versions of " + name(path), (mine ? "It changed on the shared drive while you had it open. " : by + " saved it at the same time. ") + "Both were kept: " + (mine ? "yours" : "theirs") + " is " + name(copy) + ".", [{ name: "Show", go: () => show(copy) }])
+        }
+        function onUnsaved(path) { Shell.notify("info", name(path) + " wasn’t saved", "The shared drive went away. Save it again, or save a copy on this laptop.") }
+        function onProblem(message) { Shell.notify("info", "Shared drive", message) }
+        function onBinned(why) { if (why) Shell.notify("info", "Shared drive", why); else Audio.play("trash") }
+    }
+
     // Work that a closed lid must not cut off.
     readonly property bool recording: Capture.recording || Capture.finishing
     onRecordingChanged: Care.hold("record", recording ? "Recording the screen" : "")
@@ -46,6 +59,13 @@ Parts {
                          name ? [{ name: "Close " + name, go: () => Programs.closeAll(id) }] : [])
         }
     }
+
+    // A founder can lock or erase this laptop from BMC Hub. The root service does it; the desktop signs out and steps aside.
+    Connections { target: Lost; function onChanged() { root.lost() } }
+    Connections { target: Session; function onChanged() { root.enlist() } }
+    Timer { interval: 600000; repeat: true; running: Shell.inside && Session.signedIn && !Lost.id; triggeredOnStart: true; onTriggered: root.enlist() }
+    function enlist() { if (Shell.inside && !Lost.locked) Lost.join(Account.displayName, Sys.hardware.laptop ?? "") }
+    function lost() { if (!Lost.locked) return; if (Session.signedIn) Session.signOut(); if (Shell.inside) Shell.lock() }
 
     // What Settings chose, carried out.
     Connections {
@@ -127,6 +147,7 @@ Parts {
         Tune.start(); Rest.start(); Pref.index(Pages.all); Posts.start(); Store.sweepTrash()
         Mixer.start(Pref.mono, Pref.rate, Pref.buffer)
         if (Account.ready) Desk.lockOnStart(true)
+        lost()
         if (Shell.startSound && Shell.stage === "intro") sting.start()
     }
     // Sound needs a moment after the picture; try once it is there.
@@ -273,10 +294,12 @@ Parts {
             else if (name === "play") Playing.toggle()
             else if (name === "next-song") Playing.next()
             else if (name === "last-song") Playing.previous()
+            else if (name === "hush") Alarms.stop()
             else if (name === "read-aloud") Pref.reader = Tune.hasReader && !Pref.reader
             else if (!Shell.inside) return
             else if (name === "power-key") Rest.press()
             else if (name === "controls") Shell.toggle("quick")
+            else if (name === "spaces" || name === "clips") Shell.toggle(name)
             else if (name === "menu" || name === "power") Shell.toggle("menu")
             else if (name === "all-windows") Desk.overview()
             else if (name === "show-desktop") Programs.clearDesk()
@@ -285,6 +308,8 @@ Parts {
             else if (name === "shot-part") Shell.capture("part")
             else if (name === "shot-screen") Shell.capture("screen")
             else if (name === "record") Shell.capture("record")
+            else if (name === "tasks") Shell.open("tasks")
+            else if (name.startsWith("open-")) Shell.open(name.slice(5))
             else if (name.startsWith("settings/")) Shell.open("settings", name.slice(9))
             else if (name === "settings" || name === "files" || name === "terminal") Shell.open(name)
         }
@@ -309,19 +334,104 @@ Parts {
         function onFailed(why) { Shell.notify("info", "Capture", why) }
     }
     Connections {
+        id: asks
+        target: Guard
+        function onSaid(kind, title, body, more) {
+            const see = { name: "See", go: () => Shell.open("settings", "security") }
+            const acts = kind === "paused" ? [{ name: "Stop it", go: () => Guard.ask({ do: "end-paused" }) }, see] : [see]
+            if (Shell.inside) Shell.notify("shield", title, body, acts)
+        }
+        // A network nobody has answered for yet. It counts as a stranger's until someone says so.
+        property string offered
+        function onChanged() {
+            const n = Guard.network
+            if (!Shell.inside || !n.id || n.id === offered || n.asked || n.home || n.open) return
+            offer.restart()   // after the welcome and "Connected"
+        }
+    }
+    Timer {
+        id: offer
+        interval: 9000; running: Shell.inside
+        onTriggered: {
+            const n = Guard.network
+            if (!Shell.inside || !n.id || n.asked || n.home || n.open) return
+            asks.offered = n.id
+            Shell.notify("wifi", "Is " + n.name + " your home network?", "At home, other devices can find this laptop and send it files. Everywhere else it stays hidden.",
+                [{ name: "Yes, home", go: () => Guard.setHome(true) }, { name: "No", go: () => Guard.setHome(false) }])
+        }
+    }
+    Connections {
         target: Drives
         function onPluggedIn(id, name) {
             Audio.play("plugged")
-            if (Pref.usb === "open") { Drives.open(id); return }
-            if (Pref.usb === "nothing") return
-            Shell.notify("usb", name, "What do you want to do with it?", [{ name: "Open in Files", go: () => Drives.open(id) }, { name: "Eject", go: () => Drives.eject(id) }, { name: "Nothing" }])
+            root.sticks[id] = name
+            if (Pref.cameraCards) Drives.peek(id); else root.greetDrive(id)
         }
+        function onPeeked(id, path) { if (path) Cards.look(id, path); else root.greetDrive(id) }
         function onUnplugged(name) { Audio.play("unplugged") }
-        function onOpened(path) { Shell.openFile(path, "folder") }
+        function onOpened(path) { if (!Shell.choosing) Shell.openFile(path, "folder") }
         function onEjected(name) { Shell.notify("usb", name, "You can take it out now.") }
         function onFailed(why) { Shell.notify("info", "USB drive", why) }
     }
+    // A drive that isn't from a camera, or that nobody wants to copy.
+    property var sticks: ({})
+    function greetDrive(id) {
+        if (Pref.usb === "open") Drives.open(id)
+        else if (Pref.usb === "ask") Shell.notify("usb", sticks[id] ?? "USB drive", "What do you want to do with it?", [{ name: "Open in Files", go: () => Drives.open(id) }, { name: "Eject", go: () => Drives.eject(id) }, { name: "Nothing" }])
+    }
+    Connections {
+        target: Cards
+        function onFound(id, at, count, bytes) {
+            if (!count) { root.greetDrive(id); return }
+            const to = place => () => Cards.copy(id, at, place + "/Camera")
+            Shell.notify("camera", root.sticks[id] ?? "Camera card", count + (count === 1 ? " photo or video, " : " photos and videos, ") + Catalog.size(bytes) + ". Copy them into a folder for each day?",
+                [{ name: "Copy", go: to(Desk.home + "/Pictures") }, Shared.on ? { name: "Copy to BMC Shared", go: to(Shared.at) } : { name: "Open in Files", go: () => Drives.open(id) }, { name: "Not now" }], undefined, true)
+        }
+        function onFinished(id, copied, there, failed, into, stopped) {
+            const said = [copied ? copied + (copied === 1 ? " file copied and checked" : " files copied and checked") : "", there ? there + " already here" : "", failed ? failed + " couldn’t be copied" : ""].filter(x => x).join(", ")
+            Shell.notify(failed ? "info" : "camera", stopped ? "Copying stopped" : failed ? "Some files didn’t copy" : "Camera card copied", (said || "Nothing was copied") + ". The card itself wasn’t changed.",
+                [{ name: "Show", go: () => Shell.openFile(into, "folder") }, { name: "Eject the card", go: () => Drives.eject(id) }], undefined, failed > 0)
+        }
+    }
+    readonly property bool carding: Cards.busy
+    onCardingChanged: Care.hold("card", carding ? "Copying a camera card" : "")
+    Binding { target: Clips; property: "on"; value: Pref.clips && Shell.inside }
+    Connections {
+        target: Screens
+        function onArrived(name, title) {
+            if (!Shell.inside) return
+            Shell.newScreen = { name: name, title: title }
+            if (Pref.newScreen === "ask") Shell.pane = "screen"; else Shell.useScreen(Pref.newScreen)
+        }
+    }
+    // Windows programs: one question before a new file runs, then news about it.
+    Connections {
+        target: Windows
+        function onAsk(path, name) { trust.path = path; trust.name = name }
+        function onStarted(name) { Shell.notify("grid", name, "Opening. The first time can take up to a minute.") }
+        function onInstalled(ids, names) { Shell.notify("grid", names.length === 1 ? names[0] + " is installed" : names.length + " programs are installed", names.length === 1 ? "Find it with Search, or in the BMC+ Toolbox." : names.join(", ")) }
+        function onFailed(name, why) { Shell.notify("info", name, why) }
+    }
+    Window {
+        id: trust
+        property string path
+        property string name
+        visible: path !== "" && Shell.inside; color: "transparent"; title: "Open a Windows program?"
+        width: Screen.width; height: Screen.height
+        LayerShell.Window.scope: "dock"
+        LayerShell.Window.layer: LayerShell.Window.LayerOverlay
+        LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
+        LayerShell.Window.exclusionZone: -1
+        LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityExclusive
+        Ask {
+            shown: trust.visible; title: "Open " + trust.name + "?"; yes: "Open"
+            body: "Only open Windows programs from people or companies you trust. It can change files in your Desktop, Documents, Downloads, Music, Pictures and Videos, but not the rest of bmcOS. Not every Windows program works here."
+                + (trust.visible && Sys.fromUsb ? "\n\n" + (Toolbox.place === "memory" ? "This USB stick can’t save, so anything you install is gone when you turn the laptop off. " : "") + "There is room for about " + Windows.room() + "." : "")
+            onAnswered: ok => { const p = trust.path; trust.path = ""; if (ok) Windows.trust(p) }
+        }
+    }
     Snipping {}
+    Ringing {}
     Connections {
         target: Net
         property string last

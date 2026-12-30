@@ -1,0 +1,26 @@
+#!/bin/sh
+# Fetches ClamAV's list of known harmful files and turns it into the small one that bmc-guard searches.
+# Runs as clamav. bmc-guard starts it once a day when the laptop is online.
+set -e
+dir=/var/lib/bmcplus/guard-list
+if [ -e /run/bmcplus/live ]; then
+	# From the USB it needs the roomy folder on the stick, or a saved part. Otherwise it would fill the memory.
+	if [ "$(cat /run/bmcplus/space 2>/dev/null)" = stick ]; then dir=/var/lib/bmcplus/space/guard-list
+	elif [ ! -e /run/bmcplus/kept ]; then exit 0; fi
+fi
+if [ "$1" = prepare ]; then install -d -o clamav -g clamav "$dir"; exit; fi
+[ "$(df --output=avail -B1M "$dir" | tail -1)" -gt 2000 ] || { echo "not enough room for the list"; exit 1; }
+cat > "$dir/freshclam.conf" <<C
+DatabaseDirectory $dir
+DatabaseMirror database.clamav.net
+TestDatabases no
+Bytecode no
+Foreground yes
+ConnectTimeout 30
+ReceiveTimeout 300
+C
+freshclam --config-file="$dir/freshclam.conf" --stdout
+set --
+for f in main daily; do for e in cld cvd; do [ ! -e "$dir/$f.$e" ] || { set -- "$@" "$dir/$f.$e"; break; }; done; done
+[ $# = 2 ] || { echo "the list isn't complete"; exit 1; }
+exec /usr/bin/bmc-guard list "$dir/list" "$@"

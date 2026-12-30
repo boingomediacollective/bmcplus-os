@@ -15,6 +15,7 @@ Column {
     }
     Card { title: "Workspaces"
         OptChips { title: "Workspaces"; info: "Each one has its own windows."; find: "virtual desktops spaces"; options: [1, 2, 3, 4, 6].map(n => ({ id: "" + n, name: "" + n })); value: "" + Pref.spaces; onPicked: id => Pref.spaces = parseInt(id) }
+        Line { title: "Saved layouts"; info: "Your apps, each in its place, opened with one click."; find: "arrangement window positions"; Btn { label: "Open"; onClicked: Shell.pane = "spaces" } }
         Line { visible: Pref.spaces > 1; title: "Moving between them"; info: "Set the keys you like."; Btn { label: "Open Shortcuts"; onClicked: Shell.openSetting("keys", "Workspaces") } }
     }
     Card { title: "Switching apps"
