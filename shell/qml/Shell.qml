@@ -58,7 +58,16 @@ QtObject {
     property var spots: ({})
     property string note: Desk.load("note", "")
 
-    onLookChanged: { Desk.save("look", look); Desk.titleBars(look) }
+    onLookChanged: { Desk.save("look", look); Desk.titleBars(look); suitWall() }
+    // Light and dark each have their backgrounds. One of the founder's own, or a plain color, stays.
+    property string darkWall: Desk.load("darkWall", "dark")
+    onDarkWallChanged: Desk.save("darkWall", darkWall)
+    property bool awake: false       // the choices from last time have been read
+    Component.onCompleted: awake = true
+    function suitWall() {
+        if (!awake || !walls.some(w => w.id === wall) || paleWall === (look === "light")) return
+        if (look === "light") { darkWall = wall; wall = "ice" } else wall = darkWall
+    }
     onEffectsChanged: { Desk.save("effects", effects); Desk.windowMotion(Theme.pace) }
     onWallChanged: Desk.save("wall", wall)
     onHighlightChanged: Desk.save("highlight", highlight)
@@ -76,7 +85,7 @@ QtObject {
     // "own" is a picture from Pref.ownWall and "plain" the color in Pref.plainColor.
     readonly property var walls: [
         { id: "dark", name: "Sapphire" }, { id: "crystal", name: "Platinum" }, { id: "monolith", name: "Monolith" }, { id: "silk", name: "Silk" },
-        { id: "eclipse", name: "Eclipse" }, { id: "deep", name: "Deep glass" }, { id: "formation", name: "Formation" }, { id: "pearl", name: "Pearl" }, { id: "ice", name: "Ice" }]
+        { id: "eclipse", name: "Eclipse" }, { id: "deep", name: "Deep glass" }, { id: "formation", name: "Formation" }, { id: "ice", name: "Ice" }, { id: "pearl", name: "Pearl" }]
     readonly property bool paleWall: wall === "ice" || wall === "pearl"     // names on the desktop turn dark
 
     // `page` is the app's own file, such as "HubApp.qml", and `size` its window: [width, height, least width].

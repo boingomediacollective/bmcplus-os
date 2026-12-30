@@ -8,7 +8,7 @@ Column {
         { name: "BMC+ Platinum", wall: "dark", look: "dark", highlight: "blue", iconStyle: "platinum", iconTile: "dark" },
         { name: "Monolith", wall: "monolith", look: "dark", highlight: "platinum", iconStyle: "platinum", iconTile: "dark" },
         { name: "Midnight silk", wall: "silk", look: "dark", highlight: "sky", iconStyle: "blue", iconTile: "dark" },
-        { name: "Eclipse", wall: "eclipse", look: "dark", highlight: "sky", iconStyle: "line", iconTile: "dark" },
+        { name: "Black tie", wall: "eclipse", look: "dark", highlight: "platinum", iconStyle: "platinum", iconTile: "dark" },
         { name: "Deep glass", wall: "deep", look: "dark", highlight: "blue", iconStyle: "blue", iconTile: "dark" },
         { name: "Formation", wall: "formation", look: "dark", highlight: "blue", iconStyle: "platinum", iconTile: "dark" },
         { name: "Pearl", wall: "pearl", look: "light", highlight: "blue", iconStyle: "blue", iconTile: "light" },
