@@ -69,6 +69,7 @@ QtObject {
     onWidgetsChanged: Desk.save("widgets", widgets)
     onNoteChanged: Desk.save("note", note)
 
+    // "own" is a picture from Pref.ownWall and "plain" the color in Pref.plainColor.
     readonly property var walls: [
         { id: "dark", name: "Sapphire" }, { id: "crystal", name: "Platinum" }, { id: "black", name: "Black tie" },
         { id: "mid", name: "Blue neon" }, { id: "ice", name: "Ice" }]
@@ -131,6 +132,27 @@ QtObject {
     property bool unseen: false
     property string settingsPage: "look"
 
+    // Settings, opened on one page with one row pointed out.
+    property string settingsRow
+    function openSetting(page, title) { settingsRow = ""; open("settings", page); settingsRow = title ?? "" }
+    // Reads its own choices again after a reset, a saved look or a setup file.
+    property Connections again: Connections {
+        target: Pref
+        function onShellReset() {
+            for (const k of ["look", "effects", "wall", "highlight", "moving", "motion", "dockGrows", "dockLeft", "dockSize", "dockHides", "clock24", "lockAfter", "sounds", "startSound", "widgets", "recSound", "docked"])
+                shell[k] = Desk.load(k, k === "effects" ? (Sys.lightPicked ? "light" : "full") : Pref.normal(k))
+        }
+    }
+
+    // Backgrounds of the founder's own. The picture is copied in first, so it stays when the original moves.
+    function useWall(path) { waiting = true; Store.addWalls([path]) }
+    function showWall(path) { Pref.ownWall = path; wall = "own" }
+    function nextWall() {
+        const l = Pref.ownWalls.length > 1 ? Pref.ownWalls : []
+        if (l.length) showWall(l[(l.indexOf(Pref.ownWall) + 1) % l.length])
+        else { const i = walls.findIndex(w => w.id === wall); wall = walls[(i + 1) % walls.length].id }
+    }
+    property bool waiting: false
     signal raise(string id, string file)
     signal toast(string icon, string title, string body, var acts)   // acts: [{name, go}]
 
@@ -169,6 +191,8 @@ QtObject {
     property Connections arrived: Connections { target: Programs; function onChanged() { if (shell.starting && Programs.open[shell.starting] > 0) shell.starting = "" } }
     function openFile(path, kind) {
         pane = ""
+        const other = kind === "folder" ? "" : AppCare.opener(kind, path)      // chosen in Settings, Apps
+        if (other && Programs.has(other)) { Programs.start(other, [path]); return }
         if (kind === "folder") openWith("files", path)
         else if (kind === "picture") openWith("photos", path)
         else if (kind === "video" || kind === "sound") openWith("player", path)
@@ -180,12 +204,25 @@ QtObject {
     function toggle(name) { if (inside) pane = pane === name ? "" : name }
     function flip(list, id) { return list.includes(id) ? list.filter(x => x !== id) : list.concat([id]) }
 
-    function notify(icon, title, body, acts) {
+    // Quiet by hand, or by itself while recording, in full screen or at night.
+    readonly property bool quietNow: quietTime || (Pref.quietRecording && Capture.recording) || (Pref.quietFull && filled) || (Pref.quietNight && nightHours)
+    property bool nightHours: false
+    property Timer clockwork: Timer { interval: 30000; running: true; repeat: true; triggeredOnStart: true; onTriggered: { const h = new Date().getHours(), a = Pref.quietFrom, b = Pref.quietTo; shell.nightHours = a === b || (a < b ? h >= a && h < b : h >= a || h < b) } }
+    property var noteFrom: ({})      // apps that have sent something, for their own choices in Settings
+    // `app` is the app's name when it comes from one. Settings decides for each: pop-ups and sound, quiet pop-ups, only the list, or nothing.
+    function notify(icon, title, body, acts, app, urgent) {
+        const level = app ? Pref.noteApps[app] ?? "all" : "all"
+        if (app && !noteFrom[app]) { noteFrom[app] = true; noteFromChanged() }
+        if (level === "off") return
         notices.insert(0, { icon: icon, title: title, body: body, at: Date.now() })
         while (notices.count > 30) notices.remove(30)
         if (pane !== "notes") unseen = true
-        if (!quietTime) { Audio.play("notify"); toast(icon, title, body, acts ?? []) }
+        if (level === "list" || (quietNow && !urgent)) return
+        if (level === "all" && Pref.noteSound) Audio.play("notify")
+        if (Pref.flash) flash()
+        toast(icon, title, body, acts ?? [])
     }
+    signal flash()
     function lock() { if (inside) { pane = ""; Desk.lock() } }
     function enter() { stage = "desk"; Audio.play("click") }
     function signIn() { if (inside) pane = "signin" }   // the shared BMC+ sign-in, over whatever is open

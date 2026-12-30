@@ -1,5 +1,7 @@
 #include "account.h"
+#include "appcare.h"
 #include "audio.h"
+#include "blue.h"
 #include "browser.h"
 #include "capture.h"
 #include "care.h"
@@ -8,13 +10,23 @@
 #include "files.h"
 #include "glow.h"
 #include "glyphs.h"
+#include "links.h"
+#include "machine.h"
+#include "mixer.h"
 #include "network.h"
+#include "posts.h"
+#include "prefs.h"
+#include "printers.h"
 #include "programs.h"
 #include "relay.h"
+#include "rest.h"
+#include "screens.h"
 #include "session.h"
 #include "share.h"
+#include "store.h"
 #include "system.h"
 #include "toolbox.h"
+#include "tuner.h"
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
@@ -52,6 +64,8 @@ int main(int argc, char **argv)
     font.setHintingPreference(QFont::PreferNoHinting);
     app.setFont(font);
 
+    Prefs prefs(greeting);   // the lock screen reads the same choices, and may not change them
+    qmlRegisterSingletonInstance("BMC.System", 1, 0, "Pref", &prefs);
     Account account;
     System system(greeting);
     Audio audio;
@@ -75,6 +89,18 @@ int main(int argc, char **argv)
     std::optional<Toolbox> toolbox;
     std::optional<Share> share;
     std::optional<Care> care;
+    // What Settings changes. Pref holds the choices; these carry them out.
+    std::optional<Tuner> tuner;
+    std::optional<Rest> rest;
+    std::optional<Screens> screens;
+    std::optional<Mixer> mixer;
+    std::optional<Blue> blue;
+    std::optional<Links> links;
+    std::optional<Store> store;
+    std::optional<AppCare> appCare;
+    std::optional<Printers> printers;
+    std::optional<Machine> machine;
+    std::optional<Posts> posts;
     if (!greeting) {
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Net", &network.emplace());
@@ -82,6 +108,17 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Toolbox", &toolbox.emplace(&programs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Share", &share.emplace(&programs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Care", &care.emplace(&programs, &*share, &system));
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Tune", &tuner.emplace(&prefs));
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Rest", &rest.emplace(&prefs, &system));
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Screens", &screens.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Mixer", &mixer.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Blue", &blue.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Links", &links.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Store", &store.emplace(&prefs));
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "AppCare", &appCare.emplace(&programs));
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Printers", &printers.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Machine", &machine.emplace(&prefs));
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Posts", &posts.emplace());
     }
     qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");
     qmlRegisterType<Relay>("BMC.System", 1, 0, "Relay");

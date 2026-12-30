@@ -47,6 +47,59 @@ Parts {
         }
     }
 
+    // What Settings chose, carried out.
+    Connections {
+        target: Posts
+        function onArrived(id, app, file, title, body, acts, urgent) {
+            const it = Programs.installed.find(a => a.file === file || a.name === app)
+            Shell.notify("bell", title || app, body, acts.map(a => ({ name: a.name, go: () => Posts.chosen(id, a.id) })), it?.name ?? app, urgent)
+        }
+    }
+    Connections {
+        target: Store
+        function onWallsAdded(paths, problem) {
+            if (paths.length && Shell.waiting) Shell.showWall(paths[0])
+            if (problem) Shell.notify("picture", "Background", problem)
+            Shell.waiting = false
+        }
+    }
+    Connections { target: Tune; function onDaylight(day) { Shell.look = day ? "light" : "dark" } }
+    Binding { target: Rest; property: "busy"; value: Shell.watching || (Pref.awakeBusy && (root.recording || Care.busy.length > 0)) }
+    Connections {
+        target: Rest
+        function onDarken() { if (Shell.inside) Screens.off() }
+        function onAct(what) { what === "lock" ? Shell.lock() : Shell.toggle("menu") }
+    }
+    Connections { target: Screens; function onFailed(why) { Shell.notify("desktop", "Display", why) } }
+    Connections { target: Machine; function onFailed(why) { Shell.notify("info", "Settings", why) } }
+    Binding { target: Audio; property: "level"; value: Pref.alertLevel / 100 }
+    Binding { target: Audio; property: "clicks"; value: Pref.clickSounds }
+    Binding { target: Audio; property: "top"; value: Pref.over100 ? 1.5 : 1 }
+    // A different picture of your own each hour or each day.
+    Timer {
+        interval: 60000; repeat: true; running: Pref.wallTurn !== "off" && Shell.inside; triggeredOnStart: true
+        property bool begun: false
+        onTriggered: {
+            const now = new Date(), mark = Pref.wallTurn === "hour" ? now.getHours() + 24 * now.getDate() : now.getDate(), was = Desk.load("turnedAt", -1)
+            if (Pref.wallTurn === "start" ? !begun : was !== mark) { if (was !== -1 || Pref.wallTurn === "start") Shell.nextWall(); Desk.save("turnedAt", mark) }
+            begun = true
+        }
+    }
+    Window {
+        id: blink
+        visible: false; color: "transparent"; title: "Flash"; width: Screen.width; height: Screen.height
+        LayerShell.Window.scope: "dock"
+        LayerShell.Window.layer: LayerShell.Window.LayerOverlay
+        LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
+        LayerShell.Window.exclusionZone: -1
+        LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
+        // Two slow, soft pulses. Quick flashing can hurt people with photosensitive epilepsy.
+        Rectangle { id: sheet; anchors.fill: parent; color: "white"; opacity: 0 }
+        SequentialAnimation { id: pulse; loops: 2; NumberAnimation { target: sheet; property: "opacity"; to: .4; duration: 260 } NumberAnimation { target: sheet; property: "opacity"; to: 0; duration: 420 } onFinished: blink.visible = false }
+        Connections { target: Shell; function onFlash() { blink.visible = true; pulse.restart() } }
+    }
+    ScreenGuard {}
+
     readonly property bool guarded: !Shell.inside
     onGuardedChanged: if (started) Desk.guard(guarded)
     function begin() {
@@ -54,6 +107,8 @@ Parts {
         Sys.ready()
         Desk.titleBars(Shell.look)
         Desk.windowMotion(Theme.pace)
+        Tune.start(); Rest.start(); Posts.start(); Store.sweepTrash()
+        Mixer.start(Pref.mono, Pref.rate, Pref.buffer)
         if (Account.ready) Desk.lockOnStart(true)
         if (Shell.startSound && Shell.stage === "intro") sting.start()
     }
@@ -139,8 +194,9 @@ Parts {
         width: 344; height: toast.height + 4
         LayerShell.Window.scope: "dock"
         LayerShell.Window.layer: LayerShell.Window.LayerOverlay
-        LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorRight
+        LayerShell.Window.anchors: (Pref.noteCorner === "bottom" ? LayerShell.Window.AnchorBottom : LayerShell.Window.AnchorTop) | LayerShell.Window.AnchorRight
         LayerShell.Window.margins.top: 12
+        LayerShell.Window.margins.bottom: 16
         LayerShell.Window.margins.right: 0
         LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
         Glass {
@@ -153,7 +209,7 @@ Parts {
                 x: 56; y: note.height + 4; spacing: 8
                 Repeater { model: toast.acts; Btn { required property var modelData; required property int index; main: index === 0; label: modelData.name; onClicked: { toast.open = false; modelData.go?.() } } }
             }
-            Timer { id: away; interval: toast.acts.length ? 14000 : 5500; onTriggered: toast.open = false }
+            Timer { id: away; interval: Pref.noteTime * (toast.acts.length ? 2300 : 1000); onTriggered: toast.open = false }
             Connections { target: Shell; function onToast(icon, title, body, acts) { toast.acts = acts; note.icon = icon; note.title = title; note.body = body; toast.open = true; away.restart() } }
         }
     }
@@ -191,6 +247,7 @@ Parts {
             else if (name === "brighter") Sys.brightness = Sys.brightness + .08
             else if (name === "dimmer") Sys.brightness = Sys.brightness - .08
             else if (!Shell.inside) return
+            else if (name === "power-key") Rest.press()
             else if (name === "menu" || name === "power") Shell.toggle("menu")
             else if (name === "all-windows") Desk.overview()
             else if (name === "show-desktop") Programs.clearDesk()
@@ -206,8 +263,8 @@ Parts {
         target: Sys
         property bool warned: false
         function onBatteryChanged() {
-            const low = Sys.hasBattery && !Sys.charging && Sys.battery <= 15
-            if (low && !warned) Shell.notify("plug", "Battery is low", Sys.battery + "% left. Plug the laptop in.")
+            const low = Sys.hasBattery && !Sys.charging && Sys.battery <= Pref.lowAt
+            if (low && !warned) { Shell.notify("plug", "Battery is low", Sys.battery + "% left. Plug the laptop in."); if (Pref.lowDo === "quiet") Sys.mode = "quiet" }
             warned = low
         }
     }
@@ -225,6 +282,8 @@ Parts {
         target: Drives
         function onPluggedIn(id, name) {
             Audio.play("plugged")
+            if (Pref.usb === "open") { Drives.open(id); return }
+            if (Pref.usb === "nothing") return
             Shell.notify("usb", name, "What do you want to do with it?", [{ name: "Open in Files", go: () => Drives.open(id) }, { name: "Eject", go: () => Drives.eject(id) }, { name: "Nothing" }])
         }
         function onUnplugged(name) { Audio.play("unplugged") }
@@ -244,7 +303,7 @@ Parts {
         function onStageChanged() { greet() }
         Component.onCompleted: greet()
         function greet() {
-            if (Shell.inside && !greeted) { greeted = true; Desk.lockAfter(Shell.lockAfter); if (Sys.fromUsb) hello.start() }
+            if (Shell.inside && !greeted) { greeted = true; for (const id of Pref.startApps) if (Shell.app(id)) Shell.open(id); Desk.lockAfter(Shell.lockAfter); if (Sys.fromUsb) hello.start() }
         }
     }
     Timer { id: hello; interval: 1600; onTriggered: Shell.notify("usb", "Running from your USB", "Try anything. Nothing is saved, and your laptop’s own drive isn’t touched.") }

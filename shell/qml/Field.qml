@@ -7,6 +7,7 @@ FocusScope {
     property string hint
     property bool secret: false
     property bool numbers: false
+    property int big: 17
     signal accepted()
     implicitHeight: 48
     Rectangle {
@@ -19,7 +20,7 @@ FocusScope {
         anchors { fill: parent; leftMargin: 15; rightMargin: 15 }
         verticalAlignment: TextInput.AlignVCenter
         focus: true; activeFocusOnTab: true; clip: true; selectByMouse: true
-        color: Theme.ink; font.family: "Geist"; font.pixelSize: 17
+        color: Theme.ink; font.family: Theme.font; font.pixelSize: Math.round(f.big * Theme.text)
         selectionColor: "#2168eb"; selectedTextColor: "white"
         echoMode: f.secret ? TextInput.Password : TextInput.Normal
         inputMethodHints: f.numbers ? Qt.ImhDigitsOnly : f.secret ? Qt.ImhSensitiveData : Qt.ImhNoAutoUppercase
@@ -29,5 +30,5 @@ FocusScope {
         Accessible.name: f.label
         Accessible.passwordEdit: f.secret
     }
-    T { visible: !input.text && f.hint; text: f.hint; quiet: true; font.pixelSize: 17; x: 15; anchors.verticalCenter: parent.verticalCenter }
+    T { visible: !input.text && f.hint; text: f.hint; quiet: true; font.pixelSize: f.big; x: 15; anchors.verticalCenter: parent.verticalCenter }
 }

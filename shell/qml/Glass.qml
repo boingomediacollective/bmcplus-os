@@ -5,7 +5,7 @@ Rectangle {
     id: g
     property color tint: Theme.glass
     property bool live: false          // blur behind (only for sheets that sit alone in their window)
-    radius: 14
+    radius: Theme.r(14)
     color: tint
     border.width: 1
     border.color: Theme.ring
@@ -30,4 +30,5 @@ Rectangle {
     onHeightChanged: Qt.callLater(reblur)
     Component.onCompleted: Qt.callLater(reblur)
     Connections { target: Theme; function onFullChanged() { g.reblur() } }
+    onRadiusChanged: Qt.callLater(reblur)
 }
