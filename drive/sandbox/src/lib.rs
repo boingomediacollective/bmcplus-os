@@ -18,7 +18,10 @@ use windows::{
             ACL,
             Authorization::*,
             CreateWellKnownSid, DACL_SECURITY_INFORMATION, FreeSid,
-            Isolation::{CreateAppContainerProfile, DeriveAppContainerSidFromAppContainerName},
+            Isolation::{
+                CreateAppContainerProfile, DeleteAppContainerProfile,
+                DeriveAppContainerSidFromAppContainerName,
+            },
             PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, SECURITY_CAPABILITIES,
             SID_AND_ATTRIBUTES, SUB_CONTAINERS_AND_OBJECTS_INHERIT, WELL_KNOWN_SID_TYPE,
             WinCapabilityInternetClientServerSid, WinCapabilityInternetClientSid,
@@ -63,6 +66,12 @@ fn identity() -> Result<Sid> {
             Err(e) => Err(e).context("the sandbox"),
         }
     }
+}
+
+/// Takes the identity out of Windows again. Folders keep a line about an identity that is no more.
+pub fn forget() {
+    // SAFETY: a constant name.
+    let _ = unsafe { DeleteAppContainerProfile(NAME) };
 }
 
 fn known(kind: WELL_KNOWN_SID_TYPE) -> Result<Vec<u8>> {

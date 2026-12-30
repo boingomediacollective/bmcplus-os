@@ -44,6 +44,7 @@ impl BmcPlus {
         })?;
         match r.status().as_u16() {
             200 => r.json().await.map_err(|_| Fault::Failed),
+            408 | 429 => Err(Fault::Failed), // busy, which says nothing about the key
             400..=499 => Err(Fault::SignIn),
             _ => Err(Fault::Failed),
         }

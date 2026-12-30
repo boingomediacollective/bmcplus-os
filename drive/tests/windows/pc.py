@@ -33,7 +33,8 @@ found = sorted(str(f.relative_to(files)) for f in files.rglob("*") if f.is_file(
 assert (files / "hello/from the laptop.txt").read_text() == "over the internet"
 assert now["people"] == ["Sam"], now["people"]
 # Pulled out without a word, and back in.
-def disk(what): subprocess.run(["diskpart"], input=f'select vdisk file="{os.environ["TEMP"]}\\ntfs.vhdx"\n{what} vdisk\n', text=True, check=True, stdout=subprocess.DEVNULL)
-disk("detach"); wait(lambda: now["state"] == "unplugged", 30); print("noticed that the drive was pulled out")
-disk("attach"); wait(lambda: now["state"] == "on", 60); print("and that it came back")
+n = subprocess.run(["pwsh", "-c", "(Get-Partition -DriveLetter X).DiskNumber"], capture_output=True, text=True, check=True).stdout.strip()
+def disk(gone): subprocess.run(["pwsh", "-c", f"Set-Disk -Number {n} -IsOffline ${gone}"], check=True, stdout=out, stderr=out); time.sleep(3); print("gone:", gone, os.path.exists("X:/"), now["state"])
+disk(True); wait(lambda: now["state"] == "unplugged", 30); print("noticed that the drive was pulled out")
+disk(False); wait(lambda: now["state"] == "on", 60); print("and that it came back")
 click("quit"); p.wait(20)
