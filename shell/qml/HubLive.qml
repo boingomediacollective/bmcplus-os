@@ -10,6 +10,16 @@ HubPageBody {
     property var people: []
     property var chat: []
     property bool older: false
+    property var words: null           // words the chat refuses; null until read
+    property bool crowd: false
+    Component.onCompleted: readWords()
+    function readWords() { HubData.ask("GET", "rest/v1/chat_blocked_words?select=word&order=word", null, (bad, v) => { if (!bad) words = v.map(w => w.word) }) }
+    function block(text) {
+        const w = text.trim().toLowerCase()
+        if (!/^[a-z0-9 ]{2,40}$/.test(w)) { HubData.said("Use 2 to 40 letters or numbers.", true, null); return false }
+        HubData.change("POST", "rest/v1/chat_blocked_words", { word: w }, bad => { HubData.said(bad || "“" + w + "” is blocked in chat.", !!bad, null); readWords() }); return true
+    }
+    function mute(m, minutes, words_) { act("POST", "rest/v1/chat_timeouts?on_conflict=user_id", { user_id: m.user_id, until: new Date(Date.now() + minutes * 60000).toISOString() }, m.name + " can’t chat for " + words_ + ".", "return=representation,resolution=merge-duplicates") }
     function look() {
         HubData.loadStreams()
         if (!on) { people = []; chat = []; return }
@@ -69,6 +79,9 @@ HubPageBody {
                 Row { spacing: 10; anchors.right: parent.right
                     T { text: "Slow mode"; quiet: true; height: 30; verticalAlignment: Text.AlignVCenter }
                     Chips { value: String(l.on?.slow_mode ?? 0); options: [{ id: "0", name: "Off" }, { id: "5", name: "5 sec" }, { id: "10", name: "10 sec" }, { id: "30", name: "30 sec" }]; onPicked: v => l.act("PATCH", "rest/v1/streams?id=eq." + l.on.id, { slow_mode: Number(v) }, v === "0" ? "Slow mode is off." : "Slow mode is on.") } } }
+            Btn { visible: l.people.length > 0; label: l.crowd ? "Hide who’s watching" : "Who’s watching (" + l.people.length + ")"; icon: "person"; onClicked: l.crowd = !l.crowd }
+            Flow { visible: l.crowd && l.people.length > 0; width: parent.width; spacing: 6
+                Repeater { model: l.crowd ? l.people : []; Rectangle { required property var modelData; width: Math.min(cc.width, pn.implicitWidth + 22); height: 28; radius: 7; color: Theme.fill2; T { id: pn; text: parent.modelData.name || parent.modelData.email || "A viewer"; width: parent.width - 22; elide: Text.ElideRight; anchors.centerIn: parent } } } }
             Row {
                 width: parent.width; spacing: 8
                 HubWell { id: pin; width: parent.width - 80; hint: l.on?.pinned ? "Pinned: " + l.on.pinned : "Pin a message for everyone"; most: 300; onAccepted: pinIt.clicked() }
@@ -84,15 +97,31 @@ HubPageBody {
                     required property var modelData
                     width: ListView.view.width; height: Math.max(40, words.implicitHeight + 16)
                     HoverHandler { id: over }
-                    Column { id: words; spacing: 1; width: parent.width - 190; anchors.verticalCenter: parent.verticalCenter
+                    Column { id: words; spacing: 1; width: parent.width - 170; anchors.verticalCenter: parent.verticalCenter
                         T { text: m.modelData.name + (m.modelData.role === "staff" ? ", staff" : ""); quiet: true; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight }
                         T { text: m.modelData.body; width: parent.width; wrapMode: Text.Wrap } }
                     Row { spacing: 6; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                         opacity: over.hovered || a.activeFocus || b.activeFocus ? 1 : .35
                         Btn { id: a; label: "Hide"; onClicked: l.act("PATCH", "rest/v1/live_chat?id=eq." + m.modelData.id, { hidden: true }, "The message is hidden.") }
-                        Btn { id: b; visible: m.modelData.role !== "staff"; label: "Mute 10 min"; onClicked: l.act("POST", "rest/v1/chat_timeouts?on_conflict=user_id", { user_id: m.modelData.user_id, until: new Date(Date.now() + 600000).toISOString() }, m.modelData.name + " can’t chat for 10 minutes.", "return=representation,resolution=merge-duplicates") } }
+                        Btn { id: b; label: "More"; onClicked: { rest.about = m.modelData; rest.parent = b; rest.open() } } }
                 }
             }
+        }
+    }
+
+    Popup {
+        id: rest
+        property var about: ({})
+        y: 34; width: 230; padding: 6
+        background: Rectangle { radius: 10; color: Theme.light ? "#ffffff" : "#1a2030"; border.color: Theme.ring }
+        component Pick: Press { id: k; property string text; label: text; solid: true; width: parent.width; height: 34; radius: 6; Rectangle { anchors.fill: parent; radius: 6; color: k.hovered ? Theme.fill2 : "transparent" } T { text: k.text; x: 10; width: parent.width - 20; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter } }
+        contentItem: Column {
+            readonly property bool staff: rest.about.role === "staff"
+            Pick { text: "Pin this message"; onClicked: { rest.close(); l.act("PATCH", "rest/v1/streams?id=eq." + l.on.id, { pinned: rest.about.body.slice(0, 300) }, "Pinned.") } }
+            Pick { visible: !parent.staff; text: "Mute for 10 minutes"; onClicked: { rest.close(); l.mute(rest.about, 10, "10 minutes") } }
+            Pick { visible: !parent.staff; text: "Mute for an hour"; onClicked: { rest.close(); l.mute(rest.about, 60, "an hour") } }
+            Pick { visible: !parent.staff; text: "Mute for a day"; onClicked: { rest.close(); l.mute(rest.about, 1440, "a day") } }
+            Pick { visible: !parent.staff; text: "Hide everything they wrote"; onClicked: { rest.close(); l.act("PATCH", "rest/v1/live_chat?stream_id=eq." + l.on.id + "&user_id=eq." + rest.about.user_id, { hidden: true }, "Everything " + rest.about.name + " wrote is hidden.") } }
         }
     }
 
@@ -146,6 +175,18 @@ HubPageBody {
                     else save(np.gone ? null : HubData.next.background_url)
                 }
             }
+        }
+    }
+    Rectangle {
+        visible: l.words !== null; width: parent.width; height: bw.implicitHeight + 36; radius: 12; color: Theme.fill
+        Column {
+            id: bw
+            x: 20; y: 18; width: parent.width - 40; spacing: 12
+            T { text: "Blocked words"; font.pixelSize: 16; font.weight: Font.DemiBold }
+            T { quiet: true; width: parent.width; wrapMode: Text.WordWrap; text: "Chat refuses any message with one of these in it." }
+            Row { spacing: 8; HubWell { id: nw; width: 240; hint: "Add a word"; most: 40; onAccepted: if (l.block(text)) text = "" } Btn { height: 38; label: "Block"; enabled: nw.text.trim() !== ""; onClicked: if (l.block(nw.text)) nw.text = "" } }
+            Flow { visible: (l.words ?? []).length > 0; width: parent.width; spacing: 6
+                Repeater { model: l.words ?? []; Btn { required property string modelData; label: modelData; icon: "close"; Accessible.name: "Allow " + modelData; onClicked: HubData.change("DELETE", "rest/v1/chat_blocked_words?word=eq." + encodeURIComponent(modelData), null, bad => { HubData.said(bad || "“" + modelData + "” is allowed again.", !!bad, null); l.readWords() }) } } }
         }
     }
     Btn { visible: l.past.length > 0; label: l.older ? "Hide past lives" : "Past lives (" + l.past.length + ")"; onClicked: l.older = !l.older }

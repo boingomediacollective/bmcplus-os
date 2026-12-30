@@ -92,6 +92,13 @@ function coming(d, now) {
     return out.sort((a, b) => order(a) === order(b) ? 0 : order(a) - order(b))
 }
 
+function releases(d, now) {
+    const later = x => !x.published && x.publish_at && new Date(x.publish_at).getTime() > now
+    return d.series.filter(later).map(s => ({ id: s.id, kind: word(s), name: s.name, at: new Date(s.publish_at).getTime() }))
+        .concat(d.episodes.filter(later).map(e => ({ id: e.id, kind: "Episode", name: videoName(e.id, d.series, d.episodes), at: new Date(e.publish_at).getTime() }))).sort((a, b) => a.at - b.at)
+}
+function realDay(text) { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(text), d = m && new Date(+m[1], m[2] - 1, +m[3]); return !!m && d.getMonth() === m[2] - 1 && d.getDate() === +m[3] }
+
 // Everything that wants a look, most urgent first. page and id say where it is fixed.
 function todo(d, now, h24) {
     const now_ = [], soon = [], later = []
@@ -130,20 +137,20 @@ function watched(rows, series, episodes) {
 // The site has counted views per day since this day.
 const COUNTED_SINCE = "2026-12-29"
 function dayKey(t) { const d = new Date(t); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2) }
-// The last 7 days, oldest first: {day, name, views}. views is null for days from before the counting.
-function week(rows, now) {
-    const sums = {}, out = []
+// The last 7 days (or more), oldest first: {day, name, views}. views is null for days from before the counting.
+function week(rows, now, days) {
+    const sums = {}, out = [], span = days || 7
     for (const r of rows) sums[r.day] = (sums[r.day] || 0) + r.views
-    for (let i = 6; i >= 0; i--) {
+    for (let i = span - 1; i >= 0; i--) {
         const d = new Date(now); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i)
         const day = dayKey(d)
-        out.push({ day: day, name: i ? DAYS[d.getDay()] : "Today", views: day < COUNTED_SINCE ? null : sums[day] || 0 })
+        out.push({ day: day, name: !i ? "Today" : span > 7 ? MONTHS[d.getMonth()] + " " + d.getDate() : DAYS[d.getDay()], views: day < COUNTED_SINCE ? null : sums[day] || 0 })
     }
     return out
 }
 function weekSide(week) {
     const blank = week.some(d => d.views === null)
-    return blank ? "Counting since Dec 29" : many(week.reduce((n, d) => n + d.views, 0), "view") + " in the last 7 days"
+    return blank ? "Counting since Dec 29" : many(week.reduce((n, d) => n + d.views, 0), "view") + " in the last " + week.length + " days"
 }
 // The top of the chart: a round number at or above the highest day.
 function roof(n) { if (n <= 4) return 4; const p = Math.pow(10, Math.floor(Math.log10(n))); return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map(m => m * p).find(m => m >= n) }
@@ -173,12 +180,92 @@ function timeLeft(samples, done, size) {
 const COMPANIES = [{ id: "BMC", name: "BMC Production" }, { id: "YouthOutsideFilms", name: "YouthOutside" }]
 function company(id) { return (COMPANIES.find(c => c.id === id) || COMPANIES[0]).name }
 const PLACES = ["Park", "Building", "School", "Court", "Street", "Home", "Store", "Restaurant", "Rooftop", "Studio", "Warehouse", "Airbnb", "Other"]
+const WARNINGS = ["Coarse Language", "Violence", "Nudity", "Sexual Content", "Substance Use", "Smoking", "Frightening Scenes", "Flashing Lights", "Mature Themes"]
+const CREDIT_ROLES = ["Director", "Producer", "Executive Producer", "Writer", "Created by", "Starring", "Cast", "Host", "Narrator", "Editor", "Cinematographer", "Music"]
+const ROLES = [
+    { id: "viewer", name: "Viewer", about: "A regular viewer. Can’t manage anything." },
+    { id: "admin", name: "Founder (admin)", about: "Everything: all shows, accounts and settings, here and on the site." },
+    { id: "production_manager", name: "Production Manager", about: "Adds, edits and uploads for the one company picked below, on the site." },
+    { id: "stream_manager", name: "Stream Manager", about: "Plans and starts lives, on the site." },
+    { id: "production_staff", name: "Production Staff", about: "Scripts and location scouting, on the site." }]
+function roleName(id) { return (ROLES.find(r => r.id === id) || ROLES[0]).name }
 const RATINGS = ["NR", "G", "PG", "PG-13", "TV-Y", "TV-G", "TV-PG", "TV-14", "TV-MA", "R"]
 const LABELS = ["Sports", "Culture", "Comedy", "Drama", "Documentary", "Music", "Lifestyle", "Reality", "Action", "Horror", "Animation", "Education", "Interview", "Behind the Scenes", "Gaming", "Skit", "Podcast", "Fashion", "Food", "Travel", "Community", "Youth", "Short Film", "Live"]
 
 function matches(query, words) {
     const text = words.join(" ").toLowerCase()
     return String(query).trim().toLowerCase().split(/\s+/).every(w => text.includes(w))
+}
+
+// ---- The database, as a founder may read it ----
+const TABLES = [
+    { id: "series", name: "Titles", order: "created_at" }, { id: "episodes", name: "Episodes", order: "series_id" }, { id: "streams", name: "Lives", order: "starts_at" }, { id: "premieres", name: "Premieres", order: "starts_at" },
+    { id: "home_rows", name: "Home rows", order: "position", up: true }, { id: "studios", name: "Companies", order: "created_at" }, { id: "announcements", name: "News", order: "created_at" },
+    { id: "accounts", name: "Accounts and emails" }, { id: "daily_views", name: "Views per day", order: "day" }, { id: "live_chat", name: "Chat messages", order: "created_at" }, { id: "chat_timeouts", name: "Muted in chat", order: "until" }, { id: "chat_blocked_words", name: "Blocked words", order: "word", up: true },
+    { id: "scripts", name: "Scripts", order: "created_at" }, { id: "locations", name: "Locations", order: "created_at" }, { id: "location_photos", name: "Location photos", order: "created_at" }, { id: "admin_log", name: "Changes", order: "id" }]
+function cell(v) { return v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v) }
+// A spreadsheet file. Text that a spreadsheet would run as a formula gets a quote in front.
+function csv(rows) {
+    if (!rows.length) return ""
+    const cols = Object.keys(rows[0]), put = v => { let t = cell(v); if (typeof v === "string" && /^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t }
+    return [cols.map(put).join(",")].concat(rows.map(r => cols.map(c => put(r[c])).join(","))).join("\r\n") + "\r\n"
+}
+
+// ---- The site's Home page ----
+// The big banner: titles that are on it, in order. {id, label, text, mark}
+function slides(series) {
+    const place = s => s.hero_order === null || s.hero_order === undefined ? s.sort_order || 0 : s.hero_order
+    return series.filter(s => s.featured !== false).sort((a, b) => place(a) - place(b)).map(s => ({ id: s.id, label: s.hero_label || "", text: s.hero_text || "", mark: s.hero_mark || "" }))
+}
+// What has to change in the titles to put this banner on the site: [{id, values}]
+function bannerChanges(series, draft) {
+    const out = []
+    for (const s of series) {
+        const at = draft.findIndex(d => d.id === s.id), d = draft[at]
+        if (!d) { if (s.featured !== false) out.push({ id: s.id, values: { featured: false } }); continue }
+        const v = { featured: true, hero_order: at, hero_label: d.label.trim(), hero_text: d.text.trim(), hero_mark: d.mark }
+        if (Object.keys(v).some(k => k === "featured" ? s.featured === false : k === "hero_order" ? s.hero_order !== at : (s[k] || "") !== v[k])) out.push({ id: s.id, values: v })
+    }
+    return out
+}
+function bannerLabel(s) { return "ORIGINAL " + (kindOf(s) === "Shows" ? (s.section && s.section !== "Shows" ? s.section.toUpperCase() : "SERIES") : kindOf(s) === "Movies" ? "MOVIE" : "SKIT") }
+// The rows on Home, in the site's own order: the ones that fill themselves, and the ones made by hand.
+// {key, type: soon | section | trailers | custom, studio, section, standard, title, record}
+function homeRows(studios, series, records) {
+    const order = ["Shows", "Movies", "Skits"], place = n => order.includes(n) ? order.indexOf(n) : order.length
+    const heading = n => ({ Shows: "Original Series", Movies: "Original Movies", Skits: "Original Skits" })[n] || n
+    const rows = [{ key: "auto:soon", type: "soon", studio: "", section: "", standard: "New on BMC+" }]
+    for (const studio of [""].concat(studios.map(s => s.id))) {
+        const mine = series.filter(s => (s.studio_id || "") === studio), owner = studio || "bmc"
+        const names = (studio ? [] : ["Shows"]).concat(mine.map(s => s.section || "Shows")).filter((n, i, all) => all.indexOf(n) === i).sort((a, b) => place(a) - place(b) || a.localeCompare(b))
+        for (const n of names) rows.push({ key: "auto:" + owner + ":" + n, type: "section", studio: studio, section: n, standard: heading(n) })
+        if (mine.some(s => s.trailer_key)) rows.push({ key: "auto:" + owner + ":@trailers", type: "trailers", studio: studio, section: "", standard: "Trailers" })
+    }
+    for (const r of records) if (r.key.startsWith("custom:")) rows.push({ key: r.key, type: "custom", studio: "", section: "", standard: "Untitled row" })
+    return rows.map((r, i) => {
+        const record = records.find(x => x.key === r.key) || null
+        return { row: Object.assign(r, { record: record, title: (record && record.title) || r.standard }), order: (record && record.position) || 1000 + i }
+    }).sort((a, b) => a.order - b.order).map(x => x.row)
+}
+// Everything the site keeps about a row, as it is now.
+function rowRecord(row) {
+    const r = row.record || {}
+    return { key: row.key, title: r.title || "", mark: r.mark || "", logo_url: r.logo_url || null, series_ids: r.series_ids || [], position: r.position || 0, hidden: r.hidden || false, shape: r.shape || "" }
+}
+function rowMark(row) { return (row.record && row.record.mark) || (row.type === "soon" ? "none" : row.type === "custom" ? "bmc" : row.studio || "bmc") }
+function rowAbout(row, studios) {
+    const mark = rowMark(row), company = studios.find(s => s.id === mark), owner = studios.find(s => s.id === row.studio)
+    const kind = row.type === "custom" ? "Your own row, " + many(((row.record && row.record.series_ids) || []).length, "title") : row.type === "soon" ? "Coming soon titles" : (owner ? owner.name : "BMC") + (row.type === "trailers" ? " trailers" : ", fills itself")
+    return kind + ", " + (mark === "bmc" ? "BMC+ logo" : mark === "logo" ? "its own logo" : company ? company.name + " logo" : "no logo")
+}
+function tabLabel(records, studio) { const r = records.find(x => x.key === "tab:" + (studio || "bmc")); return r ? r.title : studio ? "" : "Originals" }
+
+// Views per title over the last days: [{id, views}], most first.
+function topViews(rows, days, now) {
+    const d = new Date(now); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - days + 1)
+    const from = dayKey(d), sums = {}
+    for (const r of rows) if (r.day >= from) sums[r.episode_id] = (sums[r.episode_id] || 0) + r.views
+    return Object.keys(sums).map(id => ({ id: id, views: sums[id] })).sort((a, b) => b.views - a.views)
 }
 
 // The dashboard: which cards are on, their order, and whether each is wide. A card with a `file` is that file (a Column, with `property var app` and maybe `property string side`). Kept as "id:wide" words.
@@ -202,6 +289,12 @@ const PAGES = [
     { id: "home", group: "", name: "Overview", icon: "home", file: "HubHome.qml" },
     { id: "shows", group: "site", name: "Shows", icon: "film", file: "HubShows.qml" },
     { id: "uploads", group: "site", name: "Uploads", icon: "upload", file: "HubUploads.qml", badge: d => d.uploads.filter(u => u.state !== "done").length },
+    { id: "front", group: "site", name: "Home page", icon: "banner", file: "HubFront.qml" },
     { id: "live", group: "site", name: "Live", icon: "live", file: "HubLive.qml", badge: d => d.onAir.length ? -1 : 0 },
+    { id: "news", group: "site", name: "News", icon: "news", file: "HubNews.qml" },
+    { id: "numbers", group: "site", name: "Viewers", icon: "chart", file: "HubNumbers.qml" },
     { id: "scripts", group: "make", name: "Scripts", icon: "script", file: "HubScripts.qml" },
-    { id: "places", group: "make", name: "Locations", icon: "place", file: "HubPlaces.qml" }]
+    { id: "places", group: "make", name: "Locations", icon: "place", file: "HubPlaces.qml" },
+    { id: "people", group: "team", name: "Accounts", icon: "people", file: "HubPeople.qml" },
+    { id: "links", group: "team", name: "Services", icon: "globe", file: "HubServices.qml" },
+    { id: "data", group: "team", name: "Database", icon: "list", file: "HubTables.qml" }]

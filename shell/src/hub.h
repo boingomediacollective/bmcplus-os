@@ -34,6 +34,7 @@ public:
     // path: "rest/v1/…", "storage/v1/…" or "site:video/library…". Text in and text out, both JSON.
     Q_INVOKABLE void ask(const QString &method, const QString &path, const QString &body, const QJSValue &done, const QString &prefer = {});
     // Shrinks a picture (or cuts it to exactly width x height) and stores it as a JPEG. done(problem, path in the bucket)
+    // Logos keep their see-through background: a folder of "logo" stores a PNG in the bucket itself.
     Q_INVOKABLE void storePicture(const QString &bucket, const QString &folder, const QString &file, int width, int height, bool cut, const QJSValue &done);
     Q_INVOKABLE void storePdf(const QString &file, const QJSValue &done);
     Q_INVOKABLE void download(const QString &bucket, const QString &path, const QString &name, const QJSValue &done);
@@ -48,6 +49,11 @@ public:
 
     Q_INVOKABLE void videoLength(const QString &file, const QJSValue &done);              // done(seconds), 0 when unknown
     Q_INVOKABLE void videoFrame(const QString &file, double second, const QJSValue &done); // done(picture file), or done("")
+    // Whether one of BMC's own services answers: "site", "video", "live" or "reelbook". No sign-in is sent. done(milliseconds), -1 when it doesn't.
+    Q_INVOKABLE void reach(const QString &service, const QJSValue &done);
+    Q_INVOKABLE QString newId() const;
+    // Puts text in Downloads under a name that is still free, and says where; "" when it could not.
+    Q_INVOKABLE QString saveText(const QString &name, const QString &text) const;
     Q_INVOKABLE qint64 fileSize(const QString &file) const;
     // Writes the "BMC+" OBS profile, so OBS already knows where to send. Returns a problem, or nothing.
     Q_INVOKABLE QString setUpObs(const QString &streamKey) const;

@@ -17,6 +17,7 @@
 #include <QCoreApplication>
 #include <algorithm>
 #include <QUrlQuery>
+#include <QElapsedTimer>
 #include <QUuid>
 
 using namespace Qt::StringLiterals;
@@ -147,6 +148,7 @@ void Hub::storePicture(const QString &bucket, const QString &folder, const QStri
 {
     QPointer<Hub> self(this);
     const int round = m_round;
+    const bool logo = folder == u"logo"_s;
     QThreadPool::globalInstance()->start([=] {
         QImageReader reader(file);
         reader.setAutoTransform(true);
@@ -159,7 +161,7 @@ void Hub::storePicture(const QString &bucket, const QString &folder, const QStri
                 img = img.copy((img.width() - width) / 2, (img.height() - height) / 2, width, height);
             } else if (img.width() > width || img.height() > height)
                 img = img.scaled(box, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-            if (img.hasAlphaChannel()) {   // JPEGs have no see-through parts
+            if (img.hasAlphaChannel() && !logo) {   // JPEGs have no see-through parts
                 QImage flat(img.size(), QImage::Format_RGB32);
                 flat.fill(Qt::black);
                 for (int y = 0; y < img.height(); ++y)
@@ -171,7 +173,7 @@ void Hub::storePicture(const QString &bucket, const QString &folder, const QStri
             }
             QBuffer out(&jpeg);
             out.open(QIODevice::WriteOnly);
-            img.save(&out, "JPG", 85);
+            img.save(&out, logo ? "PNG" : "JPG", logo ? -1 : 85);
         }
         QMetaObject::invokeMethod(qApp, [=] {
             if (!self || round != self->m_round)
@@ -180,11 +182,11 @@ void Hub::storePicture(const QString &bucket, const QString &folder, const QStri
                 self->call(done, {tr("That picture couldn’t be opened. Use a JPG, PNG or WebP.")});
                 return;
             }
-            const QString path = (folder.isEmpty() ? QString() : folder + u'/') + newId() + u".jpg"_s;
+            const QString path = (folder.isEmpty() || logo ? QString() : folder + u'/') + newId() + (logo ? u".png"_s : u".jpg"_s);
             self->request("POST", u"storage/v1/object/%1/%2"_s.arg(bucket, path), jpeg, [self, done, path, round](const QString &problem, const QByteArray &, bool) {
                 if (self && round == self->m_round)
                     self->call(done, {problem, path});
-            }, "image/jpeg");
+            }, logo ? "image/png" : "image/jpeg");
         });
     });
 }
@@ -238,6 +240,43 @@ void Hub::download(const QString &bucket, const QString &path, const QString &na
             call(done, {tr("It couldn’t be saved. Is there enough room?")});
         else
             call(done, {QString(), to});
+    });
+}
+
+QString Hub::newId() const { return ::newId(); }
+
+QString Hub::saveText(const QString &name, const QString &text) const
+{
+    const QDir dir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
+    dir.mkpath(u"."_s);
+    const QString whole = plainName(name, u"BMC+"_s), stem = whole.section(u'.', 0, -2), end = whole.section(u'.', -1);
+    QString to = dir.filePath(whole);
+    for (int n = 2; QFileInfo::exists(to); ++n)
+        to = dir.filePath(u"%1 (%2).%3"_s.arg(stem).arg(n).arg(end));
+    QSaveFile f(to);
+    // The mark in front tells spreadsheets that it is UTF-8.
+    const QByteArray bytes = "\xEF\xBB\xBF" + text.toUtf8();
+    return f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size() && f.commit() ? to : QString();
+}
+
+void Hub::reach(const QString &service, const QJSValue &done)
+{
+    static const QHash<QString, QString> all{{u"site"_s, u"https://watch.bmcplus.tv"_s}, {u"video"_s, u"https://video.bmcplus.tv"_s}, {u"live"_s, u"https://live.129-80-75-153.sslip.io"_s}, {u"reelbook"_s, u"https://production.bmcplus.tv"_s}};
+    if (!all.contains(service))
+        return;
+    const bool pretend = m_site.startsWith(u"http://127.0.0.1"_s);
+    QNetworkRequest r(QUrl(pretend ? m_site + u"/up/"_s + service : all[service]));
+    r.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+    r.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+    r.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+    r.setTransferTimeout(10000);
+    QElapsedTimer clock;
+    clock.start();
+    QNetworkReply *reply = m_net.head(r);
+    connect(reply, &QNetworkReply::finished, this, [=, this] {
+        reply->deleteLater();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        call(done, {status > 0 && status < 500 ? int(clock.elapsed()) : -1});   // even "not found" means it is there
     });
 }
 

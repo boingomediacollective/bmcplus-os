@@ -32,6 +32,8 @@ FocusScope {
         else if (t.form === "stream") edit("stream", HubData.streams.find(x => x.id === t.id))
     }
     function edit(kind, row, extra) { form = { kind: kind, row: row ?? null, extra: extra ?? null } }
+    // A new message to someone: in Mail when bmcOS has it, otherwise the address is copied.
+    function write(to) { if (Shell.app("mail")) Shell.open("mail", to); else if (Programs.has("brave")) Programs.start("brave", ["mailto:" + to]) }
     function browse(url) {
         if (!url) return
         if (Programs.has("brave")) Programs.start("brave", [url]); else Shell.notify("hub", "Brave isn’t in this version", url)
@@ -138,7 +140,7 @@ FocusScope {
     Loader {
         id: sheet
         anchors.fill: parent; z: 70; focus: active; active: hub.form !== null && Session.signedIn
-        sourceComponent: hub.form ? ({ title: title_, episode: episode_, upload: upload_, stream: stream_, script: script_, place: place_, premiere: premiere_ })[hub.form.kind] : null
+        sourceComponent: hub.form ? ({ title: title_, episode: episode_, upload: upload_, stream: stream_, script: script_, place: place_, premiere: premiere_, slide: slide_, row: row_, studio: studio_, news: news_, person: person_, invite: invite_ })[hub.form.kind] : null
         onLoaded: { item.closed.connect(() => hub.form = null); item.forceActiveFocus() }
     }
     Component { id: title_; HubTitleForm { app: hub; row: hub.form.row; section: hub.form.extra ?? "Shows" } }
@@ -148,6 +150,12 @@ FocusScope {
     Component { id: script_; HubScriptForm { app: hub; row: hub.form.row } }
     Component { id: place_; HubPlaceForm { app: hub; row: hub.form.row } }
     Component { id: premiere_; HubPremiereForm { app: hub; episode: hub.form.row } }
+    Component { id: slide_; HubSlideForm { app: hub; row: hub.form.row; show: hub.form.extra } }
+    Component { id: row_; HubRowForm { app: hub; row: hub.form.row } }
+    Component { id: studio_; HubStudioForm { app: hub; row: hub.form.row } }
+    Component { id: news_; HubNewsForm { app: hub; row: hub.form.row } }
+    Component { id: person_; HubPersonForm { app: hub; row: hub.form.row } }
+    Component { id: invite_; HubInviteForm { app: hub } }
     HubChoose { id: choose }
     Ask { id: sure; property var then; z: 96; onAnswered: ok => { shown = false; if (ok) then() } }
 }

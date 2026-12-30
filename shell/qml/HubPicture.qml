@@ -8,6 +8,7 @@ Column {
     property string url
     property string file
     property bool gone: false
+    property bool whole: false         // a logo: shown whole, on dark
     property real shape: 16 / 9
     property var chooser
     readonly property string shown: file ? Desk.fileUrl(file) : gone ? "" : url
@@ -17,9 +18,9 @@ Column {
     Row {
         spacing: 12
         Rectangle {
-            width: p.shape < 1 ? 78 : 150; height: Math.round(width / p.shape); radius: 8; color: Theme.fill; border.color: Theme.ring; clip: true
+            width: p.shape < 1 ? 78 : 150; height: Math.round(width / p.shape); radius: 8; color: p.whole ? "#0b1322" : Theme.fill; border.color: Theme.ring; clip: true
             Glyph { name: "picture"; color: Theme.quiet; anchors.centerIn: parent; visible: im.status !== Image.Ready }
-            Image { id: im; anchors { fill: parent; margins: 1 } source: p.shown; asynchronous: true; autoTransform: true; fillMode: Image.PreserveAspectCrop; sourceSize.width: 320 }
+            Image { id: im; anchors { fill: parent; margins: 1 } source: p.shown; asynchronous: true; autoTransform: true; fillMode: p.whole ? Image.PreserveAspectFit : Image.PreserveAspectCrop; sourceSize.width: 320 }
             Spot { radius: 8; act: files => { const f = Files.locals(files).find(x => Files.kindAt(x) === "picture"); if (f) { p.file = f; p.gone = false } } }
         }
         Column {

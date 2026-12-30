@@ -16,7 +16,12 @@ QtObject {
     property var videos: null          // null until the site has answered
     property var binned: []
     property var watched: []
-    property var daily: []             // views per title per day, the last 8 days
+    property var daily: []             // views per title per day, the last 31 days
+    property var studios: []
+    property var rows: []              // the site's Home rows, as saved
+    property var news: []
+    property var accounts: null        // read when the Accounts page opens
+    property var banner: null          // an unpublished change to the banner; null when there is none
     property var log: []
     property var totals: ({ accounts: 0, watched_this_week: 0 })
     property var next: ({ name: "BMC Live", description: "", background_url: null })   // what the next live is called
@@ -32,6 +37,8 @@ QtObject {
     property string streamKey          // only while the laptop is on; OBS keeps its own copy
     readonly property var uploads: Hub.uploads
     readonly property var coming: Words.coming(d, now)
+    // Titles and videos that publish themselves later: [{id, kind, name, at}]
+    readonly property var releases: Words.releases(d, now)
     readonly property var todo: ready ? Words.todo(d, now, Shell.clock24) : []
     readonly property var onAir: streams.filter(s => s.is_live && !s.ended)
 
@@ -57,7 +64,7 @@ QtObject {
         }
     }
     function clear() {
-        series = []; episodes = []; streams = []; premieres = []; scripts = []; places = []; videos = null; binned = []; watched = []; daily = []; log = []
+        series = []; episodes = []; streams = []; premieres = []; scripts = []; places = []; videos = null; binned = []; watched = []; daily = []; log = []; studios = []; rows = []; news = []; accounts = null; banner = null
         links = ({}); linked = 0; plans = ({}); streamKey = ""; ready = false; asking = false; problem = ""; waiting = 0
     }
 
@@ -80,7 +87,9 @@ QtObject {
             ["rest/v1/scripts?select=*&order=created_at.desc", v => scripts = v], ["rest/v1/locations?select=*&order=created_at.desc", v => places = v],
             ["rest/v1/live_defaults?select=name,description,background_url&id=eq.1", v => { if (v.length) next = v[0] }],
             ["rest/v1/admin_log?select=id,at,action,kind,name&order=id.desc&limit=40", v => log = v],
-            ["rest/v1/daily_views?select=day,views&day=gte." + Words.dayKey(now - 7 * 86400000), v => daily = v],
+            ["rest/v1/studios?select=*&order=created_at", v => studios = v], ["rest/v1/home_rows?select=*&order=position", v => rows = v],
+            ["rest/v1/announcements?select=*&order=created_at.desc", v => news = v],
+            ["rest/v1/daily_views?select=day,episode_id,views&day=gte." + Words.dayKey(now - 30 * 86400000), v => daily = v],
             ["rest/v1/rpc/admin_watch_stats", v => watched = v], ["rest/v1/rpc/admin_account_stats", v => { if (v.length) totals = v[0] }],
             ["site:video/library", v => { videos = v.files; binned = v.trash }]]
         waiting = parts.length
@@ -92,6 +101,13 @@ QtObject {
             sign(places.map(p => p.cover_path))
         })
     }
+    function loadAccounts() {
+        ask("POST", "rest/v1/rpc/admin_list_accounts", {}, (bad, list) => {
+            if (bad) { if (!accounts) accounts = []; said(bad, true, null); return }
+            ask("POST", "rest/v1/rpc/admin_staff_scopes", {}, (oops, scopes) => { accounts = list.map(a => Object.assign(a, { scope: (scopes ?? []).find(s => s.id === a.id)?.studio_scope ?? "" })) })
+        })
+    }
+    function studio(id) { return id === "bmc" || !id ? "BMC+" : studios.find(s => s.id === id)?.name ?? "" }
     function loadStreams() { ask("GET", "rest/v1/streams?select=*&order=starts_at.desc.nullsfirst&limit=60", null, (bad, v) => { if (!bad) { streams = v; now = Date.now() } }) }
 
     // Private pictures need a signed address, good for an hour.

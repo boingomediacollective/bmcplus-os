@@ -12,8 +12,8 @@ Column {
     width: parent ? parent.width : 300; spacing: 6
     function set(f) { const d = new Date(at || Math.ceil((Date.now() + 3600000) / 1800000) * 1800000); f(d); at = d.getTime(); picked() }
     T { text: w.label; visible: text; font.pixelSize: 13; font.weight: Font.Medium }
-    Row {
-        spacing: 8
+    Flow {
+        width: parent.width; spacing: 8
         Btn { id: dayBtn; height: 38; icon: "clock"; label: w.at ? Qt.formatDate(w.day, "ddd, MMM d, yyyy") : "Pick a day"; onClicked: { cal.month = new Date(w.day.getFullYear(), w.day.getMonth(), 1); cal.open() } }
         component Step: Row {
             property string text

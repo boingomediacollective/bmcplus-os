@@ -24,6 +24,9 @@ def stream(id, name, hours, **more):
     return dict(dict(id=id, name=name, description="Live from the studio.", category="Live", background_url=None, starts_at=at(hours), is_live=False, ended=False, published=True, auto=False, signal_off_at=None, slow_mode=0, pinned=None), **more)
 
 
+PEOPLE = [dict(id=i, email=e, name=n, role=r, joined=at(-j), last_sign_in=at(-l), confirmed=c, suspended=s, saved=3, watched=w, last_watched=at(-l) if w else None, scope=None) for i, e, n, r, j, l, c, s, w in (
+    ("sam", "sam@example.com", "Sam", "admin", 4000, 1, True, False, 12), ("alex", "alex@example.com", "Alex", "admin", 3900, 6, True, False, 7), ("jo", "jo@example.com", "Jo Rivera", "production_manager", 900, 30, True, False, 4),
+    ("viewer", "viewer@example.com", "Viewer", "viewer", 700, 9, True, False, 5), ("new", "newcomer@example.com", "", "viewer", 3, 3, False, False, 0), ("bad", "loud@example.com", "Loud One", "viewer", 600, 200, True, True, 1))]
 T = dict(
     series=[series("s1", "The Beginning"), series("s2", "The Awakening", "Movies", False, publish_at=at(50)), series("s3", "What's Up", "Skits"), series("s4", "Night Shift", cover_url="/art/s1.jpg")],
     episodes=[episode("e1", "s1", 1, "First light", "first-light.mp4"), episode("e2", "s1", 2, "Rooftop", "rooftop.mp4"), episode("e3", "s1", 3, "Last train", None, False), episode("e4", "s2", 1, "The Awakening", "awakening.mp4", False),
@@ -37,12 +40,17 @@ T = dict(
     location_photos=[dict(id="f1", location_id="p1", path="sam/p1/a.jpg", label="View", position=0, created_at=at(-60)), dict(id="f2", location_id="p1", path="sam/p1/b.jpg", label="Door", position=1, created_at=at(-60))],
     live_defaults=[dict(id=1, name="BMC Live", description="Live from the studio", background_url=None)],
     admin_log=[dict(id=9, at=at(-1), actor="sam", action="update", kind="series", name="The Awakening"), dict(id=8, at=at(-26), actor="sam", action="insert", kind="locations", name="Rooftop on 5th")],
-    live_chat=[], chat_timeouts=[],
+    live_chat=[], chat_timeouts=[], chat_blocked_words=[dict(word="spoiler")],
+    studios=[dict(id="y1", name="YouthOutside Films", logo_url="/art/s3.jpg", created_at=at(-400))],
+    home_rows=[dict(key="custom:k1", title="Fan favorites", mark="bmc", logo_url=None, series_ids=["s1", "s4"], position=2, hidden=False, created_at=at(-50), shape="")],
+    announcements=[dict(id="n1", title="Two new shows this week", body="Night Shift starts Friday, and The Beginning is back with new episodes.", published=True, banner=True, published_at=at(-20), created_at=at(-21)),
+                   dict(id="n2", title="Premiere night", body="Watch it together with us.", published=False, banner=False, published_at=None, created_at=at(-2))],
     daily_views=[dict(day=day(-6 + i), episode_id="e1", views=v) for i, v in enumerate([84, 96, 71, 108, 139, 117, 128])])
 FILES = [dict(name=n, size=int(s * GB), modified=int((NOW.timestamp() - h * 3600) * 1000), locked=False) for n, s, h in (("first-light.mp4", 1.4, 400), ("rooftop.mp4", 1.2, 300), ("awakening.mp4", 5.8, 20), ("whats-up.mp4", .4, 90), ("Trailer cut 2.mp4", .2, 2))]
 TRASH = [dict(name="old-cut.mp4", size=GB, modified=int((NOW.timestamp() - 700 * 3600) * 1000), locked=False)]
 STATS = [dict(episode_id="e1", viewers=23, finished=14, seconds=21000, last_watched=at(-2)), dict(episode_id="e5", viewers=17, finished=15, seconds=9000, last_watched=at(-5)), dict(episode_id="e2", viewers=9, finished=3, seconds=8000, last_watched=at(-9))]
 if os.environ.get("BARE"):
+    PEOPLE = PEOPLE[:1]
     for k in T: T[k] = T[k] if k == "live_defaults" else []
     FILES, TRASH, STATS = [], [], []
 LOCK = threading.Lock()
@@ -56,6 +64,7 @@ class Bmc(http.server.BaseHTTPRequestHandler):
     def reply(self, status, body, kind="application/json"):
         out = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(status); self.send_header("Content-Type", kind); self.send_header("Content-Length", str(len(out))); self.end_headers()
+        if self.command == "HEAD": return
         try: self.wfile.write(out)
         except BrokenPipeError: pass
 
@@ -64,14 +73,25 @@ class Bmc(http.server.BaseHTTPRequestHandler):
         url = urllib.parse.urlsplit(self.path); path = url.path; q = dict(urllib.parse.parse_qsl(url.query, keep_blank_values=True))
         verb = self.command; body = json.loads(raw) if raw[:1] in (b"{", b"[") else {}
         if path.startswith("/auth/v1/"): return self.auth(url.query, body)
+        if path.startswith("/up/"): return self.reply(503 if path.endswith("/live") else 200, {})
         if path.startswith("/art/") or "/object/public/" in path or "/object/signed/" in path: return self.art(path)
         who = self.headers.get("Authorization", "")[7:] or re.sub(r".*bmc-token=([^;]*).*", r"\1", self.headers.get("Cookie", ""))
         if path == "/rest/v1/profiles": return self.reply(200, [{"role": "admin" if who == "sam" else "viewer", "display_name": who.title()}])
         if who != "sam": return self.reply(403, {"message": "not allowed"})
         if verb != "GET" and os.environ.get("BROKEN") and "/rpc/" not in path and "/sign/" not in path: return self.reply(403, {"message": "refused"})
         with LOCK:
+            if path == "/invite": PEOPLE.append(dict(PEOPLE[-1], id=uuid.uuid4().hex, email=body["email"], name="", role="viewer", confirmed=False, suspended=False)); return self.reply(200, {"ok": True})
+            if path.startswith("/rest/v1/rpc/admin_") and "target" in body:
+                if os.environ.get("BROKEN"): return self.reply(403, {"message": "refused"})
+                who = next(p for p in PEOPLE if p["id"] == body["target"])
+                if path.endswith("delete_account"): PEOPLE.remove(who)
+                for a, b in (("new_name", "name"), ("new_role", "role"), ("new_scope", "scope"), ("suspend", "suspended")):
+                    if a in body: who[b] = body[a]
+                return self.reply(204, b"")
+            if path.endswith("/admin_list_accounts"): return self.reply(200, [{k: v for k, v in p.items() if k != "scope"} for p in PEOPLE])
+            if path.endswith("/admin_staff_scopes"): return self.reply(200, [dict(id=p["id"], studio_scope=p["scope"]) for p in PEOPLE if p["scope"]])
             if path.startswith("/rest/v1/rpc/"):
-                return self.reply(200, dict(admin_watch_stats=STATS, admin_account_stats=[dict(accounts=41, watched_this_week=18)] if STATS else [dict(accounts=2, watched_this_week=0)], watching_now=12).get(path.split("/")[-1], []))
+                return self.reply(200, dict(admin_watch_stats=STATS, admin_account_stats=[dict(accounts=41, watched_this_week=18)] if STATS else [dict(accounts=2, watched_this_week=0)], watching_now=[dict(user_id="viewer", name="Viewer", avatar=None, since=at(0), email="viewer@example.com"), dict(user_id="jo", name="Jo Rivera", avatar=None, since=at(0), email="jo@example.com")]).get(path.split("/")[-1], []))
             if path.startswith("/rest/v1/"): return self.table(verb, path.split("/")[-1], q, body)
             if path.startswith("/storage/v1/object/sign/"): return self.reply(200, [dict(path=p, signedURL="/object/signed/" + p) for p in body["paths"]])
             if path.startswith("/storage/v1/") and verb == "POST": KEPT[os.path.basename(path)] = raw
@@ -96,7 +116,7 @@ class Bmc(http.server.BaseHTTPRequestHandler):
         with open(file, "rb") as f: self.reply(200, f.read(), "image/jpeg")
 
     def table(self, verb, name, q, body):
-        rows = T[name]; key = "title_id" if name == "premieres" else "user_id" if name == "chat_timeouts" else "id"
+        rows = T[name]; key = "title_id" if name == "premieres" else "user_id" if name == "chat_timeouts" else "key" if name == "home_rows" else "word" if name == "chat_blocked_words" else "id"
         def fits(r):
             for k, v in q.items():
                 op, _, want = v.partition(".")
@@ -134,7 +154,7 @@ class Bmc(http.server.BaseHTTPRequestHandler):
             for f in [f for f in FILES if f["name"] == q.get("name")]: FILES.remove(f); TRASH.append(f)
         self.reply(200, {})
 
-    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_any
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = handle_any
     def log_message(self, *a):
         if os.environ.get("SAY"): print(*a, file=sys.stderr, flush=True)
 
