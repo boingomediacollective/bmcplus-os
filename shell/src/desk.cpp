@@ -29,6 +29,18 @@ QDBusMessage kwinCall(const QString &path, const QString &iface, const QString &
 }
 }
 
+// The window manager's "Search" hot corner calls KDE's search program by name, so we answer for it.
+class Corner : public QObject {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.kde.krunner.App")
+public:
+    explicit Corner(Desk *desk) : QObject(desk), m_desk(desk) {}
+public Q_SLOTS:
+    Q_SCRIPTABLE void display() { Q_EMIT m_desk->action(u"search"_s); }
+private:
+    Desk *m_desk;
+};
+
 Desk::Desk(bool greeting, QObject *parent) : QObject(parent), m_greeting(greeting)
 {
     if (preview() || greeting)
@@ -36,6 +48,8 @@ Desk::Desk(bool greeting, QObject *parent) : QObject(parent), m_greeting(greetin
     auto bus = QDBusConnection::sessionBus();
     bus.registerService(u"tv.bmcplus.Shell"_s);
     bus.registerObject(u"/Shell"_s, this, QDBusConnection::ExportScriptableSlots);
+    bus.registerObject(u"/App"_s, new Corner(this), QDBusConnection::ExportScriptableSlots);
+    bus.registerService(u"org.kde.krunner"_s);
     shortcut(u"menu"_s, tr("BMC+ menu"), {QKeySequence(Qt::META)});
     // Windows key + L belongs to the window manager itself, so it works even when this program hangs.
     shortcut(u"search"_s, tr("Search"), {Qt::META | Qt::Key_S, Qt::META | Qt::Key_Q});
@@ -217,3 +231,5 @@ void Desk::windowMotion(double pace)
     s.sync();
     QDBusConnection::sessionBus().asyncCall(kwinCall(u"/KWin"_s, u"org.kde.KWin"_s, u"reconfigure"_s));
 }
+
+#include "desk.moc"

@@ -1,0 +1,9 @@
+[Unit]
+Description=Apply a change made in Settings
+After=bmcplus-tune.service
+StartLimitIntervalSec=10
+StartLimitBurst=20
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/bmcplus/tune
+TimeoutStartSec=30

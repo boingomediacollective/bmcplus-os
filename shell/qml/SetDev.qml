@@ -12,7 +12,7 @@ Column {
     }
     Card { visible: Pref.dev && (Machine.skipped || Machine.undos.length > 0); title: "Undo points"; find: "restore back"
         Tell { visible: Machine.skipped; color: Theme.error; text: "The last start didn’t reach the desktop, so your risky tuning was left out this time. Undo the change that caused it, then restart." }
-        Repeater { model: Machine.undos.slice(0, 8); Line { id: u; required property var modelData; required property int index; title: modelData.what; info: "Before this change, " + modelData.at; Btn { label: "Go back to here"; icon: "undo"; onClicked: Machine.undo(u.index) } } }
+        Repeater { model: Machine.undos.slice(0, 8); Line { id: u; required property var modelData; required property int index; title: modelData.what; info: "Before this change, " + Shell.day(new Date(modelData.at), true) + ", " + Qt.formatTime(new Date(modelData.at), Shell.clock24 ? "HH:mm" : "h:mm AP"); Btn { label: "Go back to here"; icon: "undo"; onClicked: Machine.undo(u.index) } } }
     }
     Card { visible: Pref.dev; title: "See how the desktop draws"
         OptSwitch { title: "Frames per second"; key: "fps" }

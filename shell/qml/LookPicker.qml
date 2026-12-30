@@ -2,7 +2,11 @@ import QtQuick
 import BMC.System
 Column {
     id: l
+    signal wants()                   // the founder's own pictures, for places that can choose files
+    property bool owns: false
+    WallTiles { visible: l.owns; width: parent.width; yours: false; onWants: l.wants() }
     Grid {
+        visible: !l.owns
         columns: 3; spacing: 10
         Repeater {
             model: Shell.walls

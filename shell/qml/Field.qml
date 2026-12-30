@@ -31,5 +31,5 @@ FocusScope {
         Accessible.name: f.label
         Accessible.passwordEdit: f.secret
     }
-    T { visible: !input.text && f.hint; text: f.hint; quiet: true; font.pixelSize: f.big; x: f.room; anchors.verticalCenter: parent.verticalCenter }
+    T { visible: !input.text && f.hint; text: f.hint; quiet: true; font.pixelSize: f.big; x: f.room; width: f.width - f.room - 12; elide: Text.ElideRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
 }

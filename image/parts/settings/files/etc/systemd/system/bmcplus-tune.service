@@ -1,0 +1,11 @@
+[Unit]
+Description=Tuning chosen in Settings
+RequiresMountsFor=/var/lib/bmcplus
+After=systemd-tmpfiles-setup.service systemd-sysctl.service systemd-udev-settle.service
+Before=bmcplus-session.service NetworkManager.service avahi-daemon.service
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/bmcplus/tune boot
+TimeoutStartSec=15
+[Install]
+WantedBy=graphical.target

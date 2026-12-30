@@ -15,6 +15,7 @@ FocusScope {
     Accessible.role: Accessible.Button
     Accessible.name: label
     Accessible.onPressAction: clicked()
+    Accessible.onToggleAction: clicked()
     Keys.onReturnPressed: clicked()
     Keys.onEnterPressed: clicked()
     Keys.onSpacePressed: clicked()

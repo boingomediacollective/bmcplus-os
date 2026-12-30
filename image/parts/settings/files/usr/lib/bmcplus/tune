@@ -1,0 +1,98 @@
+#!/bin/sh
+# Carries out what Settings writes to /var/lib/bmcplus/settings/tuning. This runs as root and the desktop can write
+# that file, so every line has to match one of the shapes below exactly; anything else is ignored. No line is ever
+# run or passed on as a command.
+#   tune boot    while starting, before the desktop
+#   tune         after a change
+R=${ROOT:-}; FILE=$R/var/lib/bmcplus/settings/tuning; OWN=$R/var/lib/bmcplus/tune; RUN=$R/run/bmcplus; WAS=$RUN/tune-was
+NL='
+'
+mkdir -p "$OWN" "$WAS"; chmod 700 "$OWN" "$WAS"
+swap='' floor='' charge='' disk='' pages='' ssh='' ntp='' zone='' host=''
+
+whole() { case $1 in ''|*[!0-9]*|0?*|????*) return 1 ;; esac; [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]; }
+place() {	# Area/City, and a file that is really there
+	case $1 in ''|*[!A-Za-z0-9_+/-]*|/*|*//*|*/) return 1 ;; esac
+	[ ${#1} -lt 60 ] && [ -f "$R/usr/share/zoneinfo/$1" ]
+}
+named() { case $1 in ''|-*|*-|*[!a-z0-9-]*) return 1 ;; esac; [ ${#1} -le 32 ]; }
+
+text=''
+[ -f "$FILE" ] && [ ! -L "$FILE" ] && text=$(head -c 2000 "$FILE" | tr -d '\000')
+IFS=$NL; set -f
+for line in $text; do
+	key=${line%%=*} v=${line#*=}
+	case $key in
+		swap) whole "$v" 0 200 && swap=$v ;;
+		floor) whole "$v" 5 80 && floor=$v ;;
+		charge) whole "$v" 50 100 && charge=$v ;;
+		disk) case $v in none|mq-deadline|bfq|kyber) disk=$v ;; esac ;;
+		pages) case $v in always|madvise|never) pages=$v ;; esac ;;
+		ssh) case $v in on|off) ssh=$v ;; esac ;;
+		ntp) case $v in on|off) ntp=$v ;; esac ;;
+		zone) place "$v" && zone=$v ;;
+		host) named "$v" && host=$v ;;
+	esac
+done
+unset IFS; set +f
+
+# The four that could keep a laptop from starting well. If the last start never showed the desktop with these on,
+# they stay off until someone changes them.
+risky="$swap $floor $disk $pages"
+rm -f "$RUN/tuning-skipped"
+if [ "$1" = boot ]; then
+	[ -e "$OWN/trying" ] && { mv -f "$OWN/trying" "$OWN/bad"; }
+	[ "$risky" = "   " ] || [ "$risky" = "$(cat "$OWN/bad" 2>/dev/null)" ] || echo "$risky" > "$OWN/trying"
+fi
+if [ "$risky" != "   " ] && [ "$risky" = "$(cat "$OWN/bad" 2>/dev/null)" ]; then
+	swap='' floor='' disk='' pages=''
+	: > "$RUN/tuning-skipped"
+else rm -f "$OWN/bad"; fi
+
+# set NAME FILE VALUE: remembers how it was, so that an empty value puts it back.
+put() {
+	[ -w "$2" ] || return 0
+	now=$(cat "$2"); case $now in *\[*\]*) now=${now#*\[}; now=${now%%\]*} ;; esac
+	if [ -n "$3" ]; then
+		[ -e "$WAS/$1" ] || echo "$now" > "$WAS/$1"
+		[ "$now" = "$3" ] || echo "$3" > "$2"
+	elif [ -e "$WAS/$1" ]; then cat "$WAS/$1" > "$2"; rm -f "$WAS/$1"; fi
+} 2>/dev/null
+
+put swap "$R/proc/sys/vm/swappiness" "$swap"
+put pages "$R/sys/kernel/mm/transparent_hugepage/enabled" "$pages"
+put floor "$R/sys/devices/system/cpu/intel_pstate/min_perf_pct" "$floor"
+case $disk in bfq|kyber|mq-deadline) [ -n "$R" ] || modprobe -q "$disk" 2>/dev/null || modprobe -q "$disk-iosched" 2>/dev/null ;; esac
+for q in "$R"/sys/block/sd* "$R"/sys/block/nvme* "$R"/sys/block/mmcblk*; do
+	[ -d "$q/queue" ] && put "disk-${q##*/}" "$q/queue/scheduler" "$disk"
+done
+for b in "$R"/sys/class/power_supply/*; do
+	[ -e "$b/charge_control_end_threshold" ] && put "charge-${b##*/}" "$b/charge_control_end_threshold" "$charge"
+done
+
+if [ -n "$zone" ] && [ "$(readlink "$R/etc/localtime")" != "/usr/share/zoneinfo/$zone" ]; then
+	if [ "$1" != boot ] && [ -z "$R" ] && timedatectl set-timezone "$zone" 2>/dev/null; then :
+	else
+		ln -sfn "/usr/share/zoneinfo/$zone" "$R/etc/localtime.new" && mv -Tf "$R/etc/localtime.new" "$R/etc/localtime"
+		echo "$zone" > "$R/etc/timezone"
+		# The laptop's own clock runs in local time, so it has to be read again now that local is known.
+		[ -n "$R" ] || ! command -v hwclock >/dev/null || hwclock --hctosys --localtime 2>/dev/null
+	fi
+fi
+if [ -n "$host" ] && [ "$(cat "$R/etc/hostname" 2>/dev/null)" != "$host" ]; then
+	echo "$host" > "$R/etc/hostname"
+	{ grep -v '^127\.0\.1\.1' "$R/etc/hosts"; echo "127.0.1.1 $host"; } > "$R/etc/hosts.new" 2>/dev/null; cat "$R/etc/hosts.new" > "$R/etc/hosts"; rm -f "$R/etc/hosts.new"
+	[ -n "$R" ] || { hostname "$host"; [ "$1" = boot ] || systemctl --no-block try-restart avahi-daemon.service; }
+fi
+
+[ -n "$R" ] && exit 0
+case $ntp in
+	off) systemctl --no-block stop systemd-timesyncd.service ;;
+	on) [ "$1" = boot ] || systemctl --no-block start systemd-timesyncd.service ;;
+esac
+if [ "$ssh" = on ] && [ -x /usr/sbin/sshd ]; then
+	mkdir -p /var/lib/bmcplus/ssh; chmod 700 /var/lib/bmcplus/ssh
+	[ -s /var/lib/bmcplus/ssh/host_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -C bmcos -f /var/lib/bmcplus/ssh/host_ed25519
+	systemctl --no-block start ssh.service
+else systemctl --no-block stop ssh.service ssh.socket; fi 2>/dev/null
+exit 0
