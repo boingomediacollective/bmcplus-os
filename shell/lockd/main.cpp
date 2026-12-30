@@ -1,5 +1,6 @@
-// bmc-lockd: keeps the laptop's PIN and password, and answers one question per connection.
+// bmc-lockd: keeps the laptop's PIN and password and the desktop's small secrets, and answers one question per connection.
 // systemd starts it when the desktop or the lock screen connects, and it leaves when nobody asks.
+#include "drawer.h"
 #include "session.h"
 #include "vault.h"
 #include <QCommandLineParser>
@@ -23,7 +24,7 @@ void answer(QLocalSocket *s, QJsonObject o, const Vault &v)
 }
 QJsonObject said(const QString &problem) { return {{u"problem"_s, problem}}; }
 
-void handle(QLocalSocket *s, const QJsonObject &q, Vault &v)
+void handle(QLocalSocket *s, const QJsonObject &q, Vault &v, const Drawer &d)
 {
     const QString what = q[u"do"].toString(), secret = q[u"secret"].toString(), password = q[u"password"].toString();
     if (what == u"state")
@@ -32,6 +33,10 @@ void handle(QLocalSocket *s, const QJsonObject &q, Vault &v)
         return answer(s, said(v.set(q[u"old"].toString(), password, q[u"pin"].toString(), q[u"owner"].toString(), q[u"email"].toString())), v);
     if (what == u"password-only")
         return answer(s, said(v.usePasswordOnly(secret)), v);
+    if (what == u"keep")
+        return answer(s, {{u"kept"_s, d.put(q[u"name"].toString(), q[u"value"].toString())}}, v);
+    if (what == u"give")
+        return answer(s, {{u"value"_s, d.get(q[u"name"].toString())}}, v);
     if (what != u"check")
         return answer(s, said(u"?"_s), v);
 
@@ -67,6 +72,7 @@ int main(int argc, char **argv)
     p.addOptions({{u"socket"_s, u"Listen here instead of on the socket systemd hands over."_s, u"path"_s}, {u"dir"_s, u"Where the lock is kept."_s, u"dir"_s, u"/var/lib/bmcplus/lock"_s}});
     p.process(app);
     Vault vault(p.value(u"dir"_s));
+    const Drawer drawer(p.value(u"dir"_s));
     QLocalServer server;
     if (p.isSet(u"socket"_s)) {
         server.setSocketOptions(QLocalServer::UserAccessOption);
@@ -86,7 +92,7 @@ int main(int argc, char **argv)
             quiet.start();
             QTimer::singleShot(25000, s, [s] { s->abort(); });
             QObject::connect(s, &QLocalSocket::disconnected, s, &QObject::deleteLater);
-            QObject::connect(s, &QLocalSocket::readyRead, s, [s, &vault] {
+            QObject::connect(s, &QLocalSocket::readyRead, s, [s, &vault, &drawer] {
                 if (s->property("asked").toBool())
                     return;
                 if (!s->canReadLine()) {
@@ -95,7 +101,7 @@ int main(int argc, char **argv)
                     return;
                 }
                 s->setProperty("asked", true);
-                handle(s, QJsonDocument::fromJson(s->readLine(kLongest)).object(), vault);
+                handle(s, QJsonDocument::fromJson(s->readLine(kLongest)).object(), vault, drawer);
             });
         }
     });

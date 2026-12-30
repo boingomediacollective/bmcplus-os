@@ -1,20 +1,26 @@
 #include "account.h"
+#include "alarms.h"
 #include "appcare.h"
 #include "audio.h"
 #include "blue.h"
 #include "browser.h"
 #include "capture.h"
+#include "dates.h"
 #include "care.h"
 #include "desk.h"
+#include "disks.h"
 #include "drives.h"
 #include "files.h"
+#include "fontbox.h"
 #include "games.h"
 #include "glow.h"
 #include "glyphs.h"
 #include "links.h"
 #include "machine.h"
+#include "mailbox.h"
 #include "mixer.h"
 #include "network.h"
+#include "notebook.h"
 #include "playing.h"
 #include "posts.h"
 #include "prefs.h"
@@ -27,7 +33,9 @@
 #include "share.h"
 #include "store.h"
 #include "system.h"
+#include "tasks.h"
 #include "toolbox.h"
+#include "voice.h"
 #include "tuner.h"
 #include <QFontDatabase>
 #include <QGuiApplication>
@@ -54,6 +62,9 @@ int main(int argc, char **argv)
     QCoreApplication::setApplicationName(u"shell"_s);
     QGuiApplication::setDesktopFileName(u"tv.bmcplus.shell"_s);
     QQuickWindow::setDefaultAlphaBuffer(true);
+    // The camera's videos are made by the processor. Small graphics chips make broken ones without saying so.
+    if (!qEnvironmentVariableIsSet("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES"))
+        qputenv("QT_FFMPEG_ENCODING_HW_DEVICE_TYPES", ",");
     QGuiApplication app(argc, argv);
     app.setQuitOnLastWindowClosed(false);
     QQuickStyle::setStyle(u"Basic"_s);
@@ -91,6 +102,10 @@ int main(int argc, char **argv)
     std::optional<Drives> drives;
     std::optional<Toolbox> toolbox;
     std::optional<Share> share;
+    std::optional<Alarms> alarms;
+    std::optional<Dates> dates;
+    std::optional<Tasks> tasks;
+    QTimer remind;
     std::optional<Care> care;
     // What Settings changes. Pref holds the choices; these carry them out.
     std::optional<Tuner> tuner;
@@ -112,6 +127,19 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Toolbox", &toolbox.emplace(&programs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Share", &share.emplace(&programs));
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Alarms", &alarms.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Dates", &dates.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Tasks", &tasks.emplace(&programs));
+        QObject::connect(&system, &System::wokeUp, &*alarms, &Alarms::check);
+        // The calendar's reminders ring through the same clock, a week at a time.
+        const auto feed = [&alarms, &dates] {
+            const QDateTime now = QDateTime::currentDateTime();
+            alarms->setReminders(dates->reminders(now, now.addDays(7)));
+        };
+        QObject::connect(&*dates, &Dates::changed, &*alarms, feed);
+        QObject::connect(&remind, &QTimer::timeout, &*alarms, feed);
+        remind.start(6 * 3600 * 1000);
+        feed();
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Care", &care.emplace(&programs, &*share, &system));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Tune", &tuner.emplace(&prefs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Rest", &rest.emplace(&prefs, &system));
@@ -131,6 +159,11 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Games", &games.emplace(parts[u"graphics"_s].toString(), parts[u"memory"_s].toDouble(), Readings().hasAvx()));
     }
     qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");
+    qmlRegisterType<NoteBook>("BMC.System", 1, 0, "NoteBook");
+    qmlRegisterType<FontBox>("BMC.System", 1, 0, "FontBox");
+    qmlRegisterType<Disks>("BMC.System", 1, 0, "Disks");
+    qmlRegisterType<MailBox>("BMC.System", 1, 0, "MailBox");
+    qmlRegisterType<Voice>("BMC.System", 1, 0, "Voice");
     qmlRegisterType<Relay>("BMC.System", 1, 0, "Relay");
 
     QQmlApplicationEngine engine;

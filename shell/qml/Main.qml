@@ -270,6 +270,7 @@ Parts {
             else if (name === "play") Playing.toggle()
             else if (name === "next-song") Playing.next()
             else if (name === "last-song") Playing.previous()
+            else if (name === "hush") Alarms.stop()
             else if (name === "read-aloud") Pref.reader = Tune.hasReader && !Pref.reader
             else if (!Shell.inside) return
             else if (name === "power-key") Rest.press()
@@ -282,6 +283,8 @@ Parts {
             else if (name === "shot-part") Shell.capture("part")
             else if (name === "shot-screen") Shell.capture("screen")
             else if (name === "record") Shell.capture("record")
+            else if (name === "tasks") Shell.open("tasks")
+            else if (name.startsWith("open-")) Shell.open(name.slice(5))
             else if (name.startsWith("settings/")) Shell.open("settings", name.slice(9))
             else if (name === "settings" || name === "files" || name === "terminal") Shell.open(name)
         }
@@ -319,6 +322,7 @@ Parts {
         function onFailed(why) { Shell.notify("info", "USB drive", why) }
     }
     Snipping {}
+    Ringing {}
     Connections {
         target: Net
         property string last

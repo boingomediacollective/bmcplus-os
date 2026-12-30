@@ -51,6 +51,16 @@ Item {
         T { visible: Pref.lockClock !== "none"; text: Qt.formatDate(parent.now, "dddd, MMMM d"); font.pixelSize: 18; color: "#c4cddd" }
     }
 
+    // An alarm can be stopped without opening the laptop.
+    Press {
+        visible: Desk.ringing !== ""; label: Desk.ringing === "timer" ? "Stop the timer" : Desk.ringing === "reminder" ? "OK" : "Stop the alarm"
+        width: stop.implicitWidth + 76; height: 56; radius: 28; anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: l.height * .08 }
+        onClicked: Desk.hush()
+        Rectangle { anchors.fill: parent; radius: 28; color: "#dfe5ef"; opacity: parent.hovered ? .88 : 1 }
+        Glyph { name: "alarm"; size: 22; color: "#07101f"; x: 24; anchors.verticalCenter: parent.verticalCenter }
+        T { id: stop; text: parent.label; x: 54; font.pixelSize: 17; font.weight: Font.DemiBold; color: "#07101f"; anchors.verticalCenter: parent.verticalCenter }
+    }
+
     // Asks for whichever was set: a PIN pad or a password box. "Forgot" goes to the account password.
     Rectangle {
         id: panel
