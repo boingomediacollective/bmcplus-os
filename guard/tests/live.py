@@ -160,6 +160,7 @@ try:
     says(until(lambda: now()["waiting"] == 0, 60), f"and checked in the background within {time.time()-t:.0f} s")
     says(ask({"do": "scan", "value": True}).get("ok") and until(lambda: not now()["scan"], 60), "a full look through everything ends")
 
+    says(ask({"do": "strict", "value": True}).get("ok") and "need" in ask({"do": "strict", "value": False}) and ask({"do": "strict", "value": False, **pin}).get("ok"), "blocking everything is quick, unblocking needs the PIN")
     says("need" in ask({"do": "defender", "value": False}) and ask({"do": "defender", "value": False, **pin}).get("ok"), "turning it off needs the PIN")
     write(bad + "2", program(90001)); time.sleep(1)
     says(os.path.exists(bad + "2"), "off means off")

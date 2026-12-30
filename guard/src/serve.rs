@@ -307,6 +307,7 @@ impl Core {
                 return changed(true);
             }
             "strict" => {
+                if !value { self.person(q)?; }
                 { let mut s = self.s.lock().unwrap(); s.strict = value; self.save(&s); }
                 return changed(true);
             }

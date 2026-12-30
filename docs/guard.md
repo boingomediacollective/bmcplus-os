@@ -37,7 +37,7 @@ scripts, PDFs, installers and archives. Videos, music and pictures are never rea
 | The model is very sure, inside an installed Windows program | Reported and won't open, but not moved |
 | The model isn't sure | Nothing until someone opens it; then it is held back and the person decides |
 
-Lowering protection (turning something off, opening a port, putting back, allowing) takes the PIN or password, checked by the
+Lowering protection (turning something off, opening a port, unblocking, putting back, allowing) takes the PIN or password, checked by the
 lock's keeper, so a harmful program can't do it.
 
 Files are read by a separate process that owns nothing and may only read and answer (`judge.rs`). It leaves when idle, so
