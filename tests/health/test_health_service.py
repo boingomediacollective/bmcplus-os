@@ -66,7 +66,8 @@ def test_our_own_service_says_where_it_failed_but_not_its_words():
 
 def test_a_service_that_crashed_is_reported_once():
     assert health.report(failed("bmcplus-guard.service", "core-dump"), "1") is None
-    assert health.report(failed("foo.mount"), "1") is None
+    assert health.report(failed("bmcplus-guard.service", "oom-kill"), "1") is None
+    assert health.report(failed("run-p302-i171.service"), "1") is None and health.report(failed("foo.mount"), "1") is None
 
 
 @pytest.mark.parametrize("line, kind, program", [
@@ -113,6 +114,8 @@ def test_the_gateway_s_numbers(tmp_path):
     assert l.heat() == {"now": 50, "top": 61}
     assert l.memory() == {"total": 3900000 * 1024, "free": 900000 * 1024, "waits": 13}
     assert l.safe() == {"firewall": True, "defender": True}
+    l.tool = lambda *cmd, **_: "activating\n" if "bmcplus-guard.service" in cmd else "failed\n"
+    assert l.safe() == {"firewall": False}
 
 
 def test_a_laptop_that_tells_nothing_still_gives_the_rest(tmp_path):

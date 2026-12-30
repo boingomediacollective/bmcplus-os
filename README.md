@@ -160,6 +160,7 @@ On the touchpad, swipe three fingers up for all windows, down for the desktop, a
 | AI | No AI assistant. The planned defender uses a small model that runs on the laptop |
 | Shared drive | One folder on a drive at home. Nothing outside it can be reached |
 | Lost laptop | Planned: encrypt, lock and erase, with a second confirmation before erasing |
+| Crash reports | Sent to the founders, shown in BMC Hub with each laptop's health. Never file names or what was on screen. Each laptop can switch it off |
 | Updates | Planned: one laptop first, then the other. Never a restart by itself |
 
 The [bmcOS plan](https://claude.ai/artifact/9dxdqQ7WmqN24upF4vQ595) has all the answers and the reasons. It belongs to Malakai's Claude account, so ask for access if it doesn't open.

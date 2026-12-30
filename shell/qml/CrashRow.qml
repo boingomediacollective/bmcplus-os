@@ -1,6 +1,7 @@
 import QtQuick
 import BMC.System
 import "health.js" as Words
+import "hub.js" as Hubs
 // One crash report: what happened, and everything it holds when it is opened. Buttons for it go inside.
 Column {
     id: c
@@ -19,7 +20,7 @@ Column {
             id: texts
             width: parent.width - 34; spacing: 2; anchors.verticalCenter: parent.verticalCenter
             T { text: Words.title(c.row); font.weight: Font.Medium; width: parent.width; elide: Text.ElideRight }
-            T { id: sub; text: (c.row.times > 1 ? c.row.times + " times, last " : "") + c.when + (c.row.version ? ", bmcOS " + c.row.version : ""); quiet: true; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight }
+            T { id: sub; text: (c.row.times > 1 ? c.row.times + " times, last " + Hubs.low(c.when) : c.when.charAt(0).toUpperCase() + c.when.slice(1)) + (c.row.version ? ", bmcOS " + c.row.version : ""); quiet: true; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight }
         }
         Glyph { name: "next"; size: 14; rotation: c.open ? 270 : 90; color: Theme.quiet; anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter } }
     }
