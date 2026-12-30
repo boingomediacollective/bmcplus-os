@@ -33,7 +33,7 @@ found = sorted(str(f.relative_to(files)) for f in files.rglob("*") if f.is_file(
 assert (files / "hello/from the laptop.txt").read_text() == "over the internet"
 assert now["people"] == ["Sam"], now["people"]
 # Pulled out without a word, and back in.
-def disk(what): subprocess.run(["diskpart"], input=f'select vdisk file="{os.environ["TEMP"]}\\ntfs.vhdx"\n{what} vdisk\n', text=True, check=True, stdout=subprocess.DEVNULL)
+def disk(what): subprocess.run(["diskpart"], input=f'select vdisk file="{os.environ["TEMP"]}\\ntfs.vhdx"\n{what} vdisk\n', text=True, check=True, stdout=out); time.sleep(3); print(what, os.path.exists("X:/"), now["state"])
 disk("detach"); wait(lambda: now["state"] == "unplugged", 30); print("noticed that the drive was pulled out")
 disk("attach"); wait(lambda: now["state"] == "on", 60); print("and that it came back")
 click("quit"); p.wait(20)
