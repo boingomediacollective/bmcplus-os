@@ -15,6 +15,7 @@ if [ ! -e "$BUILT" ]; then
 	mkdir "$WORK/wine"
 	get "https://codeload.github.com/wine-mirror/wine/tar.gz/$WINE" wine/wine.tar.gz "$WINE_SHA"
 	get "https://codeload.github.com/wine-staging/wine-staging/tar.gz/$STAGING" wine/staging.tar.gz "$STAGING_SHA"
+	cp -r patches "$WORK/wine/"
 	docker build --progress=plain -f Dockerfile.wine -o "$WORK/wine/out" "$WORK/wine"
 	mv "$WORK/wine/out/wine.tar.gz" "$BUILT"
 fi

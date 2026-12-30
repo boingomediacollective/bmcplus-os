@@ -3,7 +3,7 @@
 #   spread.sh FILES_DIR OUT_DIR [NAME...]       FILES_DIR has the installers and "wins" (wins.c, built)
 # With TELL=HOST:PORT, pictures and results also go to tests/boot/vm.py, which runs the virtual laptop. KEEP=0 clears each
 # program away once it is tested, for places with little room.
-# "opened" means its own window came up and stayed for ten seconds. Whether it looks right is for the pictures to tell.
+# "opened" means its own window came up and stayed for a while. Whether it looks right is for the pictures to tell.
 FILES=$1 OUT=$2; shift 2; HERE=$(cd "$(dirname "$0")"; pwd)
 WIN=/usr/lib/bmcplus/windows; S=~/.local/share/bmcplus/windows; [ -w /var/lib/bmcplus/space ] && S=/var/lib/bmcplus/space/windows
 mkdir -p "$OUT" ~/Downloads; : > "$OUT/results.txt"
@@ -28,14 +28,14 @@ while IFS='|' read -r name what file url args exe look more; do
 	if [ "$exe" = - ]; then
 		note "$name|${state:-installed}|$took s|$what"; over; continue
 	fi
-	if [ "$exe" = '*' ]; then at=$FILES/$file; else at=$S/$sp/drive_c/$exe; fi
+	if [ "$exe" = '*' ]; then at=$FILES/$file; [ -w "$FILES" ] || { cp "$at" ~/Downloads/; at=~/Downloads/$file; }; else at=$S/$sp/drive_c/$exe; fi
 	if [ ! -e "$at" ]; then
 		shot "$id"; note "$name|not installed${state:+, $state}|$took s|$what"; over; continue
 	fi
 	t=$(date +%s); $WIN run "$at" >> "$OUT/$id.txt" 2>&1 &
 	state="no window"
 	for _ in $(seq "${OPEN:-90}"); do sleep 1; "$FILES/wins" | grep -qiE "$look" && { state=opened; break; }; done
-	opened=$(($(date +%s) - t)); sleep 10; "$FILES/wins" > "$OUT/$id-windows.txt"
+	opened=$(($(date +%s) - t)); sleep "${SETTLE:-20}"; "$FILES/wins" > "$OUT/$id-windows.txt"
 	[ "$state" = opened ] && ! grep -qiE "$look" "$OUT/$id-windows.txt" && state="opened, then closed by itself"
 	grep -qi 'winedbg\|program error' "$OUT/$id-windows.txt" && state="$state, with an error"
 	shot "$id"

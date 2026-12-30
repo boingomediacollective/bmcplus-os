@@ -15,6 +15,9 @@ ADD wine.tar.gz /src/
 ADD staging.tar.gz /src/
 RUN mv /src/wine-[0-9a-f]* /src/wine && mv /src/wine-staging-* /src/staging && cd /src/wine && \
     python3 /src/staging/staging/patchinstall.py --all --no-autoconf DESTDIR=/src/wine > /tmp/patch.log 2>&1 || (tail -40 /tmp/patch.log; false)
+# Our own fixes, on top.
+COPY patches/ /src/patches/
+RUN cd /src/wine && for f in /src/patches/*.patch; do patch -p1 -i "$f" || exit 1; done
 RUN cd /src/wine && tools/make_requests && tools/make_specfiles && autoreconf -f && mkdir /b && cd /b && \
     /src/wine/configure --prefix=/usr/lib/bmcplus/wine --enable-archs=i386,x86_64 --disable-tests --without-capi --without-gphoto --without-oss --without-pcap \
       --without-sane CFLAGS="-O2 -pipe" CROSSCFLAGS="-O2 -pipe" > /tmp/configure.log 2>&1 || (tail -40 /tmp/configure.log; false)
