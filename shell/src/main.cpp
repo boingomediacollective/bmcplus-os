@@ -14,6 +14,7 @@
 #include "glow.h"
 #include "glyphs.h"
 #include "hub.h"
+#include "laptop.h"
 #include "links.h"
 #include "machine.h"
 #include "mixer.h"
@@ -81,6 +82,7 @@ int main(int argc, char **argv)
     if (!greeting)
         programs.connectWindows();
     Capture capture;
+    Laptop laptop;
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Account", &account);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Sys", &system);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Audio", &audio);
@@ -89,6 +91,7 @@ int main(int argc, char **argv)
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Pref", &prefs);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Programs", &programs);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Capture", &capture);
+    qmlRegisterSingletonInstance("BMC.System", 1, 0, "Laptop", &laptop);
     // Parts the lock screen has no use for stay out of it. New parts register here too.
     std::optional<Session> session;
     std::optional<Network> network;

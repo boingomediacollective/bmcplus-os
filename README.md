@@ -1,6 +1,6 @@
 # bmcOS
 
-The Founders Edition of bmcOS: its own startup, setup, lock screen, desktop, dock and apps on a Linux base (Ubuntu 26.04 packages, KWin, Qt Quick). This version runs from a USB stick, starts fresh every time and never writes to the laptop's own drives.
+The Founders Edition of bmcOS: its own startup, setup, lock screen, desktop, dock and apps on a Linux base (Ubuntu 26.04 packages, KWin, Qt Quick). From a USB stick it starts fresh every time and never writes to the laptop's own drives. It can also be installed in place of Windows: see `image/parts/install/README.md`.
 
 | Folder | What is in it |
 | --- | --- |

@@ -74,6 +74,8 @@ const QHash<QString, QString> &shapes()
         {u"globe"_s, u"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"_s},
         {u"person"_s, u"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 21a7.500 7.500 0 0 1 15 0"_s},
         {u"list"_s, u"M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"_s},
+        {u"laptop"_s, u"M5 5h14v10H5zM2 19h20M10 19h4"_s},
+        {u"warn"_s, u"M12 4l9 16H3zM12 10v4M12 17h.01"_s},
         {u"motion"_s, u"M9 6h11v12H9zM5 8v8M2 10v4"_s},
         {u"bluetooth"_s, u"M7 8l10 8-5 5V3l5 5L7 16"_s},
         {u"plane"_s, u"M12 3v18M12 9l9 5M12 9l-9 5M12 18l3 2.5M12 18l-3 2.5"_s},

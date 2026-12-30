@@ -1,3 +1,8 @@
+# The start menu waits. Third choice: a fresh start, so the tour never depends on what is saved.
+wait 20
+key down
+key down
+key ret
 film start 60 1
 shot intro
 click 1049 953

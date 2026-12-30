@@ -1,3 +1,7 @@
+wait 20
+key down
+key down
+key ret
 # BMC+ Toolbox with the real app store: install, open, share the processor, run low on memory, check games. Wants 8192 MB of memory.
 wait 55
 click 1049 953

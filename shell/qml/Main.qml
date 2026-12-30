@@ -249,9 +249,12 @@ Parts {
             id: curtain
             anchors.fill: parent; opacity: Shell.inside ? 0 : 1
             Behavior on opacity { enabled: Shell.inside; NumberAnimation { duration: Theme.slow } }
-            Loader { anchors.fill: parent; focus: true; active: cover.visible; sourceComponent: Setup {} }
+            Loader { anchors.fill: parent; focus: true; active: cover.visible; sourceComponent: Shell.stage === "laptop" ? laptopFace : setupFace }
         }
     }
+
+    Component { id: setupFace; Setup {} }
+    Component { id: laptopFace; LaptopCare {} }
 
     Instantiator {
         model: Shell.openApps
@@ -362,8 +365,42 @@ Parts {
         function onStageChanged() { greet() }
         Component.onCompleted: greet()
         function greet() {
-            if (Shell.inside && !greeted) { greeted = true; for (const id of Pref.startApps) if (Shell.app(id)) Shell.open(id); Desk.lockAfter(Shell.lockAfter); if (Sys.fromUsb) hello.start() }
+            if (Shell.inside && !greeted) { greeted = true; for (const id of Pref.startApps) if (Shell.app(id)) Shell.open(id); Desk.lockAfter(Shell.lockAfter); if (Sys.fromUsb && !Laptop.kept) hello.start(); if (Laptop.kept) Laptop.ask("look") }
         }
     }
-    Timer { id: hello; interval: 1600; onTriggered: Shell.notify("usb", "Running from your USB", (Sys.keeps ? "What you save stays on this USB." : "Try anything. Nothing is saved.") + " Your laptop’s own drive isn’t touched.") }
+    // What happened while this laptop was starting.
+    Connections {
+        target: Laptop
+        property bool told: false
+        function onAnswered(name, r) {
+            if (name !== "look" || told || !Laptop.kept) return
+            told = true
+            if (r.fell_back) Shell.notify("restart", "Back on the previous version", "The new version didn’t start twice, so bmcOS " + r.version + " is running. Your files are all here.")
+            if (r.by_code) Shell.notify("lock", "You used your recovery code", "Pick a new password now.", [{ name: "Change it", go: () => Shell.open("settings", "laptop") }])
+        }
+    }
+    // New versions: looks now and then, says so once, and never restarts by itself.
+    Timer { interval: 120000; running: Laptop.kept && Shell.inside; repeat: true; onTriggered: { interval = 6 * 3600000; Laptop.ask("news_check"); newsLater.start() } }
+    Timer { id: newsLater; interval: 45000; onTriggered: Laptop.ask("news") }
+    Connections {
+        id: news
+        target: Laptop
+        property string told
+        property bool getting: false
+        function onAnswered(name, r) {
+            if (!name.startsWith("news") || r.problem) return
+            if (r.job.running) { getting = true; newsWatch.start(); return }
+            if (getting) {
+                getting = false
+                if (r.job.got) Shell.notify("restart", "bmcOS " + r.job.got + " is ready", "It takes over when you restart. Until then nothing changes.", [{ name: "Restart now", go: () => Sys.restart() }, { name: "Later" }])
+                else if (r.job.problem) Shell.notify("info", "The update stopped", r.job.problem, [{ name: "Open Updates", go: () => Shell.open("settings", "updates") }])
+            } else if (r.new && !r.new.failed && !r.staged && told !== r.new.version) {
+                told = r.new.version
+                if (Shell.readingNews) return
+                Shell.notify("restart", "bmcOS " + r.new.version + " is out", r.new.notes.split("\n").slice(0, 3).join("\n"), [{ name: "Download", go: () => Laptop.ask("news_get") }, { name: "What’s new", go: () => Shell.open("settings", "updates") }])
+            }
+        }
+    }
+    Timer { id: newsWatch; interval: 5000; onTriggered: Laptop.ask("news") }
+    Timer { id: hello; interval: 1600; onTriggered: Shell.notify("usb", "Running from your USB", "This is a fresh start: nothing is saved, and your laptop’s own drive isn’t touched.") }
 }
