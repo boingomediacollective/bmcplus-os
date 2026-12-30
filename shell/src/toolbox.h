@@ -15,7 +15,7 @@ class Toolbox : public QObject {
     Q_PROPERTY(QVariantMap jobs READ jobs NOTIFY jobsChanged)
     Q_PROPERTY(QVariantMap sizes MEMBER m_sizes NOTIFY sizesChanged)      // Flatpak id -> bytes, for installed apps
     Q_PROPERTY(double room READ room NOTIFY roomChanged)                  // bytes that new apps may take
-    Q_PROPERTY(QString place READ place NOTIFY roomChanged)               // where apps go: "stick", "memory" or "disk"
+    Q_PROPERTY(QString place READ place NOTIFY roomChanged)               // where apps go: "memory", "kept" (a USB that remembers) or "disk"
     Q_PROPERTY(bool ready READ ready CONSTANT)                            // this image can install apps
     Q_PROPERTY(QVariantList found MEMBER m_found NOTIFY foundChanged)     // [{id, name, about, icon, official}]
     Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY foundChanged)

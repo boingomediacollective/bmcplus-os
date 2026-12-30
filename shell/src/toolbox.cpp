@@ -84,7 +84,7 @@ QString Toolbox::place() const
 {
     QFile f(u"/run/bmcplus/space"_s);
     const QString said = f.open(QIODevice::ReadOnly) ? QString::fromLatin1(f.readAll()).trimmed() : QString();
-    if (said == "stick"_L1 || said == "memory"_L1 || said == "disk"_L1)
+    if (said == "stick"_L1 || said == "memory"_L1 || said == "disk"_L1 || said == "kept"_L1)
         return said;
     return QFile::exists(u"/run/bmcplus/live"_s) ? u"memory"_s : u"disk"_s;
 }

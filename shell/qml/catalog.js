@@ -19,12 +19,16 @@ const groups = [
         { id: "org.localsend.localsend_app", pic: "localsend", name: "LocalSend", about: "Send files to your phone" },
         { id: "org.libreoffice.LibreOffice", pic: "libreoffice", name: "LibreOffice", about: "Documents and slides" },
         { id: "org.mozilla.firefox", pic: "firefox", name: "Firefox", about: "A second browser" },
-        { id: "com.google.Chrome", pic: "chrome", name: "Chrome", about: "Google’s browser" }] },
-    { name: "Gaming", extra: true, apps: [
-        { id: "com.valvesoftware.Steam", pic: "steam", name: "Steam", about: "Your Steam games" },
-        { id: "com.heroicgameslauncher.hgl", pic: "heroic", name: "Heroic", about: "Epic, GOG and Amazon" },
-        { id: "net.lutris.Lutris", pic: "lutris", name: "Lutris", about: "Games from everywhere else" }] }]
-const all = groups.reduce((list, g) => list.concat(g.apps), [])
+        { id: "com.google.Chrome", pic: "chrome", name: "Chrome", about: "Google’s browser" }] }]
+// These show on the Gaming page only.
+const launchers = [
+    { id: "com.valvesoftware.Steam", pic: "steam", name: "Steam", about: "Your Steam games" },
+    { id: "com.heroicgameslauncher.hgl", pic: "heroic", name: "Heroic", about: "Epic, GOG and Amazon" },
+    { id: "net.lutris.Lutris", pic: "lutris", name: "Lutris", about: "Games from everywhere else" }]
+// A first look at what fits. The answers come from Steam when the page opens; nothing about these games is written here.
+const games = [["413150", "Stardew Valley"], ["105600", "Terraria"], ["391540", "Undertale"], ["220", "Half-Life 2"], ["620", "Portal 2"], ["550", "Left 4 Dead 2"], ["367520", "Hollow Knight"],
+               ["1794680", "Vampire Survivors"], ["730", "Counter-Strike 2"], ["1245620", "Elden Ring"], ["1091500", "Cyberpunk 2077"], ["1172470", "Apex Legends"]].map(g => ({ id: g[0], name: g[1] }))
+const all = groups.reduce((list, g) => list.concat(g.apps), []).concat(launchers)
 function matches(text) {
     const q = text.trim().toLowerCase()
     return q ? all.filter(a => (a.name + " " + a.about).toLowerCase().includes(q)) : []
