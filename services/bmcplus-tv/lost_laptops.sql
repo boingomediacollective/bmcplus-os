@@ -138,7 +138,8 @@ begin
      or ticket is null or l.ticket_print <> encode(sha256(convert_to(ticket, 'UTF8')), 'hex') then
     raise exception 'That took a while. Start again.';
   end if;
-  if lower(btrim(coalesce(typed_name, ''))) <> lower(l.name) then raise exception 'That isn’t the laptop’s name.'; end if;
+  -- Keyboards type a straight apostrophe; names often have a curly one.
+  if translate(lower(btrim(coalesce(typed_name, ''))), '’‘', '''''') <> translate(lower(btrim(l.name)), '’‘', '''''') then raise exception 'That isn’t the laptop’s name.'; end if;
   update public.os_laptops set state = 'erase', order_no = order_no + 1, ordered_by = auth.uid(), ordered_at = now(), did = '', did_at = null, ticket_print = null
   where id = laptop;
   insert into public.admin_log (actor, action, kind, name) values (auth.uid(), 'delete', 'laptops', l.name || ' set to erase');

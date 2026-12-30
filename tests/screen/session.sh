@@ -15,9 +15,26 @@ export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 LIBGL
 # A lock keeper and a pretend BMC+ of our own. Wi-Fi is pretend too: join any network.
 export BMC_LOCK_SOCKET=$XDG_RUNTIME_DIR/lock.sock BMC_API=http://127.0.0.1:${API_PORT:-8931} BMC_SITE=http://127.0.0.1:${API_PORT:-8931}
 mkdir "$XDG_RUNTIME_DIR/lock"
-"${LOCKD_BIN:-$OUT/build/bmc-lockd}" --socket "$BMC_LOCK_SOCKET" --dir "$XDG_RUNTIME_DIR/lock" & P1=$!
+"${LOCKD_BIN:-$OUT/build/bmc-lockd}" --socket "$BMC_LOCK_SOCKET" --dir "$XDG_RUNTIME_DIR/lock" --lost "$XDG_RUNTIME_DIR/lost/lost.json" & P1=$!
+# A pretend "lost" service. LOST='what a founder wrote' starts with this laptop locked.
+export BMC_LOST_DIR=$XDG_RUNTIME_DIR/lost; mkdir "$BMC_LOST_DIR"
+[ -z "${LOST:-}" ] || printf '{"locked": true, "erasing": false, "message": "%s"}' "$LOST" > "$BMC_LOST_DIR/lost.json"
 python3 "$HERE/pretend-bmc.py" "${API_PORT:-8931}" & P2=$!
-trap "kill $P1 $P2" EXIT
+python3 -c 'import os, socketserver
+class H(socketserver.StreamRequestHandler):
+    def handle(self): self.rfile.readline(); self.wfile.write(b"{\"id\":\"me\",\"print\":\"\",\"known\":true,\"kind\":\"laptop\"}\n")
+socketserver.ThreadingUnixStreamServer(os.environ["BMC_LOST_DIR"] + "/lost.sock", H).serve_forever()' & P3=$!
+trap "kill $P1 $P2 $P3" EXIT
+# READY=1 skips setup: PIN 1234, signed in to BMC+ as Sam.
+if [ "${READY:-}" = 1 ]; then
+  mkdir -p "$HOME/.local/share/bmc"
+  echo '{"refresh":"sam","email":"sam@example.com","id":"sam","role":"admin","name":"Sam"}' > "$HOME/.local/share/bmc/session"
+  python3 -c 'import os, socket, time
+for _ in range(50):
+    try: s = socket.socket(socket.AF_UNIX); s.connect(os.environ["BMC_LOCK_SOCKET"]); break
+    except OSError: time.sleep(.1)
+s.sendall(b"{\"do\":\"set\",\"pin\":\"1234\"}\n"); s.recv(4096)'
+fi
 mkdir "$XDG_RUNTIME_DIR/bin"; export PATH=$XDG_RUNTIME_DIR/bin:$PATH
 [ "${ONLINE:-1}" = 1 ] && touch "$XDG_RUNTIME_DIR/joined"
 cat > "$XDG_RUNTIME_DIR/bin/nmcli" <<'N'

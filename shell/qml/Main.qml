@@ -47,6 +47,13 @@ Parts {
         }
     }
 
+    // A founder can lock or erase this laptop from BMC Hub. The root service does it; the desktop signs out and steps aside.
+    Connections { target: Lost; function onChanged() { root.lost() } }
+    Connections { target: Session; function onChanged() { root.enlist() } }
+    Timer { interval: 600000; repeat: true; running: Shell.inside && Session.signedIn && !Lost.id; triggeredOnStart: true; onTriggered: root.enlist() }
+    function enlist() { if (Shell.inside && !Lost.locked) Lost.join(Account.displayName, Sys.hardware.laptop ?? "") }
+    function lost() { if (!Lost.locked) return; if (Session.signedIn) Session.signOut(); if (Shell.inside) Shell.lock() }
+
     // What Settings chose, carried out.
     Connections {
         target: Posts
@@ -127,6 +134,7 @@ Parts {
         Tune.start(); Rest.start(); Pref.index(Pages.all); Posts.start(); Store.sweepTrash()
         Mixer.start(Pref.mono, Pref.rate, Pref.buffer)
         if (Account.ready) Desk.lockOnStart(true)
+        lost()
         if (Shell.startSound && Shell.stage === "intro") sting.start()
     }
     // Sound needs a moment after the picture; try once it is there.

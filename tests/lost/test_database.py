@@ -74,7 +74,7 @@ def test_erasing_takes_both_confirmations(db):
     with pytest.raises(Refused, match="password again"):
         db.call(ALEX, "os_laptop_erase", laptop=ID, ticket=ticket, typed_name="Sam’s laptop", typed=700)
     assert check(db)["state"] == "fine"
-    db.call(ALEX, "os_laptop_erase", laptop=ID, ticket=ticket, typed_name="sam’s laptop ")
+    db.call(ALEX, "os_laptop_erase", laptop=ID, ticket=ticket, typed_name="sam's laptop ")      # keyboards type a straight apostrophe
     assert check(db)["state"] == "erase"
 
 

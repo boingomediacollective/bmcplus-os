@@ -13,6 +13,7 @@
 #include "glyphs.h"
 #include "hub.h"
 #include "links.h"
+#include "lost.h"
 #include "machine.h"
 #include "mixer.h"
 #include "network.h"
@@ -88,6 +89,7 @@ int main(int argc, char **argv)
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Capture", &capture);
     // Parts the lock screen has no use for stay out of it. New parts register here too.
     std::optional<Session> session;
+    std::optional<Lost> lost;
     std::optional<Network> network;
     std::optional<Drives> drives;
     std::optional<Hub> hub;
@@ -108,8 +110,13 @@ int main(int argc, char **argv)
     std::optional<Posts> posts;
     std::optional<Playing> playing;
     std::optional<Games> games;
+    if (greeting) {   // a lost laptop opens with a founder's sign-in, which may need Wi-Fi first
+        qmlRegisterSingletonType<Network>("BMC.System", 1, 0, "Net", [](QQmlEngine *, QJSEngine *) -> QObject * { return new Network; });
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Lost", &lost.emplace());
+    }
     if (!greeting) {
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Lost", &lost.emplace(&*session));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Net", &network.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Hub", &hub.emplace(&*session));

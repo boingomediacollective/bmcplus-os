@@ -6,6 +6,7 @@ for f in power-mode desktop-ready; do [ -e /run/bmcplus/$f ] || install -o found
 start=locked
 [ -e /var/lib/bmcplus/lock/lock.json ] || start=open
 [ -e /run/bmcplus/unlocked ] && start=open
+grep -q '"locked": true' /run/bmcplus/lost.json 2>/dev/null && start=locked   # a founder said it is lost
 rm -f /run/bmcplus/unlocked
 echo $start > /run/bmcplus/start
 # The screen's driver may still be loading.
