@@ -70,6 +70,20 @@ Column {
     T { topPadding: 10; bottomPadding: 4; quiet: true; font.pixelSize: 13; width: parent.width; wrapMode: Text.WordWrap; text: "Raise one app and the others make room. The numbers count when apps compete; an app working alone still gets everything. The blue lights show what each one uses now." }
     Line { title: "Help the app in front"; info: "Whatever you’re looking at counts three times."; Switch { label: "Help the app in front"; on: Share.frontFirst; onFlipped: v => Share.frontFirst = v } }
 
+    Line { title: "Boost editing apps"; info: "Video, photo and audio apps get more power by themselves while you use them or they export."; Switch { label: "Boost editing apps"; on: Care.boost; onFlipped: v => Care.boost = v } }
+    Line {
+        title: "Pause idle apps when memory runs low"
+        info: Care.paused.length ? "Paused now: " + Care.paused.map(id => Shell.app(id)?.name ?? id).join(", ") + ". Click one to go on with it." : "They go on when you click them. Exports and lives are never paused."
+        Switch { label: "Pause idle apps when memory runs low"; on: Care.pauses; onFlipped: v => Care.pauses = v }
+    }
+
+    T { topPadding: 22; bottomPadding: 2; text: "When you close the lid"; font.pixelSize: 16; font.weight: Font.DemiBold }
+    Chips { topPadding: 8; options: [{ id: "busy", name: "Finish work, then sleep" }, { id: "sleep", name: "Sleep" }, { id: "stay", name: "Stay on" }]; value: Care.lid; onPicked: id => Care.lid = id }
+    T {
+        topPadding: 8; quiet: true; width: parent.width; wrapMode: Text.WordWrap
+        text: ({ busy: "While plugged in, exports, uploads and lives finish first. On battery it sleeps right away.", sleep: "It sleeps right away, even during an export.", stay: "It keeps running, even on battery. Don’t put it in a bag like this." })[Care.lid]
+    }
+
     T { topPadding: 22; bottomPadding: 2; text: "Limits"; font.pixelSize: 16; font.weight: Font.DemiBold }
     T { visible: !Sys.hasLimit; topPadding: 6; quiet: true; width: parent.width; wrapMode: Text.WordWrap; text: "This computer doesn’t let bmcOS change the processor’s speed." }
     Line {

@@ -9,7 +9,7 @@ Item {
     property int size: 58
     width: size * 1.25; height: size
     readonly property bool picture: kind === "picture" && !path.endsWith(".svg")
-    AppIcon { visible: f.kind === "folder"; app: "files"; bare: true; size: f.size; anchors.centerIn: parent }
+    AppIcon { visible: f.kind === "folder"; app: "files"; bare: true; folder: f.path; size: f.size; anchors.centerIn: parent }
     Rectangle {
         id: shot
         visible: f.picture && pic.status === Image.Ready

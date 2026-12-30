@@ -16,6 +16,12 @@ using namespace KDecoration3;
 namespace {
 constexpr qreal kHeight = 42, kRadius = 12;
 
+// Settings can put the window buttons on the left. The order turns too, so Close stays at the edge.
+bool onLeft()
+{
+    return QSettings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("BMC"), QStringLiteral("titlebar")).value(QStringLiteral("left")).toBool();
+}
+
 struct Look {
     QColor fill, top, ink, quiet, line, hover;
 };
@@ -103,12 +109,12 @@ public:
         connect(w, &DecoratedWindow::iconChanged, this, redraw);
         connect(w, &DecoratedWindow::maximizedChanged, this, &TitleBar::layout);
         connect(w, &DecoratedWindow::widthChanged, this, &TitleBar::layout);
-        connect(settings().get(), &DecorationSettings::reconfigured, this, redraw);
-        m_buttons = new DecorationButtonGroup(this);
-        for (auto t : {DecorationButtonType::Minimize, DecorationButtonType::Maximize, DecorationButtonType::Close})
-            m_buttons->addButton(new Button(t, this, m_buttons));
-        m_buttons->setSpacing(2);
-        layout();
+        connect(settings().get(), &DecorationSettings::reconfigured, this, [this] {
+            if (m_left != onLeft())
+                fill();
+            update();
+        });
+        fill();
         setShadow(shadowFor());
         return true;
     }
@@ -129,7 +135,7 @@ public:
         p->setClipRect(bar);
         p->fillPath(path, g);
         const QIcon icon = w->icon();
-        qreal x = 14;
+        qreal x = m_left ? m_buttons->geometry().right() + 12 : 14;
         if (!icon.isNull()) {
             icon.paint(p, QRectF(x, (bar.height() - 22) / 2, 22, 22).toAlignedRect());
             x += 32;
@@ -139,7 +145,7 @@ public:
         f.setWeight(QFont::DemiBold);
         p->setFont(f);
         p->setPen(l.ink);
-        const QRectF text(x, 0, qMax(0., m_buttons->geometry().left() - x - 8), bar.height());
+        const QRectF text(x, 0, qMax(0., (m_left ? bar.width() : m_buttons->geometry().left()) - x - 8), bar.height());
         p->drawText(text, Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine,
                     QFontMetricsF(f).elidedText(w->caption(), Qt::ElideRight, text.width()));
         p->restore();
@@ -147,6 +153,20 @@ public:
     }
 
 private:
+    void fill()
+    {
+        delete m_buttons;
+        m_left = onLeft();
+        m_buttons = new DecorationButtonGroup(this);
+        QList<DecorationButtonType> all{DecorationButtonType::Minimize, DecorationButtonType::Maximize, DecorationButtonType::Close};
+        if (m_left)
+            std::reverse(all.begin(), all.end());
+        for (auto t : all)
+            m_buttons->addButton(new Button(t, this, m_buttons));
+        m_buttons->setSpacing(2);
+        layout();
+    }
+
     void layout()
     {
         const bool full = window()->isMaximized();
@@ -155,7 +175,7 @@ private:
         setTitleBar(QRectF(0, 0, size().width(), kHeight));
         setBorderRadius(full ? BorderRadius() : BorderRadius(kRadius));
         setBorderOutline(full ? BorderOutline() : BorderOutline(1, look(window()->isActive()).line, BorderRadius(kRadius)));
-        m_buttons->setPos(QPointF(size().width() - m_buttons->geometry().width() - 8, (kHeight - 30) / 2));
+        m_buttons->setPos(QPointF(m_left ? 8 : size().width() - m_buttons->geometry().width() - 8, (kHeight - 30) / 2));
         update();
     }
 
@@ -187,6 +207,7 @@ private:
     }
 
     DecorationButtonGroup *m_buttons = nullptr;
+    bool m_left = false;
 };
 
 K_PLUGIN_FACTORY_WITH_JSON(TitleBarFactory, "titlebar.json", registerPlugin<TitleBar>();)

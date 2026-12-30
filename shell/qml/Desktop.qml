@@ -4,7 +4,10 @@ import BMC.System
 Item {
     id: d
     property date now: new Date()
-    readonly property real side: width - 264 - 16
+    readonly property real side: width - 264 * Pref.widgetSize / 100 - 16
+    readonly property real k: Pref.deskIcon / 100
+    readonly property int cw: Math.round(104 * k)
+    readonly property int ch: Math.round(108 * k)
     Timer { interval: 1000; running: d.visible; repeat: true; onTriggered: { const n = new Date(); if (n.getMinutes() !== d.now.getMinutes()) d.now = n } }
 
     property string hot
@@ -22,8 +25,8 @@ Item {
     // Where every icon sits, as column and row. Anything without a place takes the first free one, top to bottom.
     property var spots: { try { return JSON.parse(Desk.load("deskSpots", "{}")) } catch (e) { return {} } }
     readonly property int edge: Shell.dockLeft ? 104 : 20
-    readonly property int across: Math.max(1, Math.floor((width - edge - 20) / 104))
-    readonly property int down: Math.max(1, Math.floor((height - 70 - 230) / 108))
+    readonly property int across: Math.max(1, Math.floor((width - edge - 20) / cw))
+    readonly property int down: Math.max(1, Math.floor((height - 70 - (Pref.deskTrash ? 230 : 110)) / ch))
     readonly property var cells: {
         const taken = {}, out = {}
         for (const f of Files.items) { const s = spots[f.name]; if (Array.isArray(s) && s[0] >= 0 && s[1] >= 0 && s[0] < across && s[1] < down + 1 && !taken[s]) { taken[s] = true; out[f.name] = s } }
@@ -48,7 +51,7 @@ Item {
         const n = picked.length, one = n === 1 ? Files.items.find(i => i.path === picked[0]) : null
         if (!n) return [{ name: "New folder", icon: "files", go: () => { const m = Files.newFolder(); if (m) { picked = [Desk.home + "/Desktop/" + m]; editing = m } } }, { name: "New text file", icon: "lines", go: () => { const p = b.newText(); if (p) { picked = [p]; editing = p.split("/").pop() } } }, { line: true },
             { name: "Paste", icon: "clipboard", off: !b.canPaste, go: () => b.paste() }, { name: "Undo", icon: "back", off: !b.canUndo, go: () => b.undo() }, { name: "Tidy up the icons", icon: "grid", go: tidyUp }, { line: true },
-            { name: "Change background", icon: "paint", go: () => Shell.open("settings", "look") }, { name: "Edit widgets", icon: "sliders", go: () => Shell.pane = "widgets" }, { name: "Screen settings", icon: "screen", go: () => Shell.open("settings", "screen") }, { line: true },
+            { name: "Change background", icon: "paint", go: () => Shell.open("settings", "wall") }, { name: "Edit widgets", icon: "sliders", go: () => Shell.pane = "widgets" }, { name: "Screen settings", icon: "screen", go: () => Shell.open("settings", "screen") }, { line: true },
             { name: "Open in Files", icon: "files", go: () => Shell.openFile(Desk.home + "/Desktop", "folder") }]
         return [one ? { name: "Open", icon: "up", go: () => d.open(one.path) } : null,
             one?.kind === "picture" && Shell.useWall ? { name: "Set as background", icon: "picture", go: () => Shell.useWall(one.path) } : null, { line: true },
@@ -82,7 +85,7 @@ Item {
         onPositionChanged: e => at = Qt.point(e.x, e.y)
         onEntered: e => at = Qt.point(e.x, e.y)
         act: (files, ours) => {
-            const paths = Files.locals(files), col = Math.floor((at.x - d.edge) / 104), row = Math.floor((at.y - 70) / 108), here = Desk.home + "/Desktop/"
+            const paths = Files.locals(files), col = Math.floor((at.x - d.edge) / d.cw), row = Math.floor((at.y - 70) / d.ch), here = Desk.home + "/Desktop/"
             if (ours && paths.length && paths.every(p => p.slice(0, p.lastIndexOf("/") + 1) === here) && !Desk.ctrl()) d.place(paths.map(p => p.slice(here.length)), Math.max(0, col), Math.max(0, row))
             else Shell.land(files, Desk.home + "/Desktop", ours)
         }
@@ -96,7 +99,7 @@ Item {
         onCentroidChanged: {
             if (!active || !real) return
             const p = centroid.position, q = centroid.pressPosition, x0 = Math.min(p.x, q.x) - d.edge, x1 = Math.max(p.x, q.x) - d.edge, y0 = Math.min(p.y, q.y) - 70, y1 = Math.max(p.y, q.y) - 70
-            d.picked = kept.concat(Files.items.filter(f => { const s = d.cells[f.name]; return !kept.includes(f.path) && s[0] * 104 + 90 > x0 && s[0] * 104 + 6 < x1 && s[1] * 108 + 94 > y0 && s[1] * 108 + 6 < y1 }).map(f => f.path))
+            if (Pref.deskFiles) d.picked = kept.concat(Files.items.filter(f => { const s = d.cells[f.name]; return !kept.includes(f.path) && (s[0] + .87) * d.cw > x0 && (s[0] + .06) * d.cw < x1 && (s[1] + .87) * d.ch > y0 && (s[1] + .06) * d.ch < y1 }).map(f => f.path))
         }
     }
     Rectangle {
@@ -108,7 +111,7 @@ Item {
     readonly property var stack: {
         let y = 78, out = {}
         const tall = { perf: Sys.hasGpu ? 160 : 122, export: 72, cal: 318, clock: 92, notes: 150 }
-        for (const k of ["perf", "export", "cal", "clock", "notes"]) if (Shell.widgets.includes(k)) { out[k] = y; y += tall[k] + 14 }
+        for (const k of ["perf", "export", "cal", "clock", "notes"]) if (Shell.widgets.includes(k)) { out[k] = y; y += tall[k] * Pref.widgetSize / 100 + 14 }
         return out
     }
     component Head: T { font.weight: Font.DemiBold }
@@ -135,12 +138,12 @@ Item {
     Widget {
         id: cal
         key: "cal"; visible: Shell.widgets.includes(key); homeX: d.side; homeY: d.stack.cal ?? 364; gap: 10
-        readonly property int lead: new Date(d.now.getFullYear(), d.now.getMonth(), 1).getDay()
+        readonly property int lead: (new Date(d.now.getFullYear(), d.now.getMonth(), 1).getDay() - (Pref.weekMonday ? 1 : 0) + 7) % 7
         readonly property int days: new Date(d.now.getFullYear(), d.now.getMonth() + 1, 0).getDate()
         Head { text: Qt.formatDate(d.now, "MMMM yyyy") }
         Grid {
             columns: 7; rowSpacing: 3
-            Repeater { model: ["S", "M", "T", "W", "T", "F", "S"]; T { required property string modelData; width: 33; height: 22; text: modelData; quiet: true; font.pixelSize: 13; horizontalAlignment: Text.AlignHCenter } }
+            Repeater { model: Pref.weekMonday ? ["M", "T", "W", "T", "F", "S", "S"] : ["S", "M", "T", "W", "T", "F", "S"]; T { required property string modelData; width: 33; height: 22; text: modelData; quiet: true; font.pixelSize: 13; horizontalAlignment: Text.AlignHCenter } }
             Repeater {
                 model: cal.lead + cal.days
                 Item {
@@ -174,13 +177,13 @@ Item {
 
     // Files and folders.
     Repeater {
-        model: Files.items
+        model: Pref.deskFiles ? Files.items : []
         Item {
             id: it
             required property var modelData
             readonly property bool on: d.picked.includes(modelData.path)
             readonly property var spot: d.cells[modelData.name] ?? [0, 0]
-            x: d.edge + spot[0] * 104; y: 70 + spot[1] * 108; width: 96; height: 100
+            x: d.edge + spot[0] * d.cw; y: 70 + spot[1] * d.ch; width: 96; height: 100; scale: d.k; transformOrigin: Item.TopLeft
             Accessible.role: Accessible.ListItem; Accessible.name: modelData.name
             Rectangle { anchors.fill: parent; radius: 10; color: it.on ? Qt.rgba(.13, .41, .92, .45) : hov.hovered ? Qt.rgba(1, 1, 1, .1) : "transparent" }
             HoverHandler { id: hov; onHoveredChanged: if (hovered) d.hot = it.modelData.name; else if (d.hot === it.modelData.name) d.hot = "" }
@@ -194,7 +197,7 @@ Item {
                 visible: d.editing !== it.modelData.name
                 anchors { top: parent.top; topMargin: 64; left: parent.left; right: parent.right; margins: 4 }
                 text: it.modelData.name; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
-                color: Shell.wall === "ice" ? "#0a1c3a" : "white"; font.pixelSize: 13
+                color: Shell.wall === "ice" ? "#0a1c3a" : "white"; style: Shell.wall === "own" || Shell.wall === "plain" ? Text.Outline : Text.Normal; styleColor: "#80000000"; font.pixelSize: 13
             }
             Rectangle {
                 visible: d.editing === it.modelData.name
@@ -221,13 +224,14 @@ Item {
 
     Press {
         id: bin
+        visible: Pref.deskTrash
         label: Files.trashed.length ? "Trash, " + Files.trashed.length + " inside" : "Trash, empty"
         x: Shell.dockLeft ? 104 : 20; y: d.height - 196; width: 92; height: 98; radius: 10
         onClicked: Shell.open("trash")
         Rectangle { anchors.fill: parent; radius: 10; color: Qt.rgba(1, 1, 1, bin.hovered ? .1 : 0) }
         Spot { act: files => Shell.bin(Files.locals(files)) }
         AppIcon { app: "trash"; bare: true; size: 64; anchors.horizontalCenter: parent.horizontalCenter; y: 6 }
-        T { text: "Trash"; color: Shell.wall === "ice" ? "#0a1c3a" : "white"; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 6 } }
+        T { text: "Trash"; color: Shell.wall === "ice" ? "#0a1c3a" : "white"; style: Shell.wall === "own" || Shell.wall === "plain" ? Text.Outline : Text.Normal; styleColor: "#80000000"; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 6 } }
     }
 
     TapHandler { parent: bin; acceptedButtons: Qt.RightButton; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: menu.show([{ name: "Open the trash", icon: "up", go: () => Shell.open("trash") }], bin.mapToItem(d, point.position.x, point.position.y)) }

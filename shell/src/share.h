@@ -2,6 +2,7 @@
 #include <QElapsedTimer>
 #include <QHash>
 #include <QObject>
+#include <QSet>
 #include <QTimer>
 #include <QVariant>
 
@@ -30,6 +31,9 @@ public:
     // The systemd group a process belongs to, from the text of /proc/PID/cgroup, or nothing if it isn't an app's own.
     static QString groupOf(const QString &cgroup);
     static QString unescape(const QString &unit);
+    static QString appSlice();                                    // where the groups of this person's apps are
+    QHash<QString, QStringList> groups() const;                   // app id -> its groups
+    void setPushed(const QSet<QString> &ids);                     // these count three times too, wherever their window is
 
 Q_SIGNALS:
     void appsChanged();
@@ -38,7 +42,7 @@ Q_SIGNALS:
 
 private:
     void refresh();
-    QHash<QString, QStringList> groups() const;                   // app id -> its groups
+    int weightOf(const QString &id, const QString &front) const;
     void apply(const QHash<QString, QStringList> &groups);
 
     Programs *m_programs;
@@ -48,6 +52,7 @@ private:
     qint64 m_at = 0;
     QHash<QString, int> m_set;                                    // group -> weight it was given
     QVariantMap m_levels;
+    QSet<QString> m_pushed;
     QVariantList m_apps;
     bool m_frontFirst = true, m_watching = false;
 };

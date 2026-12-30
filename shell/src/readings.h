@@ -26,6 +26,7 @@ public:
     QString laptop() const;
     QString processorName() const;
     QString graphicsName() const;
+    bool hasAvx() const;
     double storageGb() const;                  // built-in drives only
 
     QString screen() const;                    // "1920 by 1080", or empty

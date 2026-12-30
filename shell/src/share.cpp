@@ -82,6 +82,21 @@ QString Share::groupOf(const QString &cgroup)
     return unit.endsWith(u".scope"_s) || unit.endsWith(u".service"_s) ? u'/' + parts.mid(0, at + 2).join(u'/') : QString();
 }
 
+QString Share::appSlice() { return u"/user.slice/user-%1.slice/user@%1.service/app.slice"_s.arg(getuid()); }
+
+int Share::weightOf(const QString &id, const QString &front) const
+{
+    return weight(m_levels.value(id, .5).toDouble(), id == front || m_pushed.contains(id));
+}
+
+void Share::setPushed(const QSet<QString> &ids)
+{
+    if (ids == m_pushed)
+        return;
+    m_pushed = ids;
+    refresh();
+}
+
 QString Share::unescape(const QString &unit)
 {
     QByteArray out;
@@ -124,7 +139,7 @@ QHash<QString, QStringList> Share::groups() const
         if (pak.isEmpty() || !out.contains(id))
             continue;
         if (slice.isEmpty())
-            slice = u"/user.slice/user-%1.slice/user@%1.service/app.slice"_s.arg(getuid());
+            slice = appSlice();
         QStringList named;
         for (const QString &g : QDir(kRoot + slice).entryList({u"app-flatpak-*.scope"_s}, QDir::Dirs))
             if (unescape(g).startsWith(u"app-flatpak-"_s + pak + u'-'))
@@ -141,7 +156,7 @@ void Share::apply(const QHash<QString, QStringList> &groups)
     QHash<QString, int> now;
     for (auto it = groups.cbegin(); it != groups.cend(); ++it)
         for (const QString &g : it.value())
-            now[g] = weight(m_levels.value(it.key(), .5).toDouble(), it.key() == front);
+            now[g] = weightOf(it.key(), front);
     for (auto it = now.cbegin(); it != now.cend(); ++it) {
         if (m_set.value(it.key(), 100) == it.value())
             continue;
@@ -166,7 +181,7 @@ void Share::refresh()
     QHash<QString, qint64> used;
     double total = 0;
     for (auto it = all.cbegin(); it != all.cend(); ++it)
-        total += it.value().isEmpty() ? 0 : weight(m_levels.value(it.key(), .5).toDouble(), it.key() == front);
+        total += it.value().isEmpty() ? 0 : weightOf(it.key(), front);
     QStringList ids = all.keys();
     ids.sort();
     QVariantList out;
@@ -181,7 +196,7 @@ void Share::refresh()
         }
         const double level = m_levels.value(id, .5).toDouble();
         const bool held = !all[id].isEmpty();
-        out << QVariantMap{{u"id"_s, id}, {u"level"_s, level}, {u"part"_s, held && total > 0 ? weight(level, id == front) / total : 0.},
+        out << QVariantMap{{u"id"_s, id}, {u"level"_s, level}, {u"part"_s, held && total > 0 ? weightOf(id, front) / total : 0.},
                            {u"use"_s, qBound(0., use, 1.)}, {u"memory"_s, memory}, {u"held"_s, held}};
     }
     m_used = used;

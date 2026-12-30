@@ -69,6 +69,7 @@ QtObject {
     onWidgetsChanged: Desk.save("widgets", widgets)
     onNoteChanged: Desk.save("note", note)
 
+    // "own" is a picture from Pref.ownWall and "plain" the color in Pref.plainColor.
     readonly property var walls: [
         { id: "dark", name: "Sapphire" }, { id: "crystal", name: "Platinum" }, { id: "black", name: "Black tie" },
         { id: "mid", name: "Blue neon" }, { id: "ice", name: "Ice" }]
@@ -149,8 +150,31 @@ QtObject {
     property ListModel openApps: ListModel {}
     property ListModel notices: ListModel {}
     property bool unseen: false
+    property int waitingNotes: 0        // the lock screen shows how many, when that is chosen
+    onUnseenChanged: if (!unseen) { waitingNotes = 0; Desk.save("waiting", 0) }
     property string settingsPage: "look"
 
+    // Settings, opened on one page with one row pointed out.
+    property string settingsRow
+    function openSetting(page, title) { settingsRow = ""; open("settings", page); settingsRow = title ?? "" }
+    // Reads its own choices again after a reset, a saved look or a setup file.
+    property Connections again: Connections {
+        target: Pref
+        function onShellReset() {
+            for (const k of ["look", "effects", "wall", "highlight", "moving", "motion", "dockGrows", "dockLeft", "dockSize", "dockHides", "clock24", "lockAfter", "sounds", "startSound", "widgets", "recSound", "docked"])
+                shell[k] = Desk.load(k, k === "effects" ? (Sys.lightPicked ? "light" : "full") : Pref.normal(k))
+        }
+    }
+
+    // Backgrounds of the founder's own. The picture is copied in first, so it stays when the original moves.
+    function useWall(path) { waiting = true; Store.addWalls([path]) }
+    function showWall(path) { Pref.ownWall = path; wall = "own" }
+    function nextWall() {
+        const l = Pref.ownWalls.length > 1 ? Pref.ownWalls : []
+        if (l.length) showWall(l[(l.indexOf(Pref.ownWall) + 1) % l.length])
+        else { const i = walls.findIndex(w => w.id === wall); wall = walls[(i + 1) % walls.length].id }
+    }
+    property bool waiting: false
     signal raise(string id, string file)
     signal toast(string icon, string title, string body, var acts)   // acts: [{name, go}]
 
@@ -189,6 +213,9 @@ QtObject {
     property Connections arrived: Connections { target: Programs; function onChanged() { if (shell.starting && Programs.open[shell.starting] > 0) shell.starting = "" } }
     function openFile(path, kind) {
         pane = ""
+        if (kind !== "folder") remember(path)
+        const other = kind === "folder" ? "" : AppCare.opener(kind, path)      // chosen in Settings, Apps
+        if (other && Programs.has(other)) { Programs.start(other, [path]); return }
         if (kind === "folder") openWith("files", path)
         else if (kind === "zip") unzip(path)
         else if (kind === "picture") openWith("photos", path)
@@ -208,12 +235,33 @@ QtObject {
     function toggle(name) { if (inside) pane = pane === name ? "" : name }
     function flip(list, id) { return list.includes(id) ? list.filter(x => x !== id) : list.concat([id]) }
 
-    function notify(icon, title, body, acts) {
+    // A date the way Settings says: Dec 30, 2026 or in numbers. `brief` leaves the year out where that still reads well.
+    function day(when, brief) { return Qt.formatDate(when, ({ us: brief ? "M/d" : "M/d/yyyy", eu: brief ? "d/M" : "d/M/yyyy", iso: brief ? "MM-dd" : "yyyy-MM-dd" })[Pref.dateStyle] ?? (brief ? "MMM d" : "MMM d, yyyy")) }
+    property var recent: Desk.load("recent", [])          // files opened lately, for search
+    function remember(path, kind) { if (Pref.recents) { recent = [path].concat(recent.filter(p => p !== path)).slice(0, 12); Desk.save("recent", recent) } }
+    property Connections forgetting: Connections { target: Pref; function onRecentsChanged() { if (!Pref.recents) { shell.recent = []; Desk.save("recent", []) } } }
+
+    // Quiet by hand, or by itself while recording, in full screen or at night.
+    readonly property bool quietNow: quietTime || (Pref.quietRecording && Capture.recording) || (Pref.quietFull && filled) || (Pref.quietNight && nightHours)
+    property bool nightHours: false
+    property Timer clockwork: Timer { interval: 30000; running: true; repeat: true; triggeredOnStart: true; onTriggered: { const h = new Date().getHours(), a = Pref.quietFrom, b = Pref.quietTo; shell.nightHours = a === b || (a < b ? h >= a && h < b : h >= a || h < b) } }
+    property var noteFrom: ({})      // apps that have sent something, for their own choices in Settings
+    // `app` is the app's name when it comes from one. Settings decides for each: pop-ups and sound, quiet pop-ups, only the list, or nothing.
+    function notify(icon, title, body, acts, app, urgent) {
+        const level = app ? Pref.noteApps[app] ?? "all" : "all"
+        if (app && !noteFrom[app]) { noteFrom[app] = true; noteFromChanged() }
+        if (level === "off") return
         notices.insert(0, { icon: icon, title: title, body: body, at: Date.now() })
         while (notices.count > 30) notices.remove(30)
-        if (pane !== "notes") unseen = true
-        if (!quietTime) { Audio.play("notify"); toast(icon, title, body, acts ?? []) }
+        if (pane !== "notes") { unseen = true; Desk.save("waiting", ++waitingNotes) }
+        if (level === "list" || (quietNow && !urgent)) return
+        if (level === "all" && Pref.noteSound) Audio.play("notify")
+        if (Pref.flash) flash()
+        toast(icon, title, body, acts ?? [])
     }
+    signal flash()
+    property rect dockPlace           // where the dock sits, for the look around
+    function lookAround() { pane = "tour" }
     function lock() { if (inside) { pane = ""; Desk.lock() } }
     function enter() { stage = "desk"; Audio.play("click") }
     function signIn() { if (inside) pane = "signin" }   // the shared BMC+ sign-in, over whatever is open

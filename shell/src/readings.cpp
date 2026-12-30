@@ -162,6 +162,12 @@ QString Readings::graphicsName() const
     return u"Basic graphics"_s;
 }
 
+bool Readings::hasAvx() const
+{
+    static const QRegularExpression re(u"^flags\\s*:.*\\bavx\\b"_s, QRegularExpression::MultilineOption);
+    return re.match(read(u"/proc/cpuinfo"_s)).hasMatch();
+}
+
 QString Readings::screen() const
 {
     for (const QString &c : list(u"/sys/class/drm"_s)) {
