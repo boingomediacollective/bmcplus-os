@@ -166,17 +166,10 @@ void Capture::record(const QVariantMap &what, bool sound, const QString &mic)
     const QString window = what.value(u"window"_s).toString();
     const QRectF part(what.value(u"x"_s).toReal(), what.value(u"y"_s).toReal(), what.value(u"w"_s).toReal(), what.value(u"h"_s).toReal());
     const auto screens = QGuiApplication::screens();
-    auto *way = screens.value(what.value(u"screen"_s).toInt(), QGuiApplication::primaryScreen())->nativeInterface<QNativeInterface::QWaylandScreen>();
-    if (!m_casts)
-        m_casts = std::make_unique<CastManager>();
-    if (!way || !m_casts->isActive()) {
-        Q_EMIT failed(tr("Screen recording isn’t available right now."));
-        return;
-    }
+    const QString screen = screens.value(what.value(u"screen"_s).toInt(), QGuiApplication::primaryScreen())->name();
     m_state = Starting;
     m_work = std::make_unique<QTemporaryDir>(QStandardPaths::writableLocation(QStandardPaths::MoviesLocation) + u"/.recording-XXXXXX"_s);
-    constexpr int withPointer = 2;
-    m_cast = std::make_unique<CastStream>(window.isEmpty() ? m_casts->stream_output(way->output(), withPointer) : m_casts->stream_window(window, withPointer));
+    m_cast.reset(window.isEmpty() ? CastStream::screen(screen) : CastStream::window(window));
     connect(m_cast.get(), &CastStream::broke, this, [this] {
         if (m_state == On)   // the window was closed: keep what there is
             stopRecording();

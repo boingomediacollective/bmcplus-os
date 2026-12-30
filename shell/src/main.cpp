@@ -1,3 +1,4 @@
+#include "cast.h"
 #include "account.h"
 #include "alarms.h"
 #include "appcare.h"
@@ -60,6 +61,8 @@ using namespace Qt::StringLiterals;
 
 int main(int argc, char **argv)
 {
+    if (argc == 4 && QByteArrayView(argv[1]) == "--cast")
+        return runCast(argc, argv);
     // The window manager starts this same program as the lock screen, under its own name.
     const bool greeting = QByteArrayView(argv[0]).endsWith("kscreenlocker_greet");
 #ifdef PR_SET_DUMPABLE

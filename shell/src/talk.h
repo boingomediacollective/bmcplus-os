@@ -8,7 +8,6 @@
 #include <QVideoFrame>
 #include <memory>
 
-class CastManager;
 class CastStream;
 class Session;
 class QScreen;
@@ -130,7 +129,6 @@ private:
     bool m_linking = false, m_typing = false, m_yes = false, m_offer = false, m_looking = false;
     int m_unread = 0, m_have = 0, m_read = 0, m_falls = 0;
     QTimer m_again, m_still;
-    std::unique_ptr<CastManager> m_casts;
     std::unique_ptr<CastStream> m_cast;
     QPointer<QScreen> m_screen;                                            // the one a helper sees
     QPointer<KWayland::Client::FakeInput> m_hand;

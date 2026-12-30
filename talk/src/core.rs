@@ -26,7 +26,7 @@ use tokio::{
         mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel},
         oneshot, watch,
     },
-    task::{AbortHandle, block_in_place},
+    task::{AbortHandle, JoinSet, block_in_place},
     time::{sleep, timeout},
 };
 
@@ -372,36 +372,61 @@ fn is_picture(f: &Note) -> bool {
     f.size <= PICTURE && [".png", ".jpg", ".jpeg", ".webp"].iter().any(|e| n.ends_with(e))
 }
 
-/// This laptop shows the code and waits.
+/// This laptop shows the code and waits. Several can knock at once, so that one that went quiet on the way holds nobody
+/// up. Only a wrong proof counts as a try: a connection that never came through says nothing about the code.
 async fn show_code(net: Net, m: Meeting, me: EndpointId, name: String) -> Result<(EndpointId, String)> {
     let ep = net.endpoint(m.key.clone(), wire::LINK_ALPN).await?;
-    let mut tries = 0;
-    while let Some(i) = ep.accept().await {
-        let turn = timeout(Duration::from_secs(15), async {
-            let conn = i.accept()?.await?;
-            let (mut to, mut from) = conn.accept_bi().await?;
-            let (their_name, proof): (String, Vec<u8>) = wire::get(&mut from).await?;
-            let them = conn.remote_id();
-            ensure!(m.check("types", &m.key.public(), &them, &their_name, &proof), "wrong proof");
-            wire::put(&mut to, &(me, name.clone(), m.prove("shows", &me, &them, &name).to_vec())).await?;
-            to.finish()?;
-            anyhow::Ok((conn, their_name))
-        }).await;
-        match turn {
-            Ok(Ok((conn, name))) => {
-                let them = conn.remote_id();
-                // This laptop is ready for them at once; the answer finds its way meanwhile.
-                tokio::spawn(async move {
-                    let _ = timeout(Duration::from_secs(5), conn.closed()).await;
-                    ep.close().await;
+    let m = Arc::new(m);
+    let (mut tries, mut knocks) = (0, JoinSet::new());
+    loop {
+        tokio::select! {
+            i = ep.accept(), if knocks.len() < 8 => {
+                let Some(i) = i else { bail!("closed") };
+                let (m, name) = (m.clone(), name.clone());
+                knocks.spawn(async move {
+                    let hello = timeout(Duration::from_secs(15), async {
+                        let conn = i.accept()?.await?;
+                        let (to, mut from) = conn.accept_bi().await?;
+                        let (their_name, proof): (String, Vec<u8>) = wire::get(&mut from).await?;
+                        anyhow::Ok((conn, to, their_name, proof))
+                    }).await;
+                    let (conn, mut to, their_name, proof) = match hello {
+                        Ok(Ok(h)) => h,
+                        r => {
+                            log::info!("someone knocked and went away: {:?}", r.map(|r| r.map(|_| ())));
+                            return None;
+                        }
+                    };
+                    let them = conn.remote_id();
+                    if !m.check("types", &m.key.public(), &them, &their_name, &proof) {
+                        return Some(Err(()));
+                    }
+                    let answer = async {
+                        wire::put(&mut to, &(me, name.clone(), m.prove("shows", &me, &them, &name).to_vec())).await?;
+                        to.finish()?;
+                        anyhow::Ok(())
+                    };
+                    matches!(timeout(Duration::from_secs(5), answer).await, Ok(Ok(()))).then_some(Ok((conn, their_name)))
                 });
-                return Ok((them, name));
             }
-            _ => tries += 1,
+            Some(turn) = knocks.join_next() => match turn {
+                Ok(Some(Ok((conn, name)))) => {
+                    let them = conn.remote_id();
+                    // This laptop is ready for them at once; the answer finds its way meanwhile.
+                    tokio::spawn(async move {
+                        let _ = timeout(Duration::from_secs(5), conn.closed()).await;
+                        ep.close().await;
+                    });
+                    return Ok((them, name));
+                }
+                Ok(Some(Err(()))) => {
+                    tries += 1;
+                    ensure!(tries < 5, "too many tries");
+                }
+                _ => {}
+            },
         }
-        ensure!(tries < 5, "too many tries");
     }
-    bail!("closed")
 }
 
 /// This laptop types it.
@@ -409,9 +434,9 @@ async fn type_code(ep: Endpoint, net: Net, m: Meeting, name: String) -> Result<(
     let me = ep.id();
     // The laptop that shows the code needs a moment to be found.
     let conn = loop {
-        match timeout(Duration::from_secs(15), ep.connect(net.find(m.key.public()), wire::LINK_ALPN)).await {
+        match timeout(Duration::from_secs(12), ep.connect(net.find(m.key.public()), wire::LINK_ALPN)).await {
             Ok(Ok(c)) => break c,
-            r => log::debug!("not there yet: {r:?}"),
+            r => log::info!("not there yet: {:?}", r.map(|r| r.map(|_| ()))),
         }
         sleep(Duration::from_millis(700)).await;
     };
@@ -533,7 +558,7 @@ impl Core {
                         let m = tokio::task::spawn_blocking(move || link::meeting(&code)).await??;
                         type_code(ep, net, m, name).await
                     };
-                    let _ = ev.send(match timeout(Duration::from_secs(40), work).await {
+                    let _ = ev.send(match timeout(Duration::from_secs(60), work).await {
                         Ok(Ok((id, name))) => Ev::Linked(id, name),
                         r => {
                             log::warn!("linking: {r:?}");

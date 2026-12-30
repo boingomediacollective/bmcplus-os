@@ -349,27 +349,15 @@ QVariantList Talk::screens()
 void Talk::showScreen(int screen, bool sound)
 {
     QScreen *s = QGuiApplication::screens().value(screen, QGuiApplication::primaryScreen());
-    auto *way = s->nativeInterface<QNativeInterface::QWaylandScreen>();
-    if (!way || !m_casts || !m_casts->isActive()) {
-        m_yes = m_offer = false;
-        Q_EMIT oops(tr("Screen sharing isn’t available right now."));
-        return;
-    }
     const QVariantMap about = screens().value(screen).toMap();
-    constexpr int withPointer = 2;
-    show(new CastStream(m_casts->stream_output(way->output(), withPointer)), about[u"name"_s].toString(), about[u"width"_s].toInt(), about[u"height"_s].toInt(), true, sound);
+    show(CastStream::screen(s->name()), about[u"name"_s].toString(), about[u"width"_s].toInt(), about[u"height"_s].toInt(), true, sound);
     m_screen = s;
 }
 
 void Talk::showWindow(const QString &id, const QString &name, int width, int height, bool sound)
 {
-    if (!m_casts || !m_casts->isActive()) {
-        Q_EMIT oops(tr("Screen sharing isn’t available right now."));
-        return;
-    }
     const qreal by = qGuiApp->devicePixelRatio();
-    constexpr int withPointer = 2;
-    show(new CastStream(m_casts->stream_window(id, withPointer)), name, int(width * by), int(height * by), false, sound);
+    show(CastStream::window(id), name, int(width * by), int(height * by), false, sound);
 }
 
 void Talk::show(CastStream *cast, const QString &name, int width, int height, bool whole, bool sound)
@@ -444,7 +432,6 @@ void Talk::connectInput()
         m_hand->authenticate(u"bmcOS"_s, u"Helping from the other founder’s laptop"_s);
     });
     names->setup();
-    m_casts = std::make_unique<CastManager>();   // now, because it takes a moment before it can be used
 }
 
 void Talk::press(const QVariantMap &input)

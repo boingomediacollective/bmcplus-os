@@ -26,4 +26,12 @@ wait 14
 shot $O/4-helped.png
 C
 grep -v portal "$O/shell.log" | tail -20; grep -v "locale\|portal" "$O/kwin.log" | tail -20
-test -s "$O/seen-3.png"
+# What the helper saw must be the desktop. A window manager that leaves out our own windows sends black.
+python3 - "$O/seen-1.png" "$O/seen-3.png" <<'P'
+import sys
+from PIL import Image
+for f in sys.argv[1:]:
+    n = len(set(Image.open(f).convert("RGB").resize((200, 112)).getdata()))
+    print(f, n, "colors")
+    assert n > 500, "the shared screen is empty"
+P

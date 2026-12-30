@@ -2,7 +2,7 @@ name: Messages and calls
 # Tests bmc-talk, shares a real screen under the real window manager, and calls from one computer to another over the internet.
 on:
   push:
-    paths: ["talk/**", "shell/src/talk.*", "shell/qml/Call*", "tests/screen/kwin*", "tests/screen/friend.py", "tests/screen/talk-tour.sh", ".github/workflows/talk.yml"]
+    paths: ["talk/**", "shell/src/talk.*", "shell/src/cast.*", "shell/qml/Call*", "tests/screen/kwin*", "tests/screen/friend.py", "tests/screen/talk-tour.sh", ".github/workflows/talk.yml"]
   workflow_dispatch:
 permissions: { contents: write, actions: read }
 env: { GH_TOKEN: "${{ github.token }}" }

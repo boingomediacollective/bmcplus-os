@@ -9,7 +9,6 @@
 #include <memory>
 
 class Reel;
-class CastManager;
 class CastStream;
 
 // Screenshots and screen recording.
@@ -56,7 +55,6 @@ private:
     QTimer m_clock;
     std::unique_ptr<QTemporaryDir> m_work;
     std::unique_ptr<Reel> m_reel;
-    std::unique_ptr<CastManager> m_casts;
     std::unique_ptr<CastStream> m_cast;
     QList<QProcess *> m_sounds;
 };
