@@ -16,7 +16,8 @@ find_package(KF6IdleTime REQUIRED)
 find_package(KF6CoreAddons REQUIRED)
 find_package(Qt6 6.8 REQUIRED COMPONENTS WaylandClient Multimedia GuiPrivate)
 find_package(KWayland 6 REQUIRED)
-find_package(KPipeWire 6 REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
 find_package(PlasmaWaylandProtocols REQUIRED)
 qt_standard_project_setup(REQUIRES 6.8)
 
@@ -27,7 +28,7 @@ qt_add_library(bmccore STATIC ${BMC_CORE})
 target_include_directories(bmccore PUBLIC src)
 target_compile_definitions(bmccore PUBLIC BMC_VERSION="${PROJECT_VERSION}")
 target_link_libraries(bmccore PUBLIC Qt6::Core Qt6::Gui Qt6::Quick Qt6::DBus Qt6::Svg Qt6::Network
-  KF6::WindowSystem KF6::GlobalAccel KF6::IdleTime Qt6::GuiPrivate Qt6::WaylandClient Plasma::KWaylandClient K::KPipeWireRecord crypt)
+  KF6::WindowSystem KF6::GlobalAccel KF6::IdleTime Qt6::GuiPrivate Qt6::WaylandClient Plasma::KWaylandClient PkgConfig::PIPEWIRE Qt6::Multimedia crypt)
 qt_generate_wayland_protocol_client_sources(bmccore FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml)
 
 qt_add_executable(bmc-lockd lockd/main.cpp src/vault.cpp src/vault.h src/session.cpp src/session.h)

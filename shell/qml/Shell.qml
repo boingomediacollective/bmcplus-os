@@ -41,6 +41,15 @@ QtObject {
     property string recMic: Desk.load("recMic", "default")
     onRecSoundChanged: Desk.save("recSound", recSound)
     onRecMicChanged: Desk.save("recMic", recMic)
+    // The capture chooser remembers how it was left.
+    property bool snipVideo: false
+    property string snipShape: Desk.load("snipShape", "area")
+    property int snipWait: 0          // seconds before a picture
+    property int snipCount: Desk.load("snipCount", 3)
+    property bool snipping: false     // counting down
+    onSnipShapeChanged: Desk.save("snipShape", snipShape)
+    onSnipCountChanged: Desk.save("snipCount", snipCount)
+    signal unsnip()
     property var widgets: Desk.load("widgets", ["perf", "export", "cal"])
     property var spots: ({})
     property string note: Desk.load("note", "")
@@ -85,10 +94,13 @@ QtObject {
         .concat(ownApps.filter(a => a.group > 1))
     property Connections arrivals: Connections {
         target: Programs
-        function onArrived(id, name) { if (!shell.docked.includes(id)) shell.docked = shell.docked.concat([id]); shell.notify("check", name, "It’s installed, and in your dock.", [{ name: "Open", go: () => shell.open(id) }]) }
+        function onArrived(id, name) { shell.dockIn(id); shell.notify("check", name, "It’s installed, and in your dock.", [{ name: "Open", go: () => shell.open(id) }]) }
     }
-    property var docked: Desk.load("docked", ["hub", "files", "toolbox", "settings", "brave", "obs", "photoshop", "shared"])
+    property var docked: Desk.load("docked", ["hub", "files", "toolbox", "settings", "|", "brave", "obs", "photoshop", "|", "shared"])   // in order, "|" is a gap
     onDockedChanged: Desk.save("docked", docked)
+    // New ones join the group before the last gap, next to the other added apps.
+    function dockIn(id) { if (docked.includes(id)) return; const l = docked.slice(), g = l.lastIndexOf("|"); l.splice(g < 0 ? l.length : g, 0, id); docked = l }
+    function undock(id) { docked = docked.filter(x => x !== id) }
 
     // Files and folders kept in the dock.
     property var pins: Desk.load("pins", [])
@@ -128,17 +140,33 @@ QtObject {
     function open(id, page) {
         if (!app(id)) return
         pane = ""
-        if (id === "recorder") { pane = "record"; return }
-        if (Programs.has(id)) { Programs.show(id); return }
+        if (id === "recorder") { capture("record"); return }
+        if (Programs.has(id)) { if (!isOpen(id)) launch(id); Programs.show(id); return }
         if (page) id === "toolbox" ? toolboxPage = page : settingsPage = page
         openWith(id, "")
     }
-    // Each app has one window; the text editor gets one for every file.
+    // An app comes to the front when it is already open; the text editor gets a window for every file.
     property int made: 0
+    property var latest: ({})         // app id -> the window used last
     function openWith(id, file) {
         if (find(id) >= 0 && !(id === "text" && file)) raise(id, file)
-        else openApps.append({ appId: id, file: file, key: ++made })
+        else fresh(id, file)
     }
+    function fresh(id, file) { latest[id] = ++made; openApps.append({ appId: id, file: file, key: made }) }
+    function current(id) { for (let i = openApps.count - 1, any = -1; i >= 0; i--) { const w = openApps.get(i); if (w.appId !== id) continue; if (w.key === latest[id]) return w.key; if (any < 0) any = i; if (find(id) === i) return openApps.get(any).key } return -1 }
+    function another(id) {            // one more window
+        pane = ""
+        if (Programs.has(id)) { launch(id); Programs.start(id, id === "brave" ? ["--new-window"] : []) }
+        else ["files", "text"].includes(id) ? fresh(id, "") : open(id)
+    }
+    function quit(id) { Programs.has(id) ? Programs.closeAll(id) : shut(id) }
+    signal shut(string id)
+    function reveal(path) { fresh("files", path.slice(0, path.lastIndexOf("/")) || "/") }
+    // The app being started, until its window is there.
+    property string starting
+    property Timer patience: Timer { interval: 12000; onTriggered: shell.starting = "" }
+    function launch(id) { starting = id; patience.restart() }
+    property Connections arrived: Connections { target: Programs; function onChanged() { if (shell.starting && Programs.open[shell.starting] > 0) shell.starting = "" } }
     function openFile(path, kind) {
         pane = ""
         if (kind === "folder") openWith("files", path)
@@ -162,21 +190,17 @@ QtObject {
     function enter() { stage = "desk"; Audio.play("click") }
     function signIn() { if (inside) pane = "signin" }   // the shared BMC+ sign-in, over whatever is open
     // Panels get out of the picture first.
-    property int recordScreen: 0
     property string wanted
-    property Timer shutter: Timer {
-        interval: 260
-        onTriggered: {
-            if (shell.wanted === "record") Capture.record(shell.recordScreen, shell.recSound, shell.recMic)
-            else Capture.screen(shell.wanted === "part")
-        }
-    }
+    property Timer shutter: Timer { interval: 260; onTriggered: Capture.screen(shell.wanted !== "screen") }
+    // "screen" takes a picture at once. "part" and "record" open the chooser. While something is recorded or counted down, "record" stops it.
     function capture(what) {
         const wait = pane !== ""
         pane = ""
-        if (what === "record" && Capture.recording) { Capture.stopRecording(); return }
+        if (what === "record" && (Capture.recording || snipping)) { snipping ? unsnip() : Capture.stopRecording(); return }
+        if (what === "record" && Capture.finishing) return
+        if (what !== "screen") snipVideo = what === "record"
         wanted = what
-        shutter.interval = wait || what === "record" ? 260 : 1
+        shutter.interval = wait ? 260 : 1
         shutter.restart()
     }
     function skipSetup() { Account.startTrial(); Desk.lockOnStart(true); enter() }

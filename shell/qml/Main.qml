@@ -76,20 +76,31 @@ Parts {
 
     Window {
         id: dock
-        readonly property bool tuck: Shell.filled && Shell.dockHides && !face.dragging && !edge.containsDrag
+        // Out of the way whenever a window reaches into its place. The pointer at the edge brings it back.
+        readonly property rect place: Shell.dockLeft ? Qt.rect(screen.virtualX, screen.virtualY + (Screen.height - face.height) / 2, face.width + 12, face.height)
+                                                     : Qt.rect(screen.virtualX + (Screen.width - face.width) / 2, screen.virtualY + Screen.height - face.height - 12, face.width, face.height + 12)
+        readonly property bool inTheWay: Shell.filled || (Programs.moves, Programs.covers(place))
+        property bool tuck: false
+        onInTheWayChanged: think.restart()
+        Timer { id: think; interval: dock.inTheWay ? 60 : 220; onTriggered: dock.tuck = dock.inTheWay }
         property bool peek: false
-        readonly property real slide: tuck && !peek ? 1 : 0
+        readonly property real slide: tuck && Shell.dockHides && !peek && !face.dragging && !edge.containsDrag ? 1 : 0
         property real gone: slide
         Behavior on gone { NumberAnimation { duration: Theme.slow; easing.type: Easing.OutCubic } }
         visible: Shell.inside; color: "transparent"; title: "Dock"
         // Room above the icons for the name and the lift.
-        readonly property int extra: 46
-        width: Shell.dockLeft ? (gone >= 1 ? 3 : face.width + 12 + 180) : Math.max(face.width + 40, 260)
-        height: Shell.dockLeft ? face.height + 40 : (gone >= 1 ? 3 : face.height + 12 + extra)
+        readonly property int extra: 56
+        readonly property bool off: gone >= 1
+        width: Shell.dockLeft ? (off ? 2 : face.width + 12 + 200) : off ? Screen.width : face.width + 180
+        height: Shell.dockLeft ? (off ? Screen.height - 60 : face.height + 40) : (off ? 2 : face.height + 12 + extra)
+        // Only the dock itself takes the pointer; what is under the empty room beside it stays clickable.
+        readonly property rect solid: off ? Qt.rect(0, 0, width, height) : Shell.dockLeft ? Qt.rect(0, face.y, face.width + 14, face.height) : Qt.rect(face.x, height - face.height - 20, face.width, face.height + 20)
+        onSolidChanged: Desk.reach(dock, solid)
+        onVisibleChanged: Desk.reach(dock, solid)
         LayerShell.Window.scope: "dock"
         LayerShell.Window.layer: LayerShell.Window.LayerTop
         LayerShell.Window.anchors: Shell.dockLeft ? LayerShell.Window.AnchorLeft : LayerShell.Window.AnchorBottom
-        LayerShell.Window.exclusionZone: Shell.filled || Shell.dockHides ? 0 : (Shell.dockLeft ? face.width : face.height) + 18
+        LayerShell.Window.exclusionZone: Shell.dockHides ? 0 : (Shell.dockLeft ? face.width : face.height) + 18
         LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
         HoverHandler { id: over; onHoveredChanged: hovered ? (dock.peek = true) : leave.restart() }
         DropArea { id: edge; anchors.fill: parent; keys: ["text/uri-list"]; onEntered: e => e.accepted = true; onDropped: d => d.accept(Qt.IgnoreAction) }
@@ -100,10 +111,13 @@ Parts {
             y: Shell.dockLeft ? (dock.height - height) / 2 : dock.height - height - 12 + (height + 14) * dock.gone
         }
         Rectangle {
-            visible: face.pointed && dock.gone < .1; radius: 7; color: Theme.solid; border.color: Theme.ring
-            width: tip.implicitWidth + 20; height: 26
-            x: Shell.dockLeft ? face.width + 22 : (dock.width - width) / 2; y: Shell.dockLeft ? (dock.height - height) / 2 : 6
-            T { id: tip; text: face.pointed; font.pixelSize: 13; font.weight: Font.Medium; anchors.centerIn: parent }
+            readonly property string says: face.carried && face.away && face.canLeave ? "Let go to remove" : face.pointed
+            visible: says !== "" && dock.gone < .1; radius: 8; color: Theme.solid; border.color: Theme.ring
+            width: tip.implicitWidth + 22; height: 28
+            readonly property real mid: face.pointedAt
+            x: Shell.dockLeft ? face.x + face.width + 14 : Math.max(2, Math.min(dock.width - width - 2, face.x + mid - width / 2))
+            y: Shell.dockLeft ? face.y + mid - height / 2 : face.y - height - 14
+            T { id: tip; text: parent.says; font.pixelSize: 13; font.weight: Font.Medium; anchors.centerIn: parent }
         }
     }
 
@@ -200,7 +214,6 @@ Parts {
     Binding { target: Audio; property: "effects"; value: Shell.sounds && !Capture.recording }   // quiet while recording
     Connections {
         target: Capture
-        function onChoosing(picture) { part.picture = picture }
         function onSaved(path, video) {
             if (!video) Audio.play("screenshot")
             Shell.notify(video ? "record" : "picture", video ? "Recording saved" : "Screenshot saved", video ? "It’s in Videos, Recordings." : "Copied, and kept in Pictures, Screenshots.",
@@ -219,20 +232,7 @@ Parts {
         function onEjected(name) { Shell.notify("usb", name, "You can take it out now.") }
         function onFailed(why) { Shell.notify("info", "USB drive", why) }
     }
-    // Choosing a part of the screen for a screenshot.
-    Window {
-        id: part
-        property string picture
-        visible: picture !== "" && Shell.inside; color: "black"; title: "Screenshot"
-        width: Screen.width; height: Screen.height
-        LayerShell.Window.scope: "dock"
-        LayerShell.Window.layer: LayerShell.Window.LayerOverlay
-        LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
-        LayerShell.Window.exclusionZone: -1
-        LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityExclusive
-        onVisibleChanged: if (!visible && picture) { picture = ""; Capture.forget() }
-        Loader { anchors.fill: parent; active: part.picture !== ""; focus: true; sourceComponent: PartPicker { picture: part.picture; onDone: part.picture = "" } }
-    }
+    Snipping {}
     Connections {
         target: Net
         property string last

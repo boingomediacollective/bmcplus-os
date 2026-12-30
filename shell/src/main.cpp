@@ -11,6 +11,7 @@
 #include "glyphs.h"
 #include "network.h"
 #include "programs.h"
+#include "relay.h"
 #include "session.h"
 #include "share.h"
 #include "system.h"
@@ -89,6 +90,7 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Games", &games.emplace(parts[u"graphics"_s].toString(), parts[u"memory"_s].toDouble(), Readings().hasAvx()));
     }
     qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");
+    qmlRegisterType<Relay>("BMC.System", 1, 0, "Relay");
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(u"glyph"_s, new Glyphs);

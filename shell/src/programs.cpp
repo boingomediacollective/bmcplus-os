@@ -37,6 +37,9 @@ Programs::Programs(QObject *parent) : QObject(parent)
     // Installers write several files in a row, so wait for them to finish.
     m_soon.setSingleShot(true);
     m_soon.setInterval(400);
+    m_settle.setSingleShot(true);
+    m_settle.setInterval(80);
+    connect(&m_settle, &QTimer::timeout, this, [this] { ++m_moves; Q_EMIT moved(); });
     connect(&m_soon, &QTimer::timeout, this, &Programs::rescan);
     connect(&m_folders, &QFileSystemWatcher::directoryChanged, &m_soon, qOverload<>(&QTimer::start));
     QDir().mkpath(Installed::folders().constFirst());
@@ -105,6 +108,10 @@ void Programs::watch(PlasmaWindow *w)
                    &PlasmaWindow::minimizedChanged, &PlasmaWindow::titleChanged})
         connect(w, s, this, &Programs::changed, Qt::QueuedConnection);
     connect(w, &QObject::destroyed, this, &Programs::changed, Qt::QueuedConnection);
+    for (auto s : {&PlasmaWindow::unmapped, &PlasmaWindow::geometryChanged, &PlasmaWindow::minimizedChanged})
+        connect(w, s, this, &Programs::stir, Qt::QueuedConnection);
+    connect(w, &QObject::destroyed, this, &Programs::stir, Qt::QueuedConnection);
+    stir();
     Q_EMIT changed();
 }
 
@@ -187,6 +194,38 @@ void Programs::closeAll(const QString &id)
         for (PlasmaWindow *w : m_all->windows())
             if (!ownWindow(w) && idOf(w->appId()) == id)
                 w->requestClose();
+}
+
+// While a window is dragged this comes in floods, so it is passed on a few times a second.
+void Programs::stir()
+{
+    if (!m_settle.isActive())
+        m_settle.start();
+}
+
+bool Programs::covers(const QRectF &place) const
+{
+    const QRect p = place.toAlignedRect();
+    const auto all = m_all ? m_all->windows() : QList<PlasmaWindow *>();
+    return std::any_of(all.begin(), all.end(), [&](const PlasmaWindow *w) { return !w->skipTaskbar() && !w->isMinimized() && w->geometry().intersects(p); });
+}
+
+QVariantList Programs::windows() const
+{
+    QVariantList out;
+    if (!m_all)
+        return out;
+    const QList<QByteArray> order = m_all->stackingOrderUuids();
+    QList<PlasmaWindow *> all;
+    for (PlasmaWindow *w : m_all->windows())
+        if (!w->skipTaskbar() && !w->isMinimized() && w->geometry().isValid())
+            all << w;
+    std::stable_sort(all.begin(), all.end(), [&](auto *a, auto *b) { return order.indexOf(a->uuid()) > order.indexOf(b->uuid()); });
+    for (const PlasmaWindow *w : std::as_const(all)) {
+        const QRect r = w->geometry();
+        out << QVariantMap{{u"id"_s, QString::fromLatin1(w->uuid())}, {u"name"_s, w->title()}, {u"x"_s, r.x()}, {u"y"_s, r.y()}, {u"width"_s, r.width()}, {u"height"_s, r.height()}};
+    }
+    return out;
 }
 
 // KWin's own version leaves the shell's windows, such as Files, on screen.

@@ -11,7 +11,7 @@ Row {
         Press {
             required property var modelData
             readonly property bool on: c.value === modelData.id
-            label: modelData.name
+            label: modelData.name; solid: true
             width: t.implicitWidth + 22; height: 30
             Accessible.role: Accessible.RadioButton
             Accessible.checked: on

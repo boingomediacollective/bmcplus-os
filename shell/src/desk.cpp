@@ -85,6 +85,12 @@ void Desk::blur(QWindow *window, qreal x, qreal y, qreal w, qreal h, qreal radiu
     KWindowEffects::enableBlurBehind(window, true, QRegion(path.toFillPolygon().toPolygon()));
 }
 
+void Desk::reach(QWindow *window, const QRectF &part)
+{
+    if (window)
+        window->setMask(QRegion(part.toAlignedRect()));
+}
+
 void Desk::windowIcon(QWindow *window, const QString &file)
 {
     if (window)
