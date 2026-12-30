@@ -43,6 +43,13 @@ lock's keeper, so a harmful program can't do it.
 Files are read by a separate process that owns nothing and may only read and answer (`judge.rs`). It leaves when idle, so
 the model's memory is only borrowed.
 
+### How often it is wrong about harmless programs
+
+Measured on GitHub ("Defender check") with 1,223 programs and parts from 26 well-known installers, such as OBS, Blender, HandBrake
+and Krita. None was set aside (limit 0.999). One, AutoHotkey, would be held back with a question (limit 0.95). A 100 MB
+program took 0.9 s and 113 MB of memory on GitHub's machine; the Gateway will be slower. The other EMBER2024 models
+weren't better: the .NET one was wrong 52 times.
+
 ### What it can't do
 
 - It misses things. The model's makers measured 94.5% found when 1% of harmless files may be flagged; our limit is stricter,
