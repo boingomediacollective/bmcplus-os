@@ -8,7 +8,7 @@ Column {
     Card { title: "bmcOS"
         Fact { title: "Version"; value: "bmcOS " + Sys.version }
         Fact { title: "Edition"; value: "Founders" }
-        Fact { title: "Running from"; value: Sys.fromUsb ? "USB" : "This laptop" }
+        Fact { title: "Running from"; value: !Sys.fromUsb ? "This laptop" : Sys.keeps ? "USB. What you save stays on it." : "USB. Nothing is saved when you turn it off." }
         Fact { visible: !!Machine.now.kernel; title: "Kernel"; value: Machine.now.kernel ?? "" }
         Fact { visible: !!Machine.now.up; title: "On for"; value: { const m = Math.floor((parseInt(Machine.now.up) || 0) / 60), h = Math.floor(m / 60); return h > 48 ? Math.floor(h / 24) + " days" : h > 0 ? h + " h " + m % 60 + " min" : m + " min" } }
     }

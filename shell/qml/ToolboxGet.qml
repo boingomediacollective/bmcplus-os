@@ -27,21 +27,7 @@ Column {
     Item {
         width: parent.width; height: 36
         T { text: "Get apps"; font.pixelSize: 24; font.weight: Font.DemiBold; font.letterSpacing: -.5; anchors.verticalCenter: parent.verticalCenter }
-        FocusScope {
-            width: Math.min(280, parent.width - 140); height: 34; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            Rectangle { anchors.fill: parent; radius: 8; color: Theme.inputFill; border.width: find.activeFocus ? 2 : 1; border.color: find.activeFocus ? Theme.focus : Theme.ring }
-            Glyph { x: 11; name: "search"; size: 16; color: Theme.quiet; anchors.verticalCenter: parent.verticalCenter }
-            TextInput {
-                id: find
-                anchors { fill: parent; leftMargin: 36; rightMargin: 34 } verticalAlignment: TextInput.AlignVCenter; clip: true; focus: true; activeFocusOnTab: true
-                color: Theme.ink; font.family: "Geist"; font.pixelSize: 14; selectByMouse: true; selectionColor: "#2168eb"; selectedTextColor: "white"; maximumLength: 80
-                Accessible.name: "Search every app"
-                onTextChanged: Toolbox.search = text
-                Keys.onEscapePressed: text = ""
-                T { visible: !find.text; text: "Search every app"; quiet: true; anchors.verticalCenter: parent.verticalCenter }
-            }
-            Press { visible: find.text !== ""; width: 26; height: 26; label: "Clear the search"; anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter } onClicked: { find.text = ""; find.forceActiveFocus() } Glyph { name: "close"; size: 14; anchors.centerIn: parent } }
-        }
+        SearchBox { width: Math.min(280, parent.width - 140); focus: true; anchors { right: parent.right; verticalCenter: parent.verticalCenter } hint: "Search every app"; onEdited: t => Toolbox.search = t }
     }
     T { visible: !Toolbox.ready; topPadding: 14; width: parent.width; wrapMode: Text.WordWrap; quiet: true; text: "This version of bmcOS can’t install apps." }
 
@@ -66,15 +52,14 @@ Column {
     Column {
         visible: !g.looking && Toolbox.ready; width: parent.width
         Repeater {
-            model: Catalog.groups.filter(x => !x.extra)
+            model: Catalog.groups
             Column { required property var modelData; width: g.width; Head { text: parent.modelData.name } Rows { apps: parent.modelData.apps } }
         }
         ToolboxWindows { width: parent.width }
         Item { width: 1; height: 18 }
         Line {
-            title: "Gaming"; info: "Steam and other game launchers. Leave this off to keep them out of the way."
-            Switch { label: "Gaming"; on: Shell.gaming; onFlipped: v => Shell.gaming = v }
+            title: "Gaming"; info: Shell.gaming ? "It has its own page on the left." : "Checks what this laptop can play, and adds Steam and other launchers."
+            Switch { label: "Gaming"; on: Shell.gaming; onFlipped: v => { Shell.gaming = v; if (v) g.box.go("games") } }
         }
-        Rows { visible: Shell.gaming; apps: Shell.gaming ? Catalog.groups.find(x => x.extra).apps : [] }
     }
 }
