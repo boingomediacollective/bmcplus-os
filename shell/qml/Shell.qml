@@ -41,6 +41,7 @@ QtObject {
     property bool startSound: Desk.load("startSound", true)
     property bool quietTime: false
     property bool watching: false     // a video is playing, so nothing locks
+    property bool calling: false      // in a call, so nothing locks either
     property bool recSound: Desk.load("recSound", true)
     property string recMic: Desk.load("recMic", "default")
     onRecSoundChanged: Desk.save("recSound", recSound)

@@ -22,6 +22,8 @@ FocusScope {
     Repeater { model: Words.PAGES.slice(0, 9); Item { required property var modelData; required property int index; Shortcut { sequence: "Ctrl+" + (index + 1); enabled: !hub.form && !sure.shown && Session.signedIn; onActivated: hub.go(modelData.id) } } }
 
     function go(id) { page = id; place = "" }
+    function show(id) { if (Words.PAGES.some(p => p.id === id)) go(id) }     // from Shell.openWith("hub", id)
+    readonly property bool own: page === "talk"    // works without bmcplus.tv
     // Opens whatever a line on the dashboard is about.
     function open(t) {
         page = t.page
@@ -76,7 +78,7 @@ FocusScope {
                         Press {
                             id: tab
                             readonly property bool on: hub.page === slot.modelData.id
-                            readonly property int badge: slot.modelData.badge ? slot.modelData.badge(HubData) : 0
+                            readonly property int badge: slot.modelData.id === "talk" ? Talk.unread : slot.modelData.badge ? slot.modelData.badge(HubData) : 0
                             width: parent.width; height: 36; radius: 8; label: slot.modelData.name; ringInside: true
                             Accessible.role: Accessible.PageTab; Accessible.checked: on
                             onClicked: hub.go(slot.modelData.id)
@@ -103,15 +105,15 @@ FocusScope {
         anchors { left: side.right; right: parent.right; top: parent.top; bottom: parent.bottom }
         Rectangle {
             id: trouble
-            visible: HubData.problem !== ""; width: parent.width; height: visible ? 44 : 0; color: Theme.fill
+            visible: HubData.problem !== "" && !hub.own; width: parent.width; height: visible ? 44 : 0; color: Theme.fill
             T { x: 24; text: HubData.problem; width: parent.width - 150; elide: Text.ElideRight; color: Theme.error; anchors.verticalCenter: parent.verticalCenter }
             Btn { label: "Try again"; enabled: !HubData.asking; anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter } onClicked: HubData.load() }
         }
-        T { visible: !HubData.ready && HubData.asking; text: "Getting everything from bmcplus.tv…"; quiet: true; anchors.centerIn: parent }
+        T { visible: !HubData.ready && HubData.asking && !hub.own; text: "Getting everything from bmcplus.tv…"; quiet: true; anchors.centerIn: parent }
         Loader {
             id: body
             anchors { fill: parent; topMargin: trouble.height }
-            active: Session.signedIn && HubData.ready
+            active: Session.signedIn && (HubData.ready || hub.own)
             source: (Words.PAGES.find(p => p.id === hub.page) ?? Words.PAGES[0]).file
             onLoaded: item.app = hub
         }

@@ -41,6 +41,7 @@
 #include "spaces.h"
 #include "store.h"
 #include "system.h"
+#include "talk.h"
 #include "windows.h"
 #include "tasks.h"
 #include "toolbox.h"
@@ -136,6 +137,7 @@ int main(int argc, char **argv)
     std::optional<Machine> machine;
     std::optional<Posts> posts;
     std::optional<Playing> playing;
+    std::optional<Talk> talk;
     std::optional<Spaces> spaces;
     std::optional<Clips> clips;
     std::optional<Cards> cards;
@@ -181,6 +183,8 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Machine", &machine.emplace(&prefs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Posts", &posts.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Playing", &playing.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Talk", &talk.emplace(&*session));
+        talk->connectInput();
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Spaces", &spaces.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Clips", &clips.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Cards", &cards.emplace());
@@ -196,6 +200,7 @@ int main(int argc, char **argv)
     qmlRegisterType<MailBox>("BMC.System", 1, 0, "MailBox");
     qmlRegisterType<Voice>("BMC.System", 1, 0, "Voice");
     qmlRegisterType<Relay>("BMC.System", 1, 0, "Relay");
+    qmlRegisterType<TalkView>("BMC.System", 1, 0, "TalkView");
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(u"glyph"_s, new Glyphs);
