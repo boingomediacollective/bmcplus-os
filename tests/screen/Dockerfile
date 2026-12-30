@@ -10,7 +10,7 @@ RUN printf 'Acquire::Retries "5";\n' > /etc/apt/apt.conf.d/80r; apt-get update -
  qml6-module-org-kde-layershell qml6-module-qtmultimedia qml6-module-org-kde-pipewire qml6-module-org-kde-kcmutils qt6-svg-plugins qt6-image-formats-plugins qt6-wayland milou \
  sway libxkbcommon-dev dbus dbus-user-session ffmpeg fonts-noto-core fonts-noto-color-emoji fontconfig git zstd zip libarchive-tools \
  pipewire pipewire-bin pipewire-pulse wireplumber libgl1-mesa-dri libegl1 libgles2 iproute2 iputils-ping procps \
- libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire kwin-wayland kwin-common kwin-data libkf6config-dev python3-dbus python3-gi grim >/dev/null
+ libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav gstreamer1.0-pipewire kwin-wayland kwin-common kwin-data libkf6config-dev libkf6calendarcore-dev libkimap-dev libkmime-dev libksmtp-dev python3-dbus python3-gi grim >/dev/null
 COPY --from=rust /usr/local/rustup /usr/local/rustup
 COPY --from=rust /usr/local/cargo /usr/local/cargo
 ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:/usr/sbin:/usr/bin:/sbin:/bin

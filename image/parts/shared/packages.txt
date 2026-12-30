@@ -1,0 +1,3 @@
+# The shared drive: shows ~/Shared
+fuse3
+ca-certificates

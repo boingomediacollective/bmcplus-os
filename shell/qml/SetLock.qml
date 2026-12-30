@@ -14,8 +14,8 @@ Column {
         Connections { target: Account; function onAnswered(why) { if (!ch.asked) return; ch.asked = false; ch.fine = !why; ch.say = why || "Saved."; if (!why) { oldPin.text = ""; newPin.text = "" } } }
         Column {
             width: parent.width; spacing: 10; topPadding: 16; bottomPadding: 16
-            Field { id: oldPin; label: "Current PIN or password"; hint: Account.usesPin ? "Current PIN or password" : "Current password"; secret: true; width: 300; height: 42 }
-            Field { id: newPin; label: "New PIN"; hint: "New PIN: 4, 6 or 8 numbers"; secret: true; numbers: true; width: 300; height: 42; onAccepted: save.clicked() }
+            Field { id: oldPin; label: "Current PIN or password"; hint: Account.usesPin ? "Current PIN or password" : "Current password"; secret: true; width: 300 * Math.max(1, Theme.text); height: 42 }
+            Field { id: newPin; label: "New PIN"; hint: "New PIN: 4, 6 or 8 numbers"; secret: true; numbers: true; width: 300 * Math.max(1, Theme.text); height: 42; onAccepted: save.clicked() }
             Row { spacing: 8
                 Btn { id: save; label: "Save PIN"; main: true; enabled: !Account.busy && oldPin.text !== "" && newPin.text !== ""; onClicked: { ch.asked = true; ch.say = ""; Account.changePin(oldPin.text, newPin.text) } }
                 Btn { visible: Account.usesPin && !Account.trial; label: "Use only my password"; enabled: !Account.busy && oldPin.text !== ""; onClicked: { ch.asked = true; ch.say = ""; Account.passwordOnly(oldPin.text) } } }

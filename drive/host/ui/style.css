@@ -1,0 +1,70 @@
+@font-face { font-family: Geist; font-weight: 400; src: url(geist-regular.ttf) }
+@font-face { font-family: Geist; font-weight: 500; src: url(geist-medium.ttf) }
+@font-face { font-family: Geist; font-weight: 600; src: url(geist-semibold.ttf) }
+:root { color-scheme: dark; --ink: #f1f4f9; --quiet: #abb6c8; --fill: #1c2230; --fill2: #2a3141; --solid: #10141f; --main: #dfe5ef; --main-ink: #07101f; --good: #7fd9a8; --error: #ffc2c8; --on: #2168eb }
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+html { height: 100%; background: var(--solid) }
+body { min-height: 100%; font: 400 15px/1.45 Geist, "Segoe UI", sans-serif; color: var(--ink); cursor: default; user-select: none; overflow-x: hidden }
+button, input { font: inherit; color: inherit }
+
+/* The glass plus is the lamp: blue while the drive is shared, grey glass while it isn't. */
+#top { position: relative; height: 232px; overflow: hidden; background: radial-gradient(420px 300px at 88% 18%, #0c3fb4, #071a4a 55%, #0a1022 100%); display: flex; align-items: flex-end; padding: 0 28px 24px }
+#plus { position: absolute; width: 330px; right: -88px; top: -98px; transition: filter .6s, opacity .6s }
+#logo { position: absolute; left: 28px; top: 24px; height: 24px }
+#top > div { position: relative; max-width: 270px }
+.dark #top { background: radial-gradient(420px 300px at 88% 18%, #2a3040, #171c28 55%, #10141f 100%) }
+.dark #plus { filter: grayscale(1) brightness(.62) contrast(1.1) }
+h1 { font-size: 30px; line-height: 1.12; font-weight: 600; letter-spacing: -.03em; text-wrap: balance }
+#sub { margin-top: 6px; color: #d3dcec }
+
+#problem { margin: 16px 28px 0; padding: 11px 14px; border-radius: 9px; background: #3a1d26; color: var(--error) }
+main { padding: 8px 28px 28px }
+section { padding: 20px 0; border-bottom: 1px solid var(--fill2) }
+section:last-child { border: 0; padding-bottom: 0 }
+h2 { font-size: 17px; font-weight: 600; letter-spacing: -.01em }
+.quiet { color: var(--quiet) }
+.small { font-size: 13.5px }
+.row { display: flex; align-items: center; gap: 12px; min-height: 44px }
+.row > :first-child { flex: 1; min-width: 0 }
+.row p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.gap { margin-top: 12px }
+.line { display: flex; gap: 8px; flex-wrap: wrap }
+
+button { border: 0; border-radius: 8px; background: var(--fill2); padding: 0 14px; height: 34px; font-weight: 500; white-space: nowrap }
+button:hover { background: #343c4f }
+button:active { opacity: .8 }
+button.main { background: var(--main); color: var(--main-ink) }
+button.main:hover { background: #fff }
+button.wide { width: 100%; height: 44px; font-weight: 600 }
+button.bare { background: none; color: var(--quiet); padding: 0 6px }
+button.bare:hover { color: var(--ink) }
+button.sure { background: #ffc2c8; color: #3a0d15 }
+:focus-visible { outline: 2px solid #9fcbff; outline-offset: 2px }
+
+input[type=text] { width: 100%; height: 44px; border: 1.5px solid #8ea3c9; border-radius: 10px; background: #090d18; padding: 0 14px; outline: 0; user-select: text }
+input[type=text]:focus { border-color: #6ea8ff }
+label.field { display: block; font-weight: 500 }
+label.field input { margin-top: 7px }
+.switch { display: flex; align-items: center; gap: 12px; padding: 9px 0; width: 100%; height: auto; background: none; text-align: left; font-weight: 400; white-space: normal; border-radius: 6px }
+.switch:hover { background: none }
+.switch span { flex: 1 }
+.switch i { flex: none; width: 40px; height: 24px; border-radius: 12px; background: #59637a; position: relative; transition: background .15s }
+.switch i::after { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; border-radius: 9px; background: #fff; transition: left .15s }
+.switch[aria-checked=true] i { background: var(--on) }
+.switch[aria-checked=true] i::after { left: 19px }
+
+meter { display: block; width: 100%; height: 6px; margin: 12px 0 8px; appearance: none; border-radius: 3px; overflow: hidden; background: var(--fill2) }
+meter::-webkit-meter-bar { height: 6px; border: 0; border-radius: 3px; background: var(--fill2) }
+meter::-webkit-meter-optimum-value { background: var(--main); border-radius: 3px }
+meter::-webkit-meter-suboptimum-value { background: #ffc2c8; border-radius: 3px }
+
+.disk { display: flex; align-items: center; gap: 12px; width: 100%; height: auto; padding: 12px 14px; margin-top: 8px; text-align: left; border-radius: 11px; background: var(--fill) }
+.disk span { flex: 1; min-width: 0 }
+.disk b { font-weight: 500; display: block }
+.dot { width: 8px; height: 8px; border-radius: 4px; background: var(--good); flex: none }
+
+#code { display: flex; justify-content: space-between; margin: 18px 0 14px; padding: 18px 20px; border-radius: 14px; background: #090d18; border: 1.5px solid var(--fill2); font-weight: 600; font-size: 25px; letter-spacing: .05em; font-variant-numeric: tabular-nums; user-select: all }
+ol { padding-left: 20px; color: var(--quiet) }
+ol li + li { margin-top: 5px }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }

@@ -1,0 +1,15 @@
+#!/bin/sh
+# Has the laptop's own clock wake it for the next alarm. This runs as root and the desktop writes the file it reads,
+# so only a time in seconds counts, at most eight days ahead. Anything else clears the last one.
+SYS=${1:-/sys}; FILE=${2:-/run/bmcplus/wake}
+set -- "$SYS"/class/rtc/rtc*/wakealarm
+[ -w "$1" ] || exit 0
+IFS= read -r at < "$FILE"
+echo 0 > "$1"
+case $at in ''|*[!0-9]*) exit 0 ;; esac
+[ ${#at} -le 11 ] || exit 0
+in=$((at - $(date +%s)))
+[ $in -gt 0 ] && [ $in -lt 691200 ] || exit 0
+# A little early, so it is awake when the alarm rings. Counted from now, because the clock inside may keep local time.
+in=$((in - 20)); [ $in -lt 5 ] && in=5
+echo "+$in" > "$1"

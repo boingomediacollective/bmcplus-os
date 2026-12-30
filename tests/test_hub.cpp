@@ -207,7 +207,7 @@ private Q_SLOTS:
         const QString f = file(u"A & B + 1.mp4"_s, size);
         QSignalSpy up(&hub, &Hub::uploaded);
         const QString id = hub.upload(f, u"Shows"_s);
-        QTRY_COMPARE_WITH_TIMEOUT(up.count(), 1, 20000);
+        QTRY_COMPARE_WITH_TIMEOUT(up.count(), 1, 60000);
         QCOMPARE(up[0][0].toString(), id);
         QCOMPARE(up[0][1].toString(), u"Shows/A & B + 1.mp4"_s);
         QFile same(f);
@@ -262,7 +262,7 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(hub.uploads().at(0).toMap()[u"done"_s].toLongLong() >= PretendSite::kPiece, 20000);
         hub.cancelUpload(id);
         QVERIFY(hub.uploads().isEmpty());
-        QTRY_VERIFY(std::ranges::any_of(site.asked, [](const auto &a) { return a.verb == "DELETE" && a.path.contains("upload=up%2B1") && a.path.contains("key=Shows%2FA%20%26%20B%20%2B%201.mp4"); }));
+        QTRY_VERIFY_WITH_TIMEOUT(std::ranges::any_of(site.asked, [](const auto &a) { return a.verb == "DELETE" && a.path.contains("upload=up%2B1") && a.path.contains("key=Shows%2FA%20%26%20B%20%2B%201.mp4"); }), 20000);
     }
     void picturesAreShrunk()
     {

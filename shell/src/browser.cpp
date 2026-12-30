@@ -1,5 +1,6 @@
 #include "browser.h"
 #include "prefs.h"
+#include "shared.h"
 #include "zip.h"
 #include <QClipboard>
 #include <QCoreApplication>
@@ -144,6 +145,24 @@ QVariantMap entry(const QFileInfo &f)
             {u"kind"_s, Browser::kind(f.fileName(), folder)}, {u"size"_s, folder ? QString() : QLocale().formattedDataSize(f.size(), 1, QLocale::DataSizeTraditionalFormat)},
             {u"changed"_s, Prefs::day(f.lastModified())}};
 }
+
+// Folders first, then the way the person sorts. Off the desktop's thread for slow drives.
+QVariantList lined(QFileInfoList found, const QString &sort)
+{
+    std::stable_sort(found.begin(), found.end(), [&sort](const QFileInfo &a, const QFileInfo &b) {
+        if (a.isDir() != b.isDir())
+            return a.isDir();
+        if (sort == u"changed" && a.lastModified() != b.lastModified())
+            return a.lastModified() > b.lastModified();
+        if (sort == u"size" && a.size() != b.size())
+            return a.size() > b.size();
+        return QString::localeAwareCompare(a.fileName().toLower(), b.fileName().toLower()) < 0;
+    });
+    QVariantList items;
+    for (const QFileInfo &f : std::as_const(found))
+        items << entry(f);
+    return items;
+}
 }
 
 struct Browser::Work {
@@ -188,8 +207,10 @@ QString Browser::kind(const QString &name, bool folder)
         add(u"sound"_s, "mp3 wav flac ogg opus m4a aac aif aiff");
         add(u"text"_s, "txt md log json csv xml yml yaml ini conf srt html css js py sh");
         add(u"pdf"_s, "pdf");
+        add(u"font"_s, "ttf otf ttc otc");
+        add(u"calendar"_s, "ics");
         add(u"zip"_s, "zip 7z rar tar gz xz zst");
-        add(u"program"_s, "exe msi bat");
+        add(u"program"_s, "exe msi bat cmd");
         return k;
     }();
     return kinds.value(QFileInfo(name).suffix().toLower(), u"other"_s);
@@ -292,7 +313,12 @@ void Browser::show(const QString &path)
         m_watch.removePaths(m_watch.directories());
     m_path = path;
     m_query.clear();
-    m_watch.addPath(path);
+    if (Shared::inside(path) && !m_items.isEmpty()) {   // don't show the last folder's things while waiting
+        m_items.clear();
+        Q_EMIT itemsChanged();
+    }
+    if (!Shared::inside(path))
+        m_watch.addPath(path);
     say({});
     Q_EMIT moved();
     refresh();
@@ -302,7 +328,7 @@ void Browser::go(const QString &raw)
 {
     const QString path = QDir::cleanPath(raw);
     const QFileInfo f(path);
-    if (!f.isDir() || !f.isReadable()) {
+    if (path != Shared::at() && (!f.isDir() || !f.isReadable())) {
         say(tr("That folder can’t be opened."));
         return;
     }
@@ -339,45 +365,65 @@ void Browser::up()
 
 void Browser::refresh()
 {
+    if (m_seek)
+        m_seek->stop = true;
+    m_seek.reset();
+    if (Shared::inside(m_path))
+        return look();
     if (!QFileInfo(m_path).isDir()) {   // the drive was pulled out, or the folder was removed
         show(m_home);
         return;
     }
-    if (m_seek)
-        m_seek->stop = true;
-    m_seek.reset();
     if (!m_query.isEmpty())
         return look();
-    fill(QDir(m_path).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | (m_hidden ? QDir::Hidden : QDir::Filter())));
+    m_items = lined(QDir(m_path).entryInfoList(shown()), m_sort);
+    Q_EMIT itemsChanged();
 }
 
-// Searches beside the desktop and shows what it has every now and then.
+QDir::Filters Browser::shown() const
+{
+    return QDir::AllEntries | QDir::NoDotAndDotDot | (m_hidden ? QDir::Hidden : QDir::Filter());
+}
+
+// Searches beside the desktop and shows what it has every now and then. The shared drive is on another
+// computer, so asking it for a list never holds up the desktop either.
 void Browser::look()
 {
     m_seek = std::make_shared<Work>();
     auto work = m_seek;
-    const auto flags = QDir::AllEntries | QDir::NoDotAndDotDot | (m_hidden ? QDir::Hidden : QDir::Filter());
-    work->thread = QThread::create([alive = QPointer(this), work, path = m_path, words = m_query.split(u' ', Qt::SkipEmptyParts), flags] {
+    work->thread = QThread::create([alive = QPointer(this), work, path = m_path, words = m_query.split(u' ', Qt::SkipEmptyParts), flags = shown(), sort = m_sort] {
         QFileInfoList found;
         QElapsedTimer since;
         since.start();
-        const auto send = [&] { QMetaObject::invokeMethod(qApp, [alive, work, found] { if (alive && alive->m_seek == work) alive->fill(found); }); };
+        const bool there = QFileInfo(path).isDir();
+        if (there && words.isEmpty())
+            found = QDir(path).entryInfoList(flags);
         QDirIterator it(path, flags, QDirIterator::Subdirectories);
-        while (!work->stop && it.hasNext() && found.size() < kMostFound) {
+        while (there && !words.isEmpty() && !work->stop && it.hasNext() && found.size() < kMostFound) {
             const QFileInfo f = it.nextFileInfo();
             const QString name = f.fileName();
             if (std::all_of(words.begin(), words.end(), [&](const QString &w) { return name.contains(w, Qt::CaseInsensitive); }))
                 found << f;
             if (since.elapsed() > 200 && !found.isEmpty()) {
-                send();
+                QMetaObject::invokeMethod(qApp, [alive, work, items = lined(found, sort)] {
+                    if (alive && alive->m_seek == work) {
+                        alive->m_items = items;
+                        Q_EMIT alive->itemsChanged();
+                    }
+                });
                 since.restart();
             }
         }
-        QMetaObject::invokeMethod(qApp, [alive, work, found] {
+        QMetaObject::invokeMethod(qApp, [alive, work, there, items = lined(found, sort)] {
             if (!alive || alive->m_seek != work)
                 return;
             alive->m_seek.reset();
-            alive->fill(found);
+            if (!there && alive->m_path != Shared::at()) {
+                alive->show(Shared::inside(alive->m_path) ? Shared::at() : alive->m_home);
+                return;
+            }
+            alive->m_items = items;
+            Q_EMIT alive->itemsChanged();
         });
     });
     connect(work->thread, &QThread::finished, work->thread, &QObject::deleteLater);
@@ -385,21 +431,10 @@ void Browser::look()
     Q_EMIT itemsChanged();
 }
 
-void Browser::fill(QFileInfoList found)
+void Browser::touched(const QString &folder)
 {
-    std::stable_sort(found.begin(), found.end(), [this](const QFileInfo &a, const QFileInfo &b) {
-        if (a.isDir() != b.isDir())
-            return a.isDir();
-        if (m_sort == u"changed" && a.lastModified() != b.lastModified())
-            return a.lastModified() > b.lastModified();
-        if (m_sort == u"size" && a.size() != b.size())
-            return a.size() > b.size();
-        return QString::localeAwareCompare(a.fileName().toLower(), b.fileName().toLower()) < 0;
-    });
-    m_items.clear();
-    for (const QFileInfo &f : found)
-        m_items << entry(f);
-    Q_EMIT itemsChanged();
+    if (Shared::inside(m_path) && (folder.isEmpty() || folder == m_path || !m_query.isEmpty()))
+        m_soon.start();
 }
 
 void Browser::search(const QString &text)

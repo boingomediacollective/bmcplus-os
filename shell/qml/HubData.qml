@@ -21,6 +21,8 @@ QtObject {
     property var rows: []              // the site's Home rows, as saved
     property var news: []
     property var accounts: null        // read when the Accounts page opens
+    property var laptops: null         // the founders' own bmcOS laptops; null until BMC+ has answered
+    property string laptopsProblem
     property var banner: null          // an unpublished change to the banner; null when there is none
     property var log: []
     property var totals: ({ accounts: 0, watched_this_week: 0 })
@@ -64,7 +66,7 @@ QtObject {
         }
     }
     function clear() {
-        series = []; episodes = []; streams = []; premieres = []; scripts = []; places = []; videos = null; binned = []; watched = []; daily = []; log = []; studios = []; rows = []; news = []; accounts = null; banner = null
+        series = []; episodes = []; streams = []; premieres = []; scripts = []; places = []; videos = null; binned = []; watched = []; daily = []; log = []; studios = []; rows = []; news = []; accounts = null; laptops = null; banner = null
         links = ({}); linked = 0; plans = ({}); streamKey = ""; ready = false; asking = false; problem = ""; waiting = 0
     }
 
@@ -79,7 +81,7 @@ QtObject {
     property int waiting: 0
     function load() {
         if (!Session.signedIn || waiting > 0) return
-        asking = true; now = Date.now()
+        asking = true; now = Date.now(); loadLaptops()
         let bad = ""
         const parts = [
             ["rest/v1/series?select=*&order=sort_order,created_at", v => series = v], ["rest/v1/episodes?select=*&order=number", v => episodes = v],
@@ -106,6 +108,10 @@ QtObject {
             if (bad) { if (!accounts) accounts = []; said(bad, true, null); return }
             ask("POST", "rest/v1/rpc/admin_staff_scopes", {}, (oops, scopes) => { accounts = list.map(a => Object.assign(a, { scope: (scopes ?? []).find(s => s.id === a.id)?.studio_scope ?? "" })) })
         })
+    }
+    // On its own, so trouble here never gets in the way of the site's pages.
+    function loadLaptops() {
+        ask("GET", "rest/v1/os_laptops?select=id,name,model,kind,version,last_seen,state,message,ordered_at,did,did_at&order=joined_at", null, (bad, v) => { laptopsProblem = bad; if (!bad) { laptops = v; now = Date.now() } })
     }
     function studio(id) { return id === "bmc" || !id ? "BMC+" : studios.find(s => s.id === id)?.name ?? "" }
     function loadStreams() { ask("GET", "rest/v1/streams?select=*&order=starts_at.desc.nullsfirst&limit=60", null, (bad, v) => { if (!bad) { streams = v; now = Date.now() } }) }

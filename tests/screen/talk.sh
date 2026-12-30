@@ -14,5 +14,5 @@ python3 "$HERE/friend.py" "$D/talk/sam" "$NET_DIR" "${SCENE:-[]}" > "$KEEP_HOME/
 trap "kill $F" EXIT
 eval "${PRE:-}"
 for _ in $(seq 200); do grep -q READY "$KEEP_HOME/friend" && break; kill -0 $F || { cat "$KEEP_HOME/friend"; exit 1; }; sleep .1; done
-BMC_TALK=$KEEP_HOME/talk PIN=1 "$HERE/${UNDER:-session}.sh" "$@"
+BMC_TALK=$KEEP_HOME/talk READY=1 "$HERE/${UNDER:-session}.sh" "$@"
 grep -v READY "$KEEP_HOME/friend"

@@ -13,6 +13,7 @@ class Relay : public QObject {
     Q_PROPERTY(QVideoSink *to MEMBER m_to NOTIFY toChanged)               // the picture on screen
 public:
     explicit Relay(QObject *parent = nullptr);
+    Q_INVOKABLE void wipe();        // before another video
     ~Relay() override;
     QVideoSink *sink() { return &m_in; }
     static QVideoFrame plain(const QVideoFrame &frame);

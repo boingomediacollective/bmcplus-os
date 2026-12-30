@@ -33,6 +33,7 @@ public:
     Q_INVOKABLE void keep();
     Q_INVOKABLE void undo();
 
+    static QString keepProfile(const QString &file, const QString &folder);
     static QVariantList read(const QByteArray &json);
     static QString placing(const QVariantList &list, const QString &name, const QString &side);   // "x,y", or nothing
     // Sensible steps for a screen this wide: never so large that the desktop stops fitting.

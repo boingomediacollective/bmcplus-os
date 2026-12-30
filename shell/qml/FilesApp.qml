@@ -4,7 +4,8 @@ import BMC.System
 FocusScope {
     id: a
     readonly property string title: b.title
-    function show(path) { b.go(path); if (Shell.zipWaiting) { zipAsk.file = Shell.zipWaiting; Shell.zipWaiting = ""; zipAsk.packing = []; zipAsk.wrong = false; zipAsk.shown = true } }
+    readonly property string folder: b.path
+    function show(path) { sharedTrash = false; b.go(path); if (Shell.zipWaiting) { zipAsk.file = Shell.zipWaiting; Shell.zipWaiting = ""; zipAsk.packing = []; zipAsk.wrong = false; zipAsk.shown = true } }
     property var picked: []
     property string anchor
     property string hot             // what the pointer is over
@@ -14,14 +15,17 @@ FocusScope {
     focus: true
     onListChanged: Desk.save("filesList", list)
     readonly property bool away: b.path !== home && !b.path.startsWith(home + "/")
+    readonly property bool shared: Shared.has(b.path)
+    property bool sharedTrash: false
     readonly property string home: Desk.home
 
     Browser {
         id: b
         hidden: Desk.load("filesHidden", false)
-        onMoved: { a.picked = []; a.editing = ""; find.text = "" }
+        onMoved: { a.sharedTrash = false; a.picked = []; a.editing = ""; find.text = "" }
         onItemsChanged: { a.hot = ""; a.picked = a.picked.filter(p => b.items.some(i => i.path === p)) }
     }
+    Connections { target: Shared; function onFolderChanged(folder) { b.touched(folder) } function onChanged() { if (a.shared && b.items.length === 0) b.touched("") } }
     Connections {
         target: b
         function onLocked(file, wrong) { zipAsk.file = file; zipAsk.packing = []; zipAsk.wrong = wrong; zipAsk.shown = true }
@@ -44,11 +48,13 @@ FocusScope {
             { name: "Duplicate", side: "Ctrl D", go: () => b.duplicate(picked) }, { line: true },
             { name: n > 1 ? "Make a ZIP of these " + n : "Make a ZIP", icon: "zip", go: () => b.pack(picked, "") },
             { name: "Make a locked ZIP", icon: "lock", go: () => { zipAsk.packing = picked; zipAsk.wrong = false; zipAsk.shown = true } }, { line: true },
+            one && shared ? { name: Shared.mine.includes(one.path) ? "Stop keeping here" : "Keep on this laptop", icon: "down", go: () => Shared.keep(one.path, !Shared.mine.includes(one.path)) } : null,
+            one && shared && Shared.on ? { name: Shared.both.includes(one.path) ? "Stop backing up" : "Back up on both laptops", icon: "laptop", go: () => Shared.backUp(one.path, !Shared.both.includes(one.path)) } : null, shared ? { line: true } : null,
             one ? { name: "Rename", side: "F2", go: rename } : null,
             { name: "Keep in the dock", icon: "dock", go: () => Shell.pin(picked) },
             one?.folder ? { name: Shell.places.includes(one.path) ? "Remove from the sidebar" : "Add to the sidebar", icon: "plus", go: () => Shell.places = Shell.flip(Shell.places, one.path) } : null,
             { name: "Get info", icon: "info", side: "Alt Enter", go: () => facts.show(picked) }, { line: true },
-            { name: away ? "Delete" : "Move to Trash", icon: "trash", side: "Del", go: () => drop(picked) }]
+            { name: away ? "Delete" : shared ? "Move to shared trash" : "Move to Trash", icon: "trash", side: "Del", go: () => drop(picked) }]
     }
     function hide() { b.hidden = !b.hidden; Desk.save("filesHidden", b.hidden) }
     function open(item) { item.folder ? b.go(item.path) : item.kind === "zip" ? b.unpack(item.path) : Shell.openFile(item.path, item.kind) }
@@ -186,7 +192,7 @@ FocusScope {
             }
             Repeater {
                 model: [["Home", "home", ""], ["Desktop", "desktop", "/Desktop"], ["Documents", "lines", "/Documents"], ["Downloads", "down", "/Downloads"], ["Music", "music", "/Music"], ["Pictures", "picture", "/Pictures"], ["Videos", "play", "/Videos"]]
-                Place { required property var modelData; label: modelData[0]; icon: modelData[1]; here: b.path === a.home + modelData[2]; to: a.home + modelData[2]; onClicked: b.go(a.home + modelData[2]) }
+                Place { required property var modelData; label: modelData[0]; icon: modelData[1]; here: !a.sharedTrash && b.path === a.home + modelData[2]; to: a.home + modelData[2]; onClicked: b.go(a.home + modelData[2]) }
             }
             Repeater {
                 model: Shell.places
@@ -194,6 +200,13 @@ FocusScope {
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: menu.show([{ name: "Remove from the sidebar", icon: "close", go: () => Shell.places = Shell.places.filter(p => p !== mine.modelData) }]) } }
             }
             Place { label: "Trash"; icon: "trash"; act: files => Shell.bin(Files.locals(files)); onClicked: Shell.open("trash") }
+            T { text: "Shared"; quiet: true; font.pixelSize: 13; topPadding: 14; leftPadding: 10; bottomPadding: 5 }
+            Place {
+                label: Shared.drive || "Shared drive"; icon: "plug"; to: Shared.on ? Shared.at : ""; here: a.shared && !a.sharedTrash; onClicked: { a.sharedTrash = false; b.go(Shared.at) }
+                Rectangle { width: 8; height: 8; radius: 4; color: Shared.on ? Theme.good : "transparent"; border.width: Shared.on ? 0 : 1.5; border.color: Theme.quiet; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } }
+                Accessible.description: Shared.on ? "On" : "Off"
+            }
+            Place { visible: Shared.on; label: "Shared trash"; icon: "trash"; here: a.sharedTrash; act: files => Shell.bin(Files.locals(files).filter(f => Shared.has(f))); onClicked: { a.sharedTrash = true; a.picked = [] } }
             T { visible: Drives.list.length > 0; text: "Drives"; quiet: true; font.pixelSize: 13; topPadding: 14; leftPadding: 10; bottomPadding: 5 }
             Repeater {
                 model: Drives.list
@@ -211,6 +224,7 @@ FocusScope {
 
     Item {
         id: main
+        visible: !a.sharedTrash && !(a.shared && b.items.length === 0 && !Shared.on)
         x: side.width + 1; y: 55; width: parent.width - x; height: parent.height - 55 - 36
         Spot { to: b.path; radius: 0; quietly: true }
         Row {
@@ -245,6 +259,13 @@ FocusScope {
                 Keys.onEscapePressed: { done = true; a.editing = ""; grid.forceActiveFocus() }
             }
         }
+        component Kept: Rectangle {   // a copy of this is kept on the laptop
+            property string path
+            readonly property var how: a.shared ? Shared.kept[path] : undefined
+            visible: how !== undefined; width: 18; height: 18; radius: 9; color: Theme.solid; border.color: Theme.fill2
+            Glyph { name: parent.how === "" ? "check" : "down"; size: 11; anchors.centerIn: parent }
+            Accessible.role: Accessible.StaticText; Accessible.name: how || (Shared.both.includes(path) ? "Backed up on both laptops" : "Kept on this laptop")
+        }
         component Touch: Item {
             property var item
             property alias over: hv.hovered
@@ -269,6 +290,7 @@ FocusScope {
                 Rectangle { anchors { fill: parent; margins: 3 } radius: 10; color: cell.on ? Qt.alpha(Theme.on, .4) : to.over ? Theme.fill2 : "transparent" }
                 Touch { id: to; item: cell.modelData }
                 FileFace { opacity: b.cut.includes(cell.modelData.path) ? .45 : 1; size: 60; y: 10; kind: cell.modelData.kind; path: cell.modelData.path; name: cell.modelData.name; anchors.horizontalCenter: parent.horizontalCenter }
+                Kept { path: cell.modelData.path; x: 74; y: 50 }
                 T { visible: a.editing !== cell.modelData.path; y: 76; x: 7; width: parent.width - 14; text: cell.modelData.name; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 13 }
                 Loader { active: a.editing === cell.modelData.path; x: 5; y: 76; width: parent.width - 10; sourceComponent: Namer { width: 106; item: cell.modelData } }
             }
@@ -285,6 +307,7 @@ FocusScope {
                 Rectangle { anchors.fill: parent; radius: 7; color: row.on ? Qt.alpha(Theme.on, .4) : rt.over ? Theme.fill2 : "transparent" }
                 Touch { id: rt; item: row.modelData }
                 FileFace { opacity: b.cut.includes(row.modelData.path) ? .45 : 1; size: 26; x: 6; kind: row.modelData.kind; path: row.modelData.path; anchors.verticalCenter: parent.verticalCenter }
+                Kept { path: row.modelData.path; x: 26; y: 18 }
                 T { visible: a.editing !== row.modelData.path; x: 48; width: parent.width - 300; text: row.modelData.name; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }
                 Loader { active: a.editing === row.modelData.path; x: 44; y: 6; sourceComponent: Namer { width: 260; item: row.modelData } }
                 T { text: row.modelData.changed; quiet: true; font.pixelSize: 13; anchors { right: parent.right; rightMargin: 96; verticalCenter: parent.verticalCenter } }
@@ -318,14 +341,32 @@ FocusScope {
         }
         Pop { id: menu }
     }
+    Glass {   // the home PC has a different drive now, and this laptop still holds copies from the old one
+        visible: a.shared && Shared.on && Shared.lost !== "" && !a.sharedTrash
+        x: main.x + 14; width: main.width - 28; y: main.y + main.height - height - 12; height: lost.implicitHeight + 28; radius: 12; tint: Theme.solid; z: 10
+        Column {
+            id: lost
+            x: 16; y: 14; width: parent.width - 32; spacing: 10
+            T { width: parent.width; wrapMode: Text.WordWrap; font.weight: Font.Medium; text: "This is a new shared drive. This laptop still has " + Shared.lost + " of copies from the old one." }
+            Row {
+                spacing: 8
+                Btn { main: true; enabled: !Shared.restoring; label: Shared.restoring ? "Putting them back…" : "Put them on this drive"; onClicked: Shared.restore(true) }
+                Btn { visible: !Shared.restoring; label: sure ? "Delete the copies for good" : "Delete the copies"; property bool sure: false; onClicked: { if (sure) Shared.restore(false); sure = !sure } }
+            }
+        }
+    }
+    SharedTrash { visible: a.sharedTrash; x: main.x; y: main.y; width: main.width; height: main.height }
+    SharedLink { visible: !main.visible && !a.sharedTrash; x: main.x; y: main.y; width: main.width; height: main.height }
     Item {
         x: side.width + 1; width: parent.width - x; height: 36; anchors.bottom: parent.bottom
         Rectangle { width: parent.width; height: 1; color: Theme.fill2 }
         Row {
             x: 14; spacing: 18; anchors.verticalCenter: parent.verticalCenter
             T { text: a.picked.length ? a.picked.length + " selected" : b.items.length + (b.items.length === 1 ? " item" : " items"); quiet: true; font.pixelSize: 13 }
-            T { visible: b.looking; text: "Still looking…"; quiet: true; font.pixelSize: 13 }
-            T { text: b.room; quiet: true; font.pixelSize: 13 }
+            T { visible: b.looking && b.query !== ""; text: "Still looking…"; quiet: true; font.pixelSize: 13 }
+            T { visible: text !== ""; text: a.shared ? Shared.room : b.room; quiet: true; font.pixelSize: 13 }
+            T { visible: a.shared && a.picked.length === 1 && !!text; quiet: true; font.pixelSize: 13; text: Shared.kept[a.picked[0]] ?? "" }
+            T { visible: a.shared && (Shared.on || b.items.length > 0); quiet: true; font.pixelSize: 13; text: Shared.state === "unplugged" ? "The drive isn’t plugged in at home. Files kept on this laptop still open." : !Shared.on ? "The drive is off. Files kept on this laptop still open." : Shared.others.length ? Shared.others.join(", ") + (Shared.others.length === 1 ? " is on" : " are on") : "Only you are on" }
             T { visible: b.problem; text: b.problem; color: Theme.error; font.pixelSize: 13 }
         }
         Row {

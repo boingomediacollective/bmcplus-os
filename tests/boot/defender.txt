@@ -1,0 +1,35 @@
+# Firewall and defender on the real thing, with harmless stand-ins. The PIN is 1234, from looking around.
+wait 55
+click 1085 988
+wait 13
+shot home-question
+key ctrl-alt-t
+wait 5
+type clear; systemctl is-active bmcplus-firewall bmcplus-guard; systemctl --failed --no-pager -q; systemctl show bmcplus-guard -p MemoryCurrent; journalctl -b -u bmcplus-guard -u bmcplus-firewall --no-pager -o cat | tail -15; bmc-guard ask '{"do":"state"}'; ls -l /usr/share/bmcplus/guard; id -u bmcjudge
+key ret
+wait 5
+shot service
+type clear; printf 'X5O!P%%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > ~/Downloads/eicar.com; sleep 1; ls -l ~/Downloads; ls /var/lib/bmcplus/guard; nft list ruleset
+key ret
+wait 2
+shot set-aside
+type clear; printf '#!/bin/sh\necho runs\n' > ~/ok.sh; chmod +x ~/ok.sh; time ~/ok.sh; for i in $(seq 1500); do echo MZ$i > ~/Downloads/$i.dll; done; rm ~/Downloads/*.dll; curl -sI https://github.com | head -1; ps -eo rss,user,args | grep [b]mc-guard; echo PIN: ; bmc-guard ask '{"do":"firewall","value":false}'
+key ret
+wait 9
+shot still-works
+key meta-i
+wait 3
+type defender
+wait 1
+shot search
+key ret
+wait 2
+shot page
+key ctrl-alt-t
+wait 4
+type clear; mkdir -p ~/Pictures/Trip; for i in $(seq 60); do head -c 20000 /dev/urandom > ~/Pictures/Trip/$i.jpg.locked; sleep .1; done; echo not stopped
+key ret
+wait 5
+shot scrambling
+wait 5
+shot scrambling-held

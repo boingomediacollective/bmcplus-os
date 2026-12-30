@@ -130,7 +130,8 @@ QList<InstalledApp> Installed::read(const QStringList &folders)
             a.flatpak = e.value(u"X-Flatpak"_s);
             a.windows = e.value(u"X-BMC-Windows"_s);
             a.main = a.flatpak.isEmpty() || a.flatpak == id;
-            const QString place = !dockName(a.window).isEmpty() ? dockName(a.window) : dockName(id);
+            // An app from the store can write any window name in its file, but not a different id. Only the real one gets the place.
+            const QString place = a.flatpak.isEmpty() && !dockName(a.window).isEmpty() ? dockName(a.window) : dockName(id);
             const bool taken = std::any_of(out.cbegin(), out.cend(), [&](const InstalledApp &o) { return o.id == place; });
             a.id = place.isEmpty() || taken ? id : place;
             out << a;

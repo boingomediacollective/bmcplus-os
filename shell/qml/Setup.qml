@@ -173,7 +173,7 @@ Item {
     }
     Card {
         name: "look"; title: "Make it yours"; about: "Everything changes as you pick. It all stays in Settings."; width: 480
-        LookPicker { width: parent.width }
+        LookPicker { width: parent.width; owns: true; onWants: chooser.open() }
         Item { width: 1; height: 20 }
         Btn { width: parent.width; big: true; main: true; label: "Continue"; onClicked: Shell.stage = "dock" }
     }
@@ -216,4 +216,5 @@ Item {
                 Btn { label: "Show me around first"; big: true; onClicked: { Shell.enter(); Shell.lookAround() } } }
         }
     }
+    PicChooser { id: chooser; many: true; title: "Choose pictures"; onPicked: paths => { if (!paths.length) return; Shell.waiting = true; Store.addWalls(paths) } }
 }

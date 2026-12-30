@@ -1,4 +1,5 @@
 #include "programs.h"
+#include "guard.h"
 #include <KWayland/Client/connection_thread.h>
 #include <KWayland/Client/plasmawindowmanagement.h>
 #include <KWayland/Client/registry.h>
@@ -23,6 +24,7 @@ const QHash<QString, Program> &known()
     static const QHash<QString, Program> k{
         {u"brave"_s, {u"brave-browser"_s, {u"--ozone-platform=wayland"_s, u"--password-store=basic"_s, u"--no-first-run"_s, u"--no-default-browser-check"_s}}},
         {u"terminal"_s, {u"foot"_s, {}}},
+        {u"obs"_s, {u"obs"_s, {}}},
     };
     return k;
 }
@@ -123,6 +125,8 @@ QString Programs::idOf(const QString &appId) const
             return i.id;
     if (a.startsWith(u"brave"))
         return u"brave"_s;
+    if (a == u"obs" || a == u"com.obsproject.studio")
+        return u"obs"_s;
     if (a == u"foot")
         return u"terminal"_s;
     return a;
@@ -182,7 +186,14 @@ void Programs::start(const QString &id, const QStringList &extra)
         return;
     Q_EMIT wanted(id);
     const InstalledApp *mine = added(id);
-    const QStringList run = mine ? mine->run : QStringList{known()[id].file} + known()[id].words;
+    QStringList run = mine ? mine->run : QStringList{known()[id].file} + known()[id].words;
+    // Cut off from the internet in Settings. A Windows program is cut off by its own starter.
+    if (Guard::offline().contains(id)) {
+        if (mine && !mine->flatpak.isEmpty())
+            run.insert(run.indexOf(u"run"_s) + 1, u"--unshare=network"_s);
+        else if (!mine || mine->windows.isEmpty())
+            run = QStringList{u"bwrap"_s, u"--dev-bind"_s, u"/"_s, u"/"_s, u"--unshare-net"_s, u"--"_s} + run;
+    }
     // Each program runs in its own group, so one that misbehaves can't take the desktop with it.
     QProcess::startDetached(u"systemd-run"_s, QStringList{u"--user"_s, u"--scope"_s, u"--quiet"_s, u"--collect"_s, u"--"_s} + run + extra);
 }

@@ -144,7 +144,7 @@ FocusScope {
     Loader {
         id: sheet
         anchors.fill: parent; z: 70; focus: active; active: hub.form !== null && Session.signedIn
-        sourceComponent: hub.form ? ({ title: title_, episode: episode_, upload: upload_, stream: stream_, script: script_, place: place_, premiere: premiere_, slide: slide_, row: row_, studio: studio_, news: news_, person: person_, invite: invite_ })[hub.form.kind] : null
+        sourceComponent: hub.form ? ({ title: title_, episode: episode_, upload: upload_, stream: stream_, script: script_, place: place_, premiere: premiere_, slide: slide_, row: row_, studio: studio_, news: news_, person: person_, invite: invite_, laptop: laptop_ })[hub.form.kind] : null
         onLoaded: { item.closed.connect(() => hub.form = null); item.forceActiveFocus() }
     }
     Component { id: title_; HubTitleForm { app: hub; row: hub.form.row; section: hub.form.extra ?? "Shows" } }
@@ -160,6 +160,7 @@ FocusScope {
     Component { id: news_; HubNewsForm { app: hub; row: hub.form.row } }
     Component { id: person_; HubPersonForm { app: hub; row: hub.form.row } }
     Component { id: invite_; HubInviteForm { app: hub } }
+    Component { id: laptop_; HubLostForm { app: hub; row: hub.form.row; what: hub.form.extra } }
     HubChoose { id: choose }
     Ask { id: sure; property var then; z: 96; onAnswered: ok => { shown = false; if (ok) then() } }
 }

@@ -16,7 +16,7 @@ Column {
         Tell { visible: Machine.logs.length === 0; text: "Nothing to show. That’s good." }
         Repeater { model: Machine.logs.slice(0, 150)
             Column { required property var modelData; width: parent.width; topPadding: 9; bottomPadding: 9; spacing: 2
-                Row { spacing: 8; T { text: modelData.at; quiet: true; font.pixelSize: 12 } T { text: modelData.who; font.pixelSize: 12; font.weight: Font.DemiBold; color: modelData.level <= 3 ? Theme.error : Theme.ink } }
+                Row { spacing: 8; T { text: Qt.formatTime(new Date(modelData.at), "HH:mm:ss"); quiet: true; font.pixelSize: 12 } T { text: modelData.who; font.pixelSize: 12; font.weight: Font.DemiBold; color: modelData.level <= 3 ? Theme.error : Theme.ink } }
                 T { text: modelData.text; width: parent.width; wrapMode: Text.WrapAnywhere; font.family: "Geist Mono"; font.pixelSize: 12; maximumLineCount: 6; elide: Text.ElideRight; textFormat: Text.PlainText } } }
     }
 }
