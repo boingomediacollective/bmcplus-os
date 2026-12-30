@@ -48,7 +48,7 @@ jobs:
         with: { path: "~/.cargo/registry\ndrive/target", key: "pc-${{ hashFiles('drive/Cargo.lock') }}" }
       - name: Make the drives
         shell: pwsh
-        run: . tests/windows/disks.ps1; Drive X ntfs
+        run: . tests/windows/disks.ps1
       - name: Share a drive
         shell: pwsh
         run: |
@@ -100,7 +100,6 @@ jobs:
         shell: pwsh
         run: |
           . tests/windows/disks.ps1
-          Drive X ntfs
           tests/windows/window.ps1 (Resolve-Path target/release/bmc-share.exe) shots
       - name: Keep the program and its pictures on a draft release, where the project can fetch them
         if: always()
