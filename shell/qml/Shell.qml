@@ -82,7 +82,7 @@ QtObject {
         { id: "settings", name: "Settings", group: 0 },
         { id: "brave", name: "Brave", group: 1, later: "Your web browser. It isn’t in this version.", when: "Arrives in the next version" },
         { id: "obs", name: "OBS Studio", group: 1, later: "Records and goes live, linked to BMC Hub.", when: "Arrives with stage 4" },
-        { id: "photoshop", name: "Photoshop", group: 1, later: "Open your Photoshop 2023 installer from Files. It hasn’t been tested on bmcOS yet, and Adobe asks for at least 8 GB of memory.", when: "Not installed" },
+        { id: "photoshop", name: "Photoshop", group: 1, later: "Open your Photoshop 2023 installer from Files. It hasn’t been tested on bmcOS yet, and a laptop with 4 GB of memory may be too small for it.", when: "Not installed" },
         { id: "res", name: "DaVinci Resolve", group: 1, hint: "Stronger laptops", later: "Resolve asks for 32 GB of memory and a separate graphics chip.", when: "Comes with a stronger laptop" },
         { id: "text", name: "Text Editor", group: 2 }, { id: "photos", name: "Photos", group: 2 }, { id: "player", name: "Player", group: 2 },
         { id: "calc", name: "Calculator", group: 2 }, { id: "recorder", name: "Recorder", group: 2 }, { id: "terminal", name: "Terminal", group: 2, later: "The command line.", when: "It isn’t in this version" },

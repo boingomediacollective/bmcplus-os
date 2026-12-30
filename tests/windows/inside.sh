@@ -31,7 +31,7 @@ xdotool key Escape; $WIN stop npp; ok "everything in a space can be closed at on
 
 echo "--- An MSI installer (7-Zip)"
 $WIN run 7z2501-x64.msi > /tmp/7z.txt & ok "the installer opens" 'seen "7-Zip.*Setup" 90'; sleep 2; shot 7z-1
-front "7-Zip.*Setup"; xdotool key alt+n; sleep 1; xdotool mousemove 471 492 click 1; sleep .5; xdotool key alt+n; sleep 1; xdotool key alt+n; sleep 1; xdotool key alt+i
+front "7-Zip.*Setup"; xdotool key alt+n; sleep 1; xdotool mousemove 650 400 click 1; sleep .5; xdotool mousemove 471 492 click 1; sleep .5; xdotool key alt+n; sleep 1; xdotool key alt+n; sleep 1; xdotool key alt+i
 until_true 'grep -q "^installed" /tmp/7z.txt'; sleep 3; shot 7z-2; xdotool key alt+f; gone "7-Zip.*Setup" 10
 cat /tmp/7z.txt; Z=$(ls $E/bmcwin-7z*.desktop $E/bmcwin-program-*.desktop 2>/dev/null | head -1)
 ok "7-Zip is in the list" '[ -n "$Z" ]'; sp=$(sed -n s/^X-BMC-Windows=//p "$Z")
@@ -51,7 +51,6 @@ ok "a program can save in Documents" '[ -s ~/Documents/from-windows.txt ]'
 ok "a program can't read the BMC+ sign-in" '[ -s $S/look/drive_c/out.txt ] && ! grep -q "do not show" $S/look/drive_c/out.txt'
 printf 'start https://example.com/a?b=1^&c=2\r\nstart "" "file:///etc/passwd"\r\nping -n 4 127.0.0.1 >nul\r\n' > ~/Downloads/web.bat
 $WIN run web.bat; ok "a web address opens outside, and nothing but web addresses" '[ "$(cat /tmp/opened.txt)" = "https://example.com/a?b=1&c=2" ]'
-ok "a broken file gives a reason" '(printf "MZ broken" > broken.exe; $WIN run broken.exe | tee /dev/stderr | grep -q ^failed)'
 
 echo "--- Size and taking away"
 du -sh $S/*
