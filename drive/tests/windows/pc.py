@@ -3,11 +3,12 @@ and a pretend external drive X:. Puts the link code where the laptop's job can f
 import http.server, json, os, pathlib, subprocess, sys, threading, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from rig import Bmc, wait
+sys.stdout = sys.stderr = out = open("pc.txt", "w", buffering=1, encoding="utf-8")   # outlives the step that started this
 GH = ["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}/artifacts?per_page=100", "-q", ".artifacts[].name"]
 
 api = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Bmc); threading.Thread(target=api.serve_forever, daemon=True).start()
 home = pathlib.Path(os.environ["RUNNER_TEMP"]) / "share"
-p = subprocess.Popen([sys.argv[1], "--headless", home], stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8",
+p = subprocess.Popen([sys.argv[1], "--headless", home], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=out, encoding="utf-8",
                      env={**os.environ, "BMC_API": f"http://127.0.0.1:{api.server_port}", "BMC_DRIVE_LOG": "info,bmc_drive_core=debug"})
 now = {}
 def hear():
@@ -20,7 +21,7 @@ def click(do, **o): p.stdin.write(json.dumps({"do": do, **o}) + "\n"); p.stdin.f
 wait(lambda: now); print([d["path"] for d in now["drives"]], flush=True)
 click("share", drive="X:\\"); wait(lambda: now["state"] == "on", 40)
 # The sandbox can't reach this computer itself, which is where the pretend BMC+ is.
-subprocess.run(["CheckNetIsolation", "LoopbackExempt", "-a", "-n=BMCPlus.Share.Worker"], check=True)
+subprocess.run(["CheckNetIsolation", "LoopbackExempt", "-a", "-n=BMCPlus.Share.Worker"], check=True, stdout=out)
 click("code", person="Sam", lasting=False); wait(lambda: now["code"], 20)
 pathlib.Path("code.txt").write_text(now["code"]["code"])
 print("::notice::code ready", flush=True)

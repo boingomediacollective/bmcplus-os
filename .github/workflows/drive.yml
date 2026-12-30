@@ -52,9 +52,9 @@ jobs:
       - name: Share a drive
         shell: pwsh
         run: |
-          Start-Process python -ArgumentList "-u", "tests/windows/pc.py", "target/debug/bmc-share.exe" -RedirectStandardOutput pc.txt -RedirectStandardError pc-err.txt -WindowStyle Hidden
+          Start-Process python -ArgumentList "-u", "tests/windows/pc.py", "target/debug/bmc-share.exe" -WindowStyle Hidden
           for ($i = 0; $i -lt 60 -and !(Test-Path code.txt); $i++) { Start-Sleep 1 }
-          Get-Content pc.txt, pc-err.txt
+          Get-Content pc.txt
       - uses: actions/upload-artifact@v4
         with: { name: code, path: drive/code.txt, retention-days: 1 }
       - name: Wait for the laptop, then pull the drive
@@ -62,7 +62,7 @@ jobs:
         run: |
           $p = Get-CimInstance Win32_Process -Filter "name like 'python%'" | Where-Object CommandLine -like "*pc.py*" | Select-Object -First 1
           if ($p) { Wait-Process -Id $p.ProcessId -Timeout 900 }
-          Get-Content pc.txt, pc-err.txt
+          Get-Content pc.txt
           if (!(Select-String "came back" pc.txt)) { exit 1 }
   laptop:
     runs-on: ubuntu-latest
