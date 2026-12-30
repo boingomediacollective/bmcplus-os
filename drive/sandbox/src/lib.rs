@@ -424,7 +424,7 @@ pub fn start(kind: Kind, exe: &Path, args: &str, env: &[(&str, String)]) -> Resu
         let mut pi = PROCESS_INFORMATION::default();
         let flags = EXTENDED_STARTUPINFO_PRESENT
             | CREATE_UNICODE_ENVIRONMENT
-            | CREATE_NO_WINDOW
+            | DETACHED_PROCESS // a console is a second program, which this one may not start
             | CREATE_SUSPENDED;
         let token = (kind == Kind::Stripped).then(stripped).transpose()?;
         let (app, line, block, dir) = (
