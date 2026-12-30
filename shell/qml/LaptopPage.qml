@@ -13,7 +13,14 @@ Column {
     property bool busy: false
     Component.onCompleted: Laptop.ask("look")
     function go(name, args) { problem = ""; done = ""; busy = true; Laptop.ask(name, args ?? {}) }
-    function show(what) { problem = ""; done = ""; code = ""; open = open === what ? "" : what }
+    function show(what) { problem = ""; done = ""; code = ""; open = open === what ? "" : what; if (open) (open === "code" ? pw : old).forceActiveFocus() }
+    function change() {
+        if (busy) return
+        if (fresh.text !== again.text) { problem = "The two new passwords aren’t the same."; return }
+        go("password", { password: old.text, "new": fresh.text })
+        old.text = fresh.text = again.text = ""
+    }
+    function newCode() { if (!busy) { go("code", { password: pw.text }); pw.text = "" } }
     Connections {
         target: Laptop
         function onAnswered(name, r) {
@@ -41,14 +48,14 @@ Column {
             visible: p.open === "password"; width: parent.width; spacing: 8; bottomPadding: 16
             Field { id: old; label: "Password now, or recovery code"; hint: label; secret: true; width: Math.min(380, parent.width) }
             Field { id: fresh; label: "New password"; hint: label; secret: true; width: old.width }
-            Field { id: again; label: "New password again"; hint: label; secret: true; width: old.width }
-            Btn { main: true; enabled: !p.busy; label: p.busy ? "Changing" : "Change password"; onClicked: { if (fresh.text !== again.text) p.problem = "The two new passwords aren’t the same."; else { p.go("password", { password: old.text, "new": fresh.text }); old.text = fresh.text = again.text = "" } } }
+            Field { id: again; label: "New password again"; hint: label; secret: true; width: old.width; onAccepted: p.change() }
+            Btn { main: true; enabled: !p.busy; label: p.busy ? "Changing" : "Change password"; onClicked: p.change() }
         }
         Line { title: "Recovery code"; info: "Opens the " + p.what + " if you forget the password. A new one replaces the old one."; Btn { label: "New code"; onClicked: p.show("code") } }
         Column {
             visible: p.open === "code"; width: parent.width; spacing: 8; bottomPadding: 16
-            Field { id: pw; label: p.usb ? "USB password" : "Laptop password"; hint: label; secret: true; width: Math.min(380, parent.width) }
-            Btn { main: true; enabled: !p.busy; label: p.busy ? "Making it" : "Make a new code"; onClicked: { p.go("code", { password: pw.text }); pw.text = "" } }
+            Field { id: pw; label: p.usb ? "USB password" : "Laptop password"; hint: label; secret: true; width: Math.min(380, parent.width); onAccepted: p.newCode() }
+            Btn { main: true; enabled: !p.busy; label: p.busy ? "Making it" : "Make a new code"; onClicked: p.newCode() }
         }
         Column {
             visible: p.code !== ""; width: parent.width; bottomPadding: 16

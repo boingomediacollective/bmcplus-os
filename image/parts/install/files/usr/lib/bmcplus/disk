@@ -358,7 +358,10 @@ class Work:
         running = self.mode in ("desk", "stick")
         out["version"] = self.slot_version() if running else self.about(self.source).get("version", "")
         if running:
-            out.update(previous=self.before(self.env())[1], fell_back="bmcplus.fellback" in self.words, by_code=(RUN / "by-code").exists())
+            before = self.before(self.env())[1]
+            if before == self.hub.read("failed.json").get("version"):
+                before = ""      # going "back" to the one that doesn't start is no help
+            out.update(previous=before, fell_back="bmcplus.fellback" in self.words, by_code=(RUN / "by-code").exists())
             if self.mode == "stick":
                 d = self.own()
                 out.update(saved=self.saved(d), size=d.size, room=d.size >= MIN_STICK, fresh="bmcplus.fresh" in self.words)
