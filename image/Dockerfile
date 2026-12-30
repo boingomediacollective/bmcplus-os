@@ -33,6 +33,18 @@ FROM rust:1.100-trixie AS drive
 COPY drive /src/drive
 RUN cd /src/drive && cargo build --release --locked -p bmc-drive && install -D target/release/bmc-drive /out/usr/bin/bmc-drive
 
+# Messages, calls and screen sharing between the founders' laptops.
+FROM rust:1.100-trixie AS rust
+FROM tools AS talk
+RUN apt-get install -y -qq --no-install-recommends ca-certificates libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev >/dev/null
+COPY --from=rust /usr/local/rustup /usr/local/rustup
+COPY --from=rust /usr/local/cargo /usr/local/cargo
+ENV RUSTUP_HOME=/usr/local/rustup PATH=/usr/local/cargo/bin:$PATH
+COPY talk /src/talk
+RUN cd /src/talk && cargo test --release --locked && cargo build --release --locked && install -D target/release/bmc-talk /out/usr/bin/bmc-talk && \
+    cd /tmp && apt-get download gstreamer1.0-plugins-bad && dpkg-deb -x gstreamer1.0-plugins-bad_*.deb bad && \
+    P=$(ls -d bad/usr/lib/*/gstreamer-1.0) && install -Dm644 -t "/out/${P#bad/}" "$P/libgstwebrtcdsp.so" "$P/libgstvideoparsersbad.so"
+
 FROM ubuntu:26.04 AS packages
 ENV DEBIAN_FRONTEND=noninteractive
 RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\n' > /etc/apt/apt.conf.d/80retries
@@ -54,6 +66,7 @@ FROM packages AS system
 COPY image/files/ /
 COPY --from=build /out/usr/ /usr/
 COPY --from=drive /out/usr/ /usr/
+COPY --from=talk /out/usr/ /usr/
 COPY --from=build /brand/ /usr/share/bmcplus/
 COPY --from=guard /bmc-guard /usr/bin/
 COPY --from=guard /ai/ /usr/share/bmcplus/guard/

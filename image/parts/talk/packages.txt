@@ -1,0 +1,10 @@
+# Messages, calls and screen sharing in BMC Hub (talk/). Two more pieces come from the talk stage in the Dockerfile,
+# so that all of gstreamer1.0-plugins-bad stays out.
+gstreamer1.0-plugins-base
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-ugly
+gstreamer1.0-libav
+gstreamer1.0-pipewire
+libgstreamer-plugins-bad1.0-0
+libgstreamer-plugins-extra1.0-0
+libwebrtc-audio-processing-1-3
