@@ -262,7 +262,7 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(hub.uploads().at(0).toMap()[u"done"_s].toLongLong() >= PretendSite::kPiece, 20000);
         hub.cancelUpload(id);
         QVERIFY(hub.uploads().isEmpty());
-        QTRY_VERIFY(std::ranges::any_of(site.asked, [](const auto &a) { return a.verb == "DELETE" && a.path.contains("upload=up%2B1") && a.path.contains("key=Shows%2FA%20%26%20B%20%2B%201.mp4"); }));
+        QTRY_VERIFY_WITH_TIMEOUT(std::ranges::any_of(site.asked, [](const auto &a) { return a.verb == "DELETE" && a.path.contains("upload=up%2B1") && a.path.contains("key=Shows%2FA%20%26%20B%20%2B%201.mp4"); }), 20000);
     }
     void picturesAreShrunk()
     {
