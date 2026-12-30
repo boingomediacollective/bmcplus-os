@@ -37,6 +37,7 @@ Column {
             readonly property var job: Toolbox.jobs[jobId] ?? null
             readonly property bool going: job?.state === "removing"
             width: yours.width; height: 64; opacity: going ? .5 : 1
+            TapHandler { acceptedButtons: Qt.RightButton; onTapped: yours.box.offer(r.modelData.id, r, point.position) }
             Rectangle { visible: r.index > 0; width: parent.width; height: 1; color: Theme.fill2 }
             AppIcon { app: r.modelData.id; size: 38; anchors.verticalCenter: parent.verticalCenter }
             Column {
@@ -47,6 +48,8 @@ Column {
             Row {
                 id: acts
                 visible: !r.going; spacing: 8; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                Btn { visible: yours.width > 560 && !Shell.docked.includes(r.modelData.id); label: "Add to dock"; Accessible.name: "Add " + r.modelData.name + " to the dock"; onClicked: Shell.dockIn(r.modelData.id) }
+                IconBtn { id: dots; icon: "more"; label: "Desktop and dock, " + r.modelData.name; anchors.verticalCenter: parent.verticalCenter; onClicked: yours.box.offer(r.modelData.id, dots, Qt.point(0, dots.height + 4)) }
                 Btn { label: "Open"; Accessible.name: "Open " + r.modelData.name; onClicked: Shell.open(r.modelData.id) }
                 Btn {
                     visible: r.modelData.flatpak !== "" || (r.modelData.windows !== "" && yours.windows !== null)

@@ -409,7 +409,7 @@ Parts {
         target: Windows
         function onAsk(path, name) { trust.path = path; trust.name = name }
         function onStarted(name) { Shell.notify("grid", name, "Opening. The first time can take up to a minute.") }
-        function onInstalled(ids, names) { Shell.notify("grid", names.length === 1 ? names[0] + " is installed" : names.length + " programs are installed", names.length === 1 ? "Find it with Search, or in the BMC+ Toolbox." : names.join(", ")) }
+        function onInstalled(ids, names) { ids.forEach((f, i) => Shell.meet(Programs.installed.find(a => a.file === f)?.id ?? f, names[i] ?? f)) }
         function onFailed(name, why) { Shell.notify("info", name, why) }
     }
     Window {

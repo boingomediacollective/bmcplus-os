@@ -1,6 +1,7 @@
 #include "files.h"
 #include "browser.h"
 #include <QDateTime>
+#include <QDirIterator>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QStringDecoder>
@@ -137,6 +138,62 @@ void Files::emptyTrash()
     }
     m_watch.addPath(m_trash.filePath(u"files"_s));
     Q_EMIT changed();
+}
+
+QString Files::appAt(const QString &path)
+{
+    QFile f(path);
+    if (Browser::kind(path, false) != u"app" || f.size() > 1024 || !f.open(QIODevice::ReadOnly))
+        return {};
+    const QString first = QString::fromUtf8(f.readLine(300)).trimmed();
+    return first.startsWith("app="_L1) ? first.mid(4) : QString();
+}
+
+QStringList Files::links() const
+{
+    QStringList out;
+    QDirIterator it(m_desktop.path(), {u"*.shortcut"_s}, QDir::Files | QDir::NoSymLinks, QDirIterator::Subdirectories);
+    while (it.hasNext())
+        out << it.next();
+    return out;
+}
+
+QStringList Files::shortcuts() const
+{
+    QStringList out;
+    for (const QString &path : links())
+        if (const QString id = appAt(path); !id.isEmpty())
+            out << id;
+    return out;
+}
+
+bool Files::putApp(const QString &id, const QString &name)
+{
+    if (id.isEmpty() || id.contains(u'\n') || shortcuts().contains(id))
+        return false;
+    QString base = name.simplified().left(80).replace(u'/', u' ');
+    while (base.startsWith(u'.'))   // a dot in front would hide it
+        base.remove(0, 1);
+    if (base.isEmpty())
+        base = tr("App");
+    QString file = base + u".shortcut"_s;
+    for (int i = 2; m_desktop.exists(file); ++i)
+        file = u"%1 %2.shortcut"_s.arg(base).arg(i);
+    QSaveFile f(m_desktop.filePath(file));
+    if (!f.open(QIODevice::WriteOnly) || f.write("app=" + id.toUtf8() + '\n') < 0 || !f.commit())
+        return false;
+    Q_EMIT changed();
+    return true;
+}
+
+void Files::takeApp(const QString &id)
+{
+    bool any = false;
+    for (const QString &path : links())
+        if (appAt(path) == id)
+            any |= QFile::remove(path);
+    if (any)
+        Q_EMIT changed();
 }
 
 QVariantMap Files::readText(const QString &path) const
