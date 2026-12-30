@@ -72,9 +72,8 @@ Column {
         ToolboxWindows { width: parent.width }
         Item { width: 1; height: 18 }
         Line {
-            title: "Gaming"; info: "Steam and other game launchers. Leave this off to keep them out of the way."
-            Switch { label: "Gaming"; on: Shell.gaming; onFlipped: v => Shell.gaming = v }
+            title: "Gaming"; info: Shell.gaming ? "It has its own page on the left." : "Checks what this laptop can play, and adds Steam and other launchers."
+            Switch { label: "Gaming"; on: Shell.gaming; onFlipped: v => { Shell.gaming = v; if (v) g.box.go("games") } }
         }
-        Rows { visible: Shell.gaming; apps: Shell.gaming ? Catalog.groups.find(x => x.extra).apps : [] }
     }
 }

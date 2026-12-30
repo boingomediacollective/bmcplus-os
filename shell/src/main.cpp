@@ -6,6 +6,7 @@
 #include "desk.h"
 #include "drives.h"
 #include "files.h"
+#include "games.h"
 #include "glow.h"
 #include "glyphs.h"
 #include "network.h"
@@ -74,6 +75,7 @@ int main(int argc, char **argv)
     std::optional<Toolbox> toolbox;
     std::optional<Share> share;
     std::optional<Care> care;
+    std::optional<Games> games;
     if (!greeting) {
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Net", &network.emplace());
@@ -81,6 +83,10 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Toolbox", &toolbox.emplace(&programs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Share", &share.emplace(&programs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Care", &care.emplace(&programs, &*share, &system));
+    }
+    if (!greeting) {
+        const QVariantMap parts = system.property("hardware").toMap();
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Games", &games.emplace(parts[u"graphics"_s].toString(), parts[u"memory"_s].toDouble(), Readings().hasAvx()));
     }
     qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");
 
