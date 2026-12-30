@@ -51,7 +51,7 @@ FocusScope {
             one && shared ? { name: Shared.mine.includes(one.path) ? "Stop keeping here" : "Keep on this laptop", icon: "down", go: () => Shared.keep(one.path, !Shared.mine.includes(one.path)) } : null,
             one && shared && Shared.on ? { name: Shared.both.includes(one.path) ? "Stop backing up" : "Back up on both laptops", icon: "laptop", go: () => Shared.backUp(one.path, !Shared.both.includes(one.path)) } : null, shared ? { line: true } : null,
             one ? { name: "Rename", side: "F2", go: rename } : null,
-            { name: "Keep in the dock", icon: "dock", go: () => Shell.pin(picked) },
+            { name: one?.kind === "app" ? "Add to dock" : "Keep in the dock", icon: "dock", go: () => Shell.pin(picked) },
             one?.folder ? { name: Shell.places.includes(one.path) ? "Remove from the sidebar" : "Add to the sidebar", icon: "plus", go: () => Shell.places = Shell.flip(Shell.places, one.path) } : null,
             { name: "Send to a phone", icon: "phone", go: () => Shell.sendToPhone(picked) },
             { name: "Get info", icon: "info", side: "Alt Enter", go: () => facts.show(picked) }, { line: true },
@@ -248,7 +248,7 @@ FocusScope {
             TextInput {
                 anchors { fill: parent; margins: 5 } color: Theme.ink; font.family: "Geist"; font.pixelSize: 13; clip: true; selectByMouse: true
                 Accessible.name: "New name"
-                Component.onCompleted: { text = parent.item.name; forceActiveFocus(); const dot = text.lastIndexOf("."); dot > 0 && !parent.item.folder ? select(0, dot) : selectAll() }
+                Component.onCompleted: { text = Shell.shown(parent.item.name); forceActiveFocus(); const dot = parent.item.kind === "app" ? 0 : text.lastIndexOf("."); dot > 0 && !parent.item.folder ? select(0, dot) : selectAll() }
                 property bool done: false
                 onEditingFinished: {
                     if (done) return
@@ -287,12 +287,12 @@ FocusScope {
                 required property var modelData
                 readonly property bool on: a.picked.includes(modelData.path)
                 width: 116; height: 122
-                Accessible.role: Accessible.ListItem; Accessible.name: modelData.name
+                Accessible.role: Accessible.ListItem; Accessible.name: Shell.shown(modelData.name)
                 Rectangle { anchors { fill: parent; margins: 3 } radius: 10; color: cell.on ? Qt.alpha(Theme.on, .4) : to.over ? Theme.fill2 : "transparent" }
                 Touch { id: to; item: cell.modelData }
                 FileFace { opacity: b.cut.includes(cell.modelData.path) ? .45 : 1; size: 60; y: 10; kind: cell.modelData.kind; path: cell.modelData.path; name: cell.modelData.name; anchors.horizontalCenter: parent.horizontalCenter }
                 Kept { path: cell.modelData.path; x: 74; y: 50 }
-                T { visible: a.editing !== cell.modelData.path; y: 76; x: 7; width: parent.width - 14; text: cell.modelData.name; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 13 }
+                T { visible: a.editing !== cell.modelData.path; y: 76; x: 7; width: parent.width - 14; text: Shell.shown(cell.modelData.name); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 13 }
                 Loader { active: a.editing === cell.modelData.path; x: 5; y: 76; width: parent.width - 10; sourceComponent: Namer { width: 106; item: cell.modelData } }
             }
         }
@@ -304,12 +304,12 @@ FocusScope {
                 required property var modelData
                 readonly property bool on: a.picked.includes(modelData.path)
                 width: ListView.view.width; height: 38
-                Accessible.role: Accessible.ListItem; Accessible.name: modelData.name
+                Accessible.role: Accessible.ListItem; Accessible.name: Shell.shown(modelData.name)
                 Rectangle { anchors.fill: parent; radius: 7; color: row.on ? Qt.alpha(Theme.on, .4) : rt.over ? Theme.fill2 : "transparent" }
                 Touch { id: rt; item: row.modelData }
                 FileFace { opacity: b.cut.includes(row.modelData.path) ? .45 : 1; size: 26; x: 6; kind: row.modelData.kind; path: row.modelData.path; anchors.verticalCenter: parent.verticalCenter }
                 Kept { path: row.modelData.path; x: 26; y: 18 }
-                T { visible: a.editing !== row.modelData.path; x: 48; width: parent.width - 300; text: row.modelData.name; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }
+                T { visible: a.editing !== row.modelData.path; x: 48; width: parent.width - 300; text: Shell.shown(row.modelData.name); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }
                 Loader { active: a.editing === row.modelData.path; x: 44; y: 6; sourceComponent: Namer { width: 260; item: row.modelData } }
                 T { text: row.modelData.changed; quiet: true; font.pixelSize: 13; anchors { right: parent.right; rightMargin: 96; verticalCenter: parent.verticalCenter } }
                 T { text: row.modelData.size; quiet: true; font.pixelSize: 13; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } }

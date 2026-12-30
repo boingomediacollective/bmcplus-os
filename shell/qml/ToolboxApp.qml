@@ -1,16 +1,19 @@
 import QtQuick
 import BMC.System
 import "catalog.js" as Catalog
-// BMC+ Toolbox: apps, where power goes, and motion. Look, motion and power mode are the same choices as in Settings.
+// BMC+ Toolbox: apps, where power goes, motion, what opens by itself, and making room. Look, motion and power mode are the same choices as in Settings.
 Item {
     id: box
     property string page: Shell.toolboxPage
-    readonly property var pages: [["get", "Get apps", "down"], ["yours", "Your apps", "grid"], ["power", "Power", "sliders"], ["motion", "Motion", "motion"]].concat(Shell.gaming ? [["games", "Gaming", "game"]] : [])
+    readonly property var pages: [["get", "Get apps", "down"], ["yours", "Your apps", "grid"], ["power", "Power", "sliders"], ["motion", "Motion", "motion"], ["startup", "Startup", "rocket"], ["clean", "Clean up", "disk"]].concat(Shell.gaming ? [["games", "Gaming", "game"]] : [])
     property var asking: null
     readonly property bool keeps: Toolbox.place === "disk" || Toolbox.place === "kept"
 
     function go(p) { Shell.toolboxPage = p; view.contentY = 0 }
     function app(id) { return Catalog.all.find(a => a.id === id) ?? Toolbox.found.find(a => a.id === id) ?? Programs.installed.find(a => a.flatpak === id) }
+    // The right click on an app: the desktop and the dock.
+    function offer(id, from, at) { if (id) menu.show([{ name: "Open", icon: "up", go: () => Shell.open(id) }, { line: true }].concat(Shell.appRows(id)), from.mapToItem(box, at.x, at.y)) }
+    Pop { id: menu }
     Component.onCompleted: Toolbox.refresh()
     Component.onDestruction: Toolbox.search = ""
 
@@ -63,7 +66,7 @@ Item {
             x: 28; y: 22; width: parent.width - 56
             Loader {
                 width: parent.width
-                source: ({ get: "ToolboxGet.qml", yours: "ToolboxYours.qml", power: "ToolboxPower.qml", motion: "ToolboxMotion.qml", games: "ToolboxGames.qml" })[box.page] ?? ""
+                source: ({ get: "ToolboxGet.qml", yours: "ToolboxYours.qml", power: "ToolboxPower.qml", motion: "ToolboxMotion.qml", startup: "ToolboxStartup.qml", clean: "ToolboxClean.qml", games: "ToolboxGames.qml" })[box.page] ?? ""
                 onLoaded: item.box = box
             }
         }

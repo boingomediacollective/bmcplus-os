@@ -102,7 +102,7 @@ Parts {
     Timer { interval: 1800000; running: Shell.inside && Pref.spaceWarn; repeat: true; triggeredOnStart: true; onTriggered: Store.room() }
     Connections { target: Store; property bool told: false; function onLow(left) { if (!told) Shell.notify("disk", "Space is running low", left + " left. Settings can clean up.", [{ name: "Make room", go: () => Shell.open("settings", "storage") }]); told = true } }
     Connections { target: Tune; function onDaylight(day) { Shell.look = day ? "light" : "dark" } }
-    Binding { target: Rest; property: "busy"; value: Shell.watching || (Pref.awakeBusy && (root.recording || Care.busy.length > 0)) }
+    Binding { target: Rest; property: "busy"; value: Shell.watching || Shell.calling || (Pref.awakeBusy && (root.recording || Care.busy.length > 0)) }
     Connections {
         target: Rest
         function onDarken() { if (Shell.inside) Screens.off() }
@@ -311,7 +311,7 @@ Parts {
 
     Connections {
         target: Desk
-        function onIdle() { if (!Capture.recording && !Shell.watching) Shell.lock() }
+        function onIdle() { if (!Capture.recording && !Shell.watching && !Shell.calling) Shell.lock() }
         function onAction(name) {
             if (name === "volume-up") Audio.volume = Audio.volume + .05
             else if (name === "volume-down") Audio.volume = Audio.volume - .05
@@ -436,7 +436,7 @@ Parts {
         target: Windows
         function onAsk(path, name) { trust.path = path; trust.name = name }
         function onStarted(name) { Shell.notify("grid", name, "Opening. The first time can take up to a minute.") }
-        function onInstalled(ids, names) { Shell.notify("grid", names.length === 1 ? names[0] + " is installed" : names.length + " programs are installed", names.length === 1 ? "Find it with Search, or in the BMC+ Toolbox." : names.join(", ")) }
+        function onInstalled(ids, names) { ids.forEach((f, i) => Shell.meet(Programs.installed.find(a => a.file === f)?.id ?? f, names[i] ?? f)) }
         function onFailed(name, why) { Shell.notify("info", name, why) }
     }
     Window {
@@ -458,6 +458,7 @@ Parts {
         }
     }
     Snipping {}
+    CallOver {}
     Ringing {}
     Connections {
         target: Net

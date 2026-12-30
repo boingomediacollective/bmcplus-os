@@ -1,0 +1,4 @@
+# Notices programs that crash, and the names of the functions they were in
+systemd-coredump
+libdw1t64
+libelf1t64

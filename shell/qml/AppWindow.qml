@@ -84,7 +84,7 @@ Window {
                     required property var modelData
                     width: ListView.view.width; height: 46
                     AppIcon { app: "files"; bare: true; size: 30; x: 6; visible: tr.modelData.folder; anchors.verticalCenter: parent.verticalCenter }
-                    T { text: tr.modelData.name; x: 48; width: parent.width - 160; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }
+                    T { text: Shell.shown(tr.modelData.name); x: 48; width: parent.width - 160; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }
                     Btn { label: "Put back"; anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter } onClicked: Files.putBack(tr.modelData.name) }
                 }
             }

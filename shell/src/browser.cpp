@@ -211,6 +211,7 @@ QString Browser::kind(const QString &name, bool folder)
         add(u"calendar"_s, "ics");
         add(u"zip"_s, "zip 7z rar tar gz xz zst");
         add(u"program"_s, "exe msi bat cmd");
+        add(u"app"_s, "shortcut");
         return k;
     }();
     return kinds.value(QFileInfo(name).suffix().toLower(), u"other"_s);
@@ -457,8 +458,11 @@ QString Browser::newFolder()
 
 QString Browser::rename(const QString &path, const QString &raw)
 {
-    const QString to = raw.trimmed();
+    QString to = raw.trimmed();
     const QFileInfo f(path);
+    // Nobody sees the ending of a shortcut, so it can't get lost by typing a new name.
+    if (kind(f.fileName(), f.isDir()) == u"app" && !to.isEmpty() && kind(to, false) != u"app")
+        to += u".shortcut"_s;
     if (to == f.fileName())
         return {};
     if (to.isEmpty() || to == u"." || to == u".." || to.contains(u'/') || to.contains(QChar(0)))

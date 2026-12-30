@@ -6,7 +6,6 @@ HubPageBody {
     id: h
     property var cards: Words.cards(Desk.load("hub/cards", Words.FIRST_CARDS))
     property bool arranging: false
-    property string held
     onCardsChanged: Desk.save("hub/cards", Words.keep(cards))
     function put(id, to) { cards = Words.moved(cards, cards.findIndex(c => c.id === id), to) }
 
@@ -47,15 +46,20 @@ HubPageBody {
                 readonly property real own: head.height + inner.implicitHeight + 32
                 height: Math.max(own, modelData.wide || flow.single ? 0 : h.arranging ? 0 : mate ? mate.own : 0)
                 readonly property var mate: { let i = 0; while (i < h.cards.length) { if (h.cards[i].wide) { if (i === index) return null; i++ } else if (i + 1 < h.cards.length && !h.cards[i + 1].wide) { if (i === index) return all.count > i + 1 ? all.itemAt(i + 1) : null; if (i + 1 === index) return all.itemAt(i); i += 2 } else { if (i === index) return null; i++ } } return null }
-                radius: 12; color: drag.active ? Theme.fill2 : Theme.fill; z: drag.active ? 5 : 0
+                radius: 12; color: drag.active ? Theme.solid : Theme.fill; z: drag.active ? 5 : 0
                 border.width: h.arranging ? 1 : 0; border.color: Theme.ring
                 transform: Translate { x: drag.active ? drag.activeTranslation.x : 0; y: drag.active ? drag.activeTranslation.y : 0 }
+                // The page would take a drag up or down for scrolling, so it holds still while a card is held.
+                PointHandler { enabled: h.arranging; onActiveChanged: h.interactive = !active }
+                Component.onDestruction: h.interactive = true   // moving a card builds the cards again
                 DragHandler {
                     id: drag
                     target: null; enabled: h.arranging; cursorShape: Qt.ClosedHandCursor
+                    property point at   // where the pointer was last, since letting go clears it
+                    onCentroidChanged: if (active) at = centroid.scenePosition
                     onActiveChanged: {
                         if (active) return
-                        const x = card.x + centroid.position.x, y = card.y + centroid.position.y
+                        const on = flow.mapFromItem(null, at), x = on.x, y = on.y
                         for (let i = 0; i < all.count; i++) { const c = all.itemAt(i); if (c !== card && x >= c.x && x <= c.x + c.width && y >= c.y && y <= c.y + c.height) { h.put(card.modelData.id, i); return } }
                         if (y > flow.height) h.put(card.modelData.id, all.count - 1)
                     }

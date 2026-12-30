@@ -40,7 +40,7 @@ const QList<Rule> &Prefs::rules()
         text("ownWall"), list("ownWalls"), text("plainColor", "#0a1222"), number("wallDim", 0, 0, 80), number("wallBlur", 0, 0, 40), number("wallColor", 100, 0, 160),
         word("wallFit", "fill", "fill fit center"), word("wallTurn", "off", "off hour day start"),
         // Desktop and widgets
-        yes("deskFiles", true), yes("deskTrash", true), number("deskIcon", 100, 80, 150), number("widgetSize", 100, 80, 140), yes("widgetLock", false),
+        yes("deskFiles", true), yes("deskTrash", true), yes("deskApps", true), number("deskIcon", 100, 80, 150), number("widgetSize", 100, 80, 140), yes("widgetLock", false),
         word("widgetGrid", "0", "0 10 20 40"), yes("weekMonday", false),
         // Dock
         yes("dockTips", true), yes("dockDots", true), number("dockGrow", 116, 100, 180), yes("dockGlass", true), yes("dockAlone", false), number("dockGap", 4, 0, 16),

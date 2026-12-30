@@ -257,9 +257,9 @@ private Q_SLOTS:
         Session s(site.url(), {});
         Hub hub(&s, site.url());
         enter(s);
-        const QString id = hub.upload(file(u"long.mp4"_s, 3 * PretendSite::kPiece), {});
-        // Waiting in a test naps 10 ms between bits, so a piece takes seconds here; in the app it takes a tenth of one.
-        QTRY_VERIFY_WITH_TIMEOUT(hub.uploads().at(0).toMap()[u"done"_s].toLongLong() >= PretendSite::kPiece, 20000);
+        const QString id = hub.upload(file(u"long.mp4"_s, 5 * PretendSite::kPiece), {});
+        // Waiting in a test naps 10 ms between bits, so a piece takes seconds here; in the app it takes a tenth of one. More than one piece, so the site has named the upload.
+        QTRY_VERIFY_WITH_TIMEOUT(hub.uploads().at(0).toMap()[u"done"_s].toLongLong() > PretendSite::kPiece, 60000);
         hub.cancelUpload(id);
         QVERIFY(hub.uploads().isEmpty());
         QTRY_VERIFY_WITH_TIMEOUT(std::ranges::any_of(site.asked, [](const auto &a) { return a.verb == "DELETE" && a.path.contains("upload=up%2B1") && a.path.contains("key=Shows%2FA%20%26%20B%20%2B%201.mp4"); }), 20000);

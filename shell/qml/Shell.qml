@@ -41,6 +41,7 @@ QtObject {
     property bool startSound: Desk.load("startSound", true)
     property bool quietTime: false
     property bool watching: false     // a video is playing, so nothing locks
+    property bool calling: false      // in a call, so nothing locks either
     property bool recSound: Desk.load("recSound", true)
     property string recMic: Desk.load("recMic", "default")
     onRecSoundChanged: Desk.save("recSound", recSound)
@@ -121,8 +122,45 @@ QtObject {
         .concat(ownApps.filter(a => a.group > 1))
     property Connections arrivals: Connections {
         target: Programs
-        function onArrived(id, name) { shell.dockIn(id); shell.notify("check", name, "It’s installed, and in your dock.", [{ name: "Open", go: () => shell.open(id) }]) }
+        function onArrived(id, name) { shell.meet(id, name) }
     }
+    // A new app gets a shortcut on the desktop, and one note, also when an installer brings several or reports twice.
+    property var newcomers: []
+    property var met: ({})
+    function meet(id, name) {
+        if (Date.now() - (met[id] ?? 0) < 60000) return
+        met[id] = Date.now(); newcomers = newcomers.concat([{ id: id, name: name }]); introduce.restart()
+    }
+    property Timer introduce: Timer {
+        interval: 1200
+        onTriggered: {
+            const l = shell.newcomers; shell.newcomers = []
+            if (Pref.deskApps) for (const a of l) Files.putApp(a.id, a.name)
+            const where = Pref.deskApps ? (l.length > 1 ? "They’re on your desktop." : "It’s on your desktop.") : l.length > 1 ? "Find them with Search." : "Find it with Search."
+            const out = l.filter(a => !shell.docked.includes(a.id))
+            shell.notify("check", l.length > 1 ? l.length + " apps are installed" : l[0].name + " is installed", l.length > 1 ? l.map(a => a.name).join(", ") + ". " + where : where,
+                (l.length > 1 ? [] : [{ name: "Open", go: () => shell.open(l[0].id) }]).concat(out.length ? [{ name: "Add to dock", go: () => { for (const a of out) shell.dockIn(a.id) } }] : []))
+        }
+    }
+    // Once an app is gone, so are its shortcuts and its place in the dock. The places bmcOS keeps for some apps stay.
+    property Timer goodbye: Timer {
+        interval: 1500
+        onTriggered: {
+            for (const id of Files.shortcuts()) if (!shell.here(id)) Files.takeApp(id)
+            shell.docked = shell.docked.filter(id => id === "|" || shell.app(id))
+        }
+    }
+    property Connections leavings: Connections { target: Toolbox; function onRemoved() { shell.goodbye.restart() } }
+    property Connections leavingsToo: Connections { target: Windows; function onRemoved() { shell.goodbye.restart() } }
+    function here(id) { return Programs.has(id) || (app(id) !== undefined && !app(id).later) }     // it can be opened now
+    // What a right click on an app offers, wherever that app shows.
+    function appRows(id) {
+        const mine = (Files.items, Files.shortcuts().includes(id))
+        return [mine ? { name: "Remove from the desktop", icon: "close", go: () => Files.takeApp(id) } : { name: "Add to desktop", icon: "desktop", go: () => Files.putApp(id, app(id)?.name ?? id) },
+            docked.includes(id) ? { name: "Remove from the dock", icon: "close", go: () => undock(id) } : { name: "Add to dock", icon: "dock", go: () => dockIn(id) }]
+    }
+    // A shortcut goes by its app's name. Its ending says nothing to a person.
+    function shown(name) { return name.endsWith(".shortcut") ? name.slice(0, -9) : name }
     property var docked: Desk.load("docked", ["hub", "files", "toolbox", "settings", "|", "brave", "obs", "photoshop", "|", "shared"])   // in order, "|" is a gap
     onDockedChanged: Desk.save("docked", docked)
     // New ones join the group before the last gap, next to the other added apps.
@@ -151,6 +189,9 @@ QtObject {
     onPinsChanged: Desk.save("pins", pins)
     function unpin(path) { pins = pins.filter(p => p !== path) }
     function pin(paths) {
+        const apps = paths.map(p => Files.appAt(p)).filter(id => id && app(id))       // a shortcut stands for its app
+        for (const id of apps) dockIn(id)
+        paths = paths.filter(p => !Files.appAt(p))
         const fresh = paths.filter(p => !pins.includes(p))
         if (!fresh.length) return
         pins = pins.concat(fresh)
@@ -248,6 +289,11 @@ QtObject {
     property Connections arrived: Connections { target: Programs; function onChanged() { if (shell.starting && Programs.open[shell.starting] > 0) shell.starting = "" } }
     function openFile(path, kind) {
         pane = ""
+        if (kind === "app") {
+            const id = Files.appAt(path)
+            if (id && app(id)) open(id); else notify("info", shown(path.split("/").pop()), "That app isn’t on this laptop anymore.")
+            return
+        }
         if (kind !== "folder") remember(path)
         const other = kind === "folder" ? "" : AppCare.opener(kind, path)      // chosen in Settings, Apps
         if (other && Programs.has(other)) { Programs.start(other, [path]); return }
