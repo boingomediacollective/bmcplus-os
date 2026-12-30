@@ -1,0 +1,7 @@
+[Unit]
+Description=Watch the tuning chosen in Settings
+After=bmcplus-tune.service
+[Path]
+PathChanged=/var/lib/bmcplus/settings/tuning
+[Install]
+WantedBy=graphical.target

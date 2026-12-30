@@ -22,7 +22,7 @@ rm -f /etc/os-release; mv /etc/os-release.new /etc/os-release
 
 # One person, no administrator rights, no password that works anywhere.
 userdel -r ubuntu 2>/dev/null || true
-useradd -m -u 1000 -s /bin/bash -G video,render,audio founder
+useradd -m -u 1000 -s /bin/bash -G video,render,audio,lpadmin,systemd-journal founder
 passwd -l founder >/dev/null
 passwd -l root >/dev/null
 
