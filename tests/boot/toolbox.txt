@@ -107,6 +107,9 @@ wait 2
 click 548 329
 wait 2
 shot yours
+click 1187 367
+wait 2
+shot docked
 click 1372 367
 wait 2
 shot remove-ask
