@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = pathlib.Path(__file__).parent
 OUT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "out")
@@ -140,6 +140,14 @@ def startup_frames(width=475, frames=48):
     im.resize((10, 10), Image.LANCZOS).save(ply / "dot.png", optimize=True)
 
 
+# Every line on the start menus, by its --class. GRUB can't load our font while Secure Boot is on, so they are pictures.
+START_LINES = {
+    "run": "Run bmcOS from this USB", "install": "Install bmcOS on this laptop", "fresh": "Start fresh, without saving",
+    "start": "Start bmcOS", "before": "Start the previous version", "recovery": "Recovery", "basic": "Start with basic graphics",
+    "usb": "Start from a USB", "bios": "Laptop settings (BIOS)", "off": "Turn off",
+}
+
+
 def boot_screen():
     """Background and highlight pieces for the GRUB boot screen."""
     g = folder("grub")
@@ -153,7 +161,7 @@ def boot_screen():
     pill = Image.new("RGBA", (s * 4, s * 4), (0, 0, 0, 0))
     d = ImageDraw.Draw(pill)
     d.rounded_rectangle((0, 0, s * 4 - 1, s * 4 - 1), r * 4, fill=(33, 104, 235, 255))
-    d.rounded_rectangle((12, 12, s * 4 - 13, s * 4 - 13), (r - 3) * 4, fill=(223, 229, 239, 255))
+    d.rounded_rectangle((12, 12, s * 4 - 13, s * 4 - 13), (r - 3) * 4, fill=(16, 38, 84, 255))
     pill = pill.resize((s, s), Image.LANCZOS)
     c = 16
     cuts = {"nw": (0, 0, c, c), "n": (c, 0, s - c, c), "ne": (s - c, 0, s, c), "w": (0, c, c, s - c),
@@ -162,6 +170,12 @@ def boot_screen():
     for k, b in cuts.items():
         pill.crop(b).save(g / f"select_{k}.png")
         Image.new("RGBA", pill.crop(b).size).save(g / f"item_{k}.png")   # same size but clear, so every line sits alike
+    icons = folder("grub/icons")
+    font = ImageFont.truetype(str(HERE / "fonts/Geist-Medium.ttf"), 26)
+    for name, words in START_LINES.items():
+        line = Image.new("RGBA", (560, 48), (0, 0, 0, 0))
+        ImageDraw.Draw(line).text((4, 24), words, font=font, fill=(241, 244, 249, 255), anchor="lm")
+        line.save(icons / f"{name}.png", optimize=True)
 
 
 def sounds():

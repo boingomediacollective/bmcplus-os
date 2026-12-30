@@ -29,7 +29,7 @@ mv system.img usb/bmcplus/
 (cd usb/bmcplus; set -- $(sha256sum system.img vmlinuz initrd.img | cut -d' ' -f1)
  printf '{"version":"%s","sha256":{"system.img":"%s","vmlinuz":"%s","initrd.img":"%s"}}\n' "$VERSION" "$1" "$2" "$3" > about.json)
 [ "$(stat -c %s usb/bmcplus/system.img)" -lt 4294967295 ] || { echo "The system is over 4 GB, which the USB can't hold." >&2; exit 1; }
-cp start/*.pf2 grub/*.png usb/boot/grub/
+cp -r grub/*.png grub/icons usb/boot/grub/
 cp "$HERE/image/theme.txt" usb/boot/grub/
 sed "s/@ID@/$UUID/g" "$HERE/image/grub.cfg" > usb/boot/grub/grub.cfg
 printf 'search --no-floppy --set=root --fs-uuid %s\nset prefix=($root)/boot/grub\nconfigfile /boot/grub/grub.cfg\n' "$UUID" > usb/EFI/ubuntu/grub.cfg

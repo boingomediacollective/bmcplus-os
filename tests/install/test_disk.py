@@ -74,6 +74,15 @@ class Rules(unittest.TestCase):
         w.words["bmcplus.slot"] = "a"; self.assertEqual(w.before({"slot": "a", "va": "0.3.0"}), ("", "0.2.0"))
         self.assertEqual(w.before({"slot": "a", "va": "0.4.0", "vb": "0.3.0"}), ("b", "0.3.0"))
 
+    def test_every_start_menu_line_has_its_picture(self):
+        import re
+        have = set(re.findall(r'"(\w+)": "[A-Z]', re.search(r"START_LINES = \{(.*?)\n\}", (HERE / "branding/build.py").read_text(), re.S)[1]))
+        for f in (HERE / "image/grub.cfg", PART / "usr/share/bmcplus/boot/menu.cfg"):
+            lines = re.findall(r'^\s*menuentry (.*)', f.read_text(), re.M)
+            self.assertTrue(lines)
+            for l in lines:
+                self.assertIn(re.search(r"--class (\w+)", l)[1], have)
+
     def test_an_unknown_start_can_do_nothing(self):
         self.assertEqual(disk.mode_from(disk.start_words("boot=other quiet")), "")
         w = disk.Work("", {})

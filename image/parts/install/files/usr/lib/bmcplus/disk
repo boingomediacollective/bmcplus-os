@@ -994,9 +994,11 @@ class Work:
         save(efi / "ubuntu/grub.cfg", f"search --no-floppy --set=root --fs-uuid {esp_id}\nset prefix=($root)/boot/grub\nconfigfile /boot/grub/grub.cfg\n".encode())
         look = boot / "boot/grub"
         look.mkdir(parents=True, exist_ok=True)
-        for f in (source / "boot/grub").glob("*") if source and (source / "boot/grub").exists() else ():
-            if f.suffix in (".pf2", ".png", ".txt"):
-                save(look / f.name, f.read_bytes())
+        (look / "icons").mkdir(exist_ok=True)
+        for part in ("", "icons") if source else ():
+            for f in (source / "boot/grub" / part).glob("*"):
+                if f.suffix in (".png", ".txt"):
+                    save(look / part / f.name, f.read_bytes())
         for n in ("grub.cfg", "menu.cfg", "start.cfg"):
             save(look / n, fill((SHARE / n).read_text(), START=esp_id, RECOVERY=rec_id, DISK=data_id).encode())
 
