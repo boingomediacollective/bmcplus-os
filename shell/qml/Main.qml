@@ -385,7 +385,7 @@ Parts {
             if (!count) { root.greetDrive(id); return }
             const to = place => () => Cards.copy(id, at, place + "/Camera")
             Shell.notify("camera", root.sticks[id] ?? "Camera card", count + (count === 1 ? " photo or video, " : " photos and videos, ") + Catalog.size(bytes) + ". Copy them into a folder for each day?",
-                [{ name: "Copy", go: to(Desk.home + "/Pictures") }, { name: "Open in Files", go: () => Drives.open(id) }, { name: "Not now" }], undefined, true)
+                [{ name: "Copy", go: to(Desk.home + "/Pictures") }, Shared.on ? { name: "Copy to BMC Shared", go: to(Shared.at) } : { name: "Open in Files", go: () => Drives.open(id) }, { name: "Not now" }], undefined, true)
         }
         function onFinished(id, copied, there, failed, into, stopped) {
             const said = [copied ? copied + (copied === 1 ? " file copied and checked" : " files copied and checked") : "", there ? there + " already here" : "", failed ? failed + " couldn’t be copied" : ""].filter(x => x).join(", ")
