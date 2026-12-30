@@ -21,9 +21,12 @@ for n in PE all; do echo "== highest, $n"; sort -rn "scores-$n.txt" | head -25 |
 echo "== one 100 MB program"; big=$(tr '\n' '\0' < files.txt | xargs -0 ls -S | head -1); ls -l "$big" | cut -c1-120; /usr/bin/time -f "%e s, %M KB" "$G" scores nolist models/PE "$big"
 echo "== nothing but the model"; /usr/bin/time -f "%e s, %M KB" "$G" scores nolist models/PE "$HERE/harmless.txt"
 if [ -n "${LIST:-1}" ]; then
-	echo "== the list"; mkdir -p db
-	printf 'DatabaseDirectory %s\nDatabaseMirror database.clamav.net\nDatabaseOwner %s\nTestDatabases no\nBytecode no\nForeground yes\n' "$W/db" "$(id -un)" > f.conf
-	/usr/bin/time -f "download: %e s, %M KB" freshclam --config-file=f.conf --stdout 2>&1 | grep -iv "^time\|\[" | tail -8; du -sm db
-	/usr/bin/time -f "making it: %e s, %M KB" "$G" list list db/main.c?d db/daily.c?d; ls -l list
+	# The real service, as it is in the image.
+	echo "== the list"; P="$HERE/../../image/parts/guard/files"; L=/var/lib/bmcplus/guard-list
+	sudo install "$G" /usr/bin/bmc-guard; sudo install -D -t /usr/lib/bmcplus "$P/usr/lib/bmcplus/guard-list"
+	sudo install -m 644 "$P/etc/apparmor.d/local/usr.bin.freshclam" /etc/apparmor.d/local/; sudo apparmor_parser -r /etc/apparmor.d/usr.bin.freshclam
+	sudo install -m 644 -t /etc/systemd/system "$P/etc/systemd/system/bmcplus-guard-list.service"; sudo systemctl daemon-reload
+	s=$(date +%s); sudo systemctl start bmcplus-guard-list || sudo aa-status | grep fresh
+	echo "$(( $(date +%s) - s )) s"; sudo journalctl -u bmcplus-guard-list --no-pager -o cat | tail -15; sudo ls -l $L; sudo install -m 644 $L/list list
 	tr '\n' '\0' < files.txt | /usr/bin/time -f "%e s, %M KB" xargs -0 "$G" scores list none > known.txt; echo "harmless files the list calls harmful: $(grep -c ' known ' known.txt)"; grep ' known ' known.txt | head
 fi
