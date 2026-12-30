@@ -7,6 +7,8 @@ on:
     inputs:
       publish: { description: "Share it as a release", type: boolean, default: false }
       quick: { description: "Test only: larger file, made faster", type: boolean, default: false }
+      tour: { description: "What to do in the virtual laptop: a file in tests/boot", default: tour.txt }
+      memory: { description: "Its memory in MB", default: "4096" }
 permissions:
   contents: read
 jobs:
@@ -26,9 +28,10 @@ jobs:
       - name: Make the image
         run: sudo LEVEL=${{ inputs.quick && !inputs.publish && 3 || 17 }} image/build.sh out "$(cat VERSION)"
       - name: Start it in a virtual laptop, with Secure Boot on
+        env: { TOUR: "${{ inputs.tour || 'tour.txt' }}", MEMORY: "${{ inputs.memory || '4096' }}" }
         run: |
           sudo chown -R "$USER" out
-          python3 tests/boot/vm.py out/*.img shots --secure < tests/boot/tour.txt
+          python3 tests/boot/vm.py out/*.img shots --secure --memory "$MEMORY" < "tests/boot/$(basename "$TOUR")"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: "shots/*.png" }

@@ -3,6 +3,7 @@ Press {
     id: b
     property bool main: false
     property bool big: false
+    solid: true
     property string icon
     implicitWidth: row.implicitWidth + (big ? 40 : 26)
     implicitHeight: big ? 44 : 32

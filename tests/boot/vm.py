@@ -111,8 +111,8 @@ def button(b, down):
     do("input-send-event", events=[{"type": "btn", "data": {"button": b, "down": down}}]); time.sleep(.12)
 
 
-NAMES = {" ": "spc", ".": "dot", "-": "minus", "/": "slash", "\n": "ret", ",": "comma", "=": "equal"}
-SHIFTED = {"@": "2", ":": "semicolon", "_": "minus", "+": "equal", "!": "1", "|": "backslash", ">": "dot"}
+NAMES = {" ": "spc", ".": "dot", "-": "minus", "/": "slash", "\n": "ret", ",": "comma", "=": "equal", ";": "semicolon", "'": "apostrophe"}
+SHIFTED = {"@": "2", ":": "semicolon", "_": "minus", "+": "equal", "!": "1", "|": "backslash", ">": "dot", "<": "comma", "*": "8", "&": "7", "$": "4", "(": "9", ")": "0", '"': "apostrophe", "~": "grave_accent", "#": "3", "%": "5", "?": "slash"}
 
 
 def keys(names, hold=80):

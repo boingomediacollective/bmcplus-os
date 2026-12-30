@@ -1,0 +1,229 @@
+#!/usr/bin/python3 -I
+"""Where new versions of bmcOS come from: the releases of the private GitHub repository. Part of the disk service.
+
+The laptop signs in to GitHub once, with a code typed on another device. The key it gets can only read this one
+repository. It is kept on the encrypted drive, readable by root only, and never handed to the screens.
+What is downloaded runs as root from then on, so this never takes an address, a version or a file from the screens:
+the repository is fixed, everything goes over a checked connection to GitHub, and the file must match GitHub's own sum.
+"""
+import hashlib, http.client, json, os, pathlib, re, time, urllib.error, urllib.parse, urllib.request
+
+SETTINGS = pathlib.Path("/usr/share/bmcplus/updates.json")
+KEPT = pathlib.Path("/var/lib/bmcplus/updates")
+API, SITE = "https://api.github.com", "https://github.com"
+FILES = re.compile(r"(api\.github\.com|[a-z0-9-]+\.githubusercontent\.com)")
+BIGGEST = 4 * 1000 ** 3
+
+
+class Trouble(Exception):
+    """Something to tell the person, in their words."""
+
+
+class SignedOut(Trouble):
+    pass
+
+
+def number(version):
+    m = re.fullmatch(r"(\d{1,4})\.(\d{1,4})\.(\d{1,4})", version or "")
+    return tuple(map(int, m.groups())) if m else ()
+
+
+class Careful(urllib.request.HTTPRedirectHandler):
+    """Follows GitHub to its file servers only, and leaves the key behind when the address changes."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        to = urllib.parse.urlsplit(newurl)
+        if to.scheme != "https" or to.port not in (None, 443) or not FILES.fullmatch(to.hostname or ""):
+            raise Trouble("GitHub pointed somewhere unexpected, so I stopped.")
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new and to.hostname != urllib.parse.urlsplit(req.full_url).hostname:
+            for h in list(new.headers):
+                if h.lower() == "authorization":
+                    del new.headers[h]
+        return new
+
+
+class Hub:
+    def __init__(self, kept=KEPT, settings=None, opener=None, clock=time.time):
+        self.kept = pathlib.Path(kept)
+        s = settings or json.loads(SETTINGS.read_text())
+        self.repo, self.client = s["repo"], s["client_id"]
+        self.open = opener or urllib.request.build_opener(Careful()).open
+        self.clock = clock
+
+    # -- small files
+
+    def read(self, name):
+        try:
+            return json.loads((self.kept / name).read_text())
+        except (OSError, ValueError):
+            return {}
+
+    def write(self, name, data):
+        self.kept.mkdir(parents=True, exist_ok=True, mode=0o700)
+        tmp = self.kept / (name + ".new")
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+            json.dump(data, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, self.kept / name)
+
+    # -- talking to GitHub
+
+    def ask(self, url, form=None, key="", kind="application/vnd.github+json", extra=None):
+        head = {"Accept": kind, "User-Agent": "bmcOS", "X-GitHub-Api-Version": "2022-11-28", **(extra or {})}
+        if key:
+            head["Authorization"] = "Bearer " + key
+        if form is not None:
+            head = {"Accept": "application/json", "User-Agent": "bmcOS"}
+        data = urllib.parse.urlencode(form).encode() if form is not None else None
+        try:
+            return self.open(urllib.request.Request(url, data=data, headers=head), timeout=30)
+        except urllib.error.HTTPError as e:
+            if e.code == 401:
+                raise SignedOut("GitHub signed this laptop out. Sign in again.") from None
+            if e.code in (403, 429):
+                raise Trouble("GitHub isn’t letting this laptop in right now. Try again later.") from None
+            if e.code == 404:
+                raise Trouble("This GitHub account can’t see bmcOS. Ask Malakai to invite it to the repository.") from None
+            raise Trouble("GitHub has a problem right now. Try again later.") from None
+        except (urllib.error.URLError, OSError):
+            raise Trouble("Can’t reach GitHub. Check the internet and try again.") from None
+
+    def json(self, *a, **k):
+        try:
+            with self.ask(*a, **k) as r:
+                return json.loads(r.read(4 << 20))
+        except (ValueError, OSError):
+            raise Trouble("Can’t reach GitHub. Check the internet and try again.") from None
+
+    # -- signing in
+
+    def begin(self):
+        if not self.client:
+            raise Trouble("Updates aren’t set up in this version yet.")
+        a = self.json(SITE + "/login/device/code", form={"client_id": self.client})
+        if not re.fullmatch(r"[A-Z0-9-]{4,16}", str(a.get("user_code"))) or not a.get("device_code"):
+            raise Trouble("GitHub didn’t give a code. Try again.")
+        return {"device": a["device_code"], "code": a["user_code"], "every": max(5, int(a.get("interval", 5))),
+                "until": self.clock() + int(a.get("expires_in", 900))}
+
+    def finished(self, deal):
+        """True once the code was typed. Raises when it never will be."""
+        a = self.json(SITE + "/login/oauth/access_token", form={"client_id": self.client, "device_code": deal["device"],
+                                                               "grant_type": "urn:ietf:params:oauth:grant-type:device_code"})
+        why = a.get("error")
+        if why == "slow_down":
+            deal["every"] = max(deal["every"] + 5, int(a.get("interval", 0)))
+        if why in ("authorization_pending", "slow_down"):
+            return False
+        if why == "access_denied":
+            raise Trouble("The sign-in was cancelled on GitHub.")
+        if why or not a.get("access_token"):
+            raise Trouble("That code ran out. Get a new one.")
+        who = str(self.json(API + "/user", key=a["access_token"]).get("login", ""))
+        self.json(f"{API}/repos/{self.repo}/releases?per_page=1", key=a["access_token"])   # can this account see bmcOS?
+        self.keep_key(a, who)
+        return True
+
+    def keep_key(self, a, who):
+        self.write("key.json", {"login": who, "key": a["access_token"], "until": self.clock() + int(a.get("expires_in") or 10 ** 9),
+                                "next": a.get("refresh_token", "")})
+
+    def sign_out(self):
+        (self.kept / "key.json").unlink(missing_ok=True)
+
+    def login(self):
+        return self.read("key.json").get("login", "")
+
+    def first(self):
+        """The repository's owner tries new versions before everyone else."""
+        return bool(self.login()) and self.login().lower() == self.repo.split("/")[0].lower()
+
+    def key(self):
+        k = self.read("key.json")
+        if not k.get("key"):
+            raise SignedOut("Sign in to GitHub to get new versions.")
+        if self.clock() < k["until"] - 300:
+            return k["key"]
+        a = self.json(SITE + "/login/oauth/access_token", form={"client_id": self.client, "grant_type": "refresh_token", "refresh_token": k["next"]})
+        if not a.get("access_token"):
+            self.sign_out()
+            raise SignedOut("GitHub signed this laptop out. Sign in again.")
+        self.keep_key(a, k["login"])   # the old one stops working the moment a new one is given
+        return a["access_token"]
+
+    # -- versions
+
+    def newest(self, now):
+        """The newest version this laptop may have, or nothing. "Pre-release" on GitHub means: the first laptop only."""
+        best = None
+        for r in self.json(f"{API}/repos/{self.repo}/releases?per_page=50", key=self.key()):
+            v = str(r.get("tag_name", "")).removeprefix("os-")
+            if not str(r.get("tag_name", "")).startswith("os-") or number(v) <= number(now) or r.get("draft") or (r.get("prerelease") and not self.first()):
+                continue
+            if best and number(v) <= number(best["version"]):
+                continue
+            for f in r.get("assets", []):
+                total = re.fullmatch(r"sha256:([0-9a-f]{64})", str(f.get("digest")))
+                if f.get("name") == f"bmcplus-os-{v}-x86_64.img" and f.get("state") == "uploaded" and total and 0 < f["size"] < BIGGEST:
+                    best = {"version": v, "file": int(f["id"]), "size": int(f["size"]), "sha256": total[1], "early": bool(r.get("prerelease")),
+                            "notes": plain(r.get("body"))}
+        self.write("newest.json", {"at": self.clock(), "for": now, "is": best})
+        return best
+
+    def known(self, now):
+        k = self.read("newest.json")
+        return (k.get("is") if number((k.get("is") or {}).get("version")) > number(now) else None), k.get("at", 0)
+
+    def fetch(self, new, folder, seen=lambda n: None, wait=time.sleep):
+        """Downloads into `folder`, going on where an earlier try stopped, and compares the whole file with GitHub's sum."""
+        folder = pathlib.Path(folder)
+        folder.mkdir(mode=0o700, exist_ok=True)
+        path = folder / f"{new['sha256']}.part"
+        for old in folder.iterdir():
+            if old != path:
+                old.unlink()
+        misses = 0
+        have = path.stat().st_size if path.exists() else 0
+        seen(have)
+        while have < new["size"]:
+            before = have
+            try:
+                extra = {"Range": f"bytes={have}-"} if have else None
+                with self.ask(f"{API}/repos/{self.repo}/releases/assets/{new['file']}", key=self.key(), kind="application/octet-stream", extra=extra) as r, \
+                        open(path, "ab") as f:
+                    if have and r.status != 206:
+                        f.truncate(0)
+                        seen(-have)
+                        have = 0
+                    while b := r.read(1 << 20):
+                        have += len(b)
+                        if have > new["size"]:
+                            break
+                        f.write(b)
+                        seen(len(b))
+            except SignedOut:
+                raise
+            except (OSError, http.client.HTTPException, Trouble):
+                pass
+            misses = 0 if have > before else misses + 1
+            if have < new["size"]:
+                if misses >= 6:
+                    raise Trouble("The internet dropped out. Try again and it goes on where it stopped.")
+                wait(min(60, 5 * 2 ** misses))
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            while b := f.read(4 << 20):
+                h.update(b)
+        if have != new["size"] or h.hexdigest() != new["sha256"]:
+            path.unlink()
+            raise Trouble("The download was damaged. Try again.")
+        return path
+
+
+def plain(text):
+    """What's new, as short lines without Markdown signs."""
+    lines = [re.sub(r"[*_`#]+", "", re.sub(r"^\s*[-*]\s+", "• ", l)).strip() for l in str(text or "").replace("\r", "").split("\n")]
+    out = "".join(c for c in "\n".join(l for l in lines if l) if c == "\n" or c.isprintable())
+    return out[:1500]

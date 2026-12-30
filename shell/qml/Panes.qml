@@ -54,7 +54,7 @@ Item {
         }
         T {
             width: parent.width; wrapMode: Text.WordWrap; quiet: true
-            text: ({ auto: "Balances speed and battery by itself.", edit: "Quicker response while you work.", render: "Full speed until you change it back.", live: "Full speed, with the background held still.", quiet: "Cooler, quieter and easier on the battery." })[Sys.mode]
+            text: Shell.powerWords[Sys.mode]
         }
         component Use: Item {
             property string name; property real v; property string text
@@ -64,6 +64,7 @@ Item {
             T { x: 14; text: parent.name; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
             T { text: parent.text; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } }
         }
+        Btn { label: "Choose where it goes"; icon: "sliders"; onClicked: Shell.open("toolbox", "power") }
         T { text: "In use now"; quiet: true }
         Use { name: "Processor"; v: Sys.cpu; text: Math.round(Sys.cpu * 100) + "%" }
         Use { visible: Sys.hasGpu; name: "Graphics"; v: Sys.gpu; text: Math.round(Sys.gpu * 100) + "%" }
@@ -98,16 +99,16 @@ Item {
 
     Sheet {
         id: find
-        name: "find"; x: (parent.width - width) / 2; y: 8; width: Math.min(420, p.width * .3) + 16; gap: 6
+        name: "find"; x: (parent.width - width) / 2; y: 8; width: Math.max(440, Math.min(560, p.width * .36)); gap: 8
         property int at: 0
         readonly property var pages: [["Background and look", "look"], ["Dock", "dock"], ["Widgets", "widgets"], ["Sound", "sound"], ["Brightness", "screen"], ["Touchpad", "touch"], ["Power and performance", "power"], ["Wi-Fi", "wifi"], ["Lock and PIN", "lock"], ["Account and BMC+ sign-in", "account"], ["Keyboard shortcuts", "keys"], ["About this laptop", "about"]]
         readonly property var hits: {
             const q = query.text.trim().toLowerCase()
-            const all = Shell.apps.map(a => ({ name: a.name, kind: "App", go: () => Shell.open(a.id) }))
-                .concat(find.pages.map(s => ({ name: s[0], kind: "Setting", go: () => Shell.open("settings", s[1]) })))
-                .concat(Files.items.map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", go: () => Shell.openFile(f.path, f.kind) })))
-                .concat(q && seek.query ? seek.items.filter(f => !Files.items.some(d => d.path === f.path)).map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", go: () => Shell.openFile(f.path, f.kind) })) : [])
-                .concat([{ name: "Lock", kind: "Action", go: () => Shell.lock() }, { name: "Restart", kind: "Action", go: () => Sys.restart() }, { name: "Shut down", kind: "Action", go: () => Sys.powerOff() }])
+            const all = Shell.apps.map(a => ({ name: a.name, kind: "App", app: a.id, go: () => Shell.open(a.id) }))
+                .concat(find.pages.map(s => ({ name: s[0], kind: "Setting", app: "settings", go: () => Shell.open("settings", s[1]) })))
+                .concat(Files.items.map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", path: f.path, face: f.kind, go: () => Shell.openFile(f.path, f.kind) })))
+                .concat(q && seek.query ? seek.items.filter(f => !Files.items.some(d => d.path === f.path)).map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", path: f.path, face: f.kind, go: () => Shell.openFile(f.path, f.kind) })) : [])
+                .concat([{ name: "Lock", kind: "Action", icon: "lock", go: () => Shell.lock() }, { name: "Restart", kind: "Action", icon: "restart", go: () => Sys.restart() }, { name: "Shut down", kind: "Action", icon: "power", go: () => Sys.powerOff() }])
             const hit = q ? all.filter(x => x.name.toLowerCase().includes(q)) : all.slice(0, 5)
             return hit.sort((a, b) => q ? (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) : 0).slice(0, 7)
         }
@@ -136,9 +137,22 @@ Item {
                 Item {
                     required property var modelData
                     required property int index
-                    width: parent.width; height: 34
-                    Rectangle { visible: parent.index === find.at; anchors.fill: parent; radius: 7; color: Theme.fill2 }
-                    MenuLine { label: parent.modelData.name; side: parent.modelData.kind; activeFocusOnTab: false; onClicked: { Shell.pane = ""; parent.modelData.go() } }
+                    id: hitRow
+                    width: parent.width; height: 46
+                    Rectangle { visible: hitRow.index === find.at; anchors.fill: parent; radius: 9; color: Theme.fill2 }
+                    Press {
+                        anchors.fill: parent; radius: 9; ringInside: true; activeFocusOnTab: false; label: hitRow.modelData.name + ", " + hitRow.modelData.kind
+                        onClicked: { Shell.pane = ""; hitRow.modelData.go() }
+                        onHoveredChanged: if (hovered) find.at = hitRow.index
+                        Item {
+                            x: 8; width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter
+                            AppIcon { visible: !!hitRow.modelData.app; app: hitRow.modelData.app ?? ""; size: 32 }
+                            FileFace { visible: !!hitRow.modelData.path; kind: hitRow.modelData.face ?? ""; path: hitRow.modelData.path ?? ""; name: hitRow.modelData.name; size: 30; anchors.centerIn: parent }
+                            Rectangle { visible: !!hitRow.modelData.icon; anchors.fill: parent; radius: 8; color: Theme.fill2; Glyph { name: hitRow.modelData.icon ?? ""; anchors.centerIn: parent } }
+                        }
+                        T { x: 52; width: parent.width - 52 - side.width - 24; text: hitRow.modelData.name; elide: Text.ElideRight; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
+                        T { id: side; text: hitRow.modelData.kind; quiet: true; font.pixelSize: 13; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } }
+                    }
                 }
             }
         }
