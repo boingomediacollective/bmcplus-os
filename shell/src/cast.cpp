@@ -1,6 +1,7 @@
 #include "cast.h"
 #include "qwayland-zkde-screencast-unstable-v1.h"
 #include <QCoreApplication>
+#include <QFile>
 #include <QGuiApplication>
 #include <QScreen>
 #include <QSocketNotifier>
@@ -65,6 +66,11 @@ public:
 int runCast(int argc, char **argv)
 {
     prctl(PR_SET_PDEATHSIG, SIGTERM);
+    // Only for the desktop itself: another program that starts this must not get to see the screen.
+    if (const QString me = QFile::symLinkTarget(u"/proc/self/exe"_s); me.isEmpty() || QFile::symLinkTarget(u"/proc/%1/exe"_s.arg(getppid())) != me) {
+        std::fputs("moving picture: only the desktop may ask\n", stderr);
+        return 1;
+    }
     QGuiApplication app(argc, argv);
     app.setQuitOnLastWindowClosed(false);
     const QString what = QString::fromUtf8(argv[3]);
