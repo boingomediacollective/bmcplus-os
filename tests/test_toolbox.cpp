@@ -14,6 +14,7 @@ static const char *kPretend =
     "trap 'echo \"{\\\"event\\\":\\\"failed\\\",\\\"why\\\":\\\"stopped\\\"}\"; exit 1' TERM\n"
     "case \"$1 $2\" in\n"
     "\"size org.a.Crash\"|\"install org.a.Crash\") exit 3 ;;\n"
+    "\"size org.a.Huge\") echo '{\"event\":\"sizes\",\"download\":1000,\"need\":9e15}' ;;\n"
     "\"size \"*) echo '{\"event\":\"sizes\",\"download\":1000,\"need\":2000}' ;;\n"
     "\"install org.a.Slow\") echo '{\"event\":\"progress\",\"part\":0.4}'; sleep 20 & wait ;;\n"
     "\"install org.a.Mute\") trap - TERM; exec sleep 20 ;;\n"
@@ -91,6 +92,17 @@ private Q_SLOTS:
         QTRY_COMPARE(said.size(), 1);
         QCOMPARE(said[0][2].toDouble(), 2000.);
         QVERIFY(t.jobs().isEmpty());
+    }
+
+    void tooBigStaysOnTheRow()
+    {
+        Toolbox t(nullptr);
+        QSignalSpy said(&t, &Toolbox::checked);
+        t.check(u"org.a.Huge"_s);
+        QTRY_COMPARE(said.size(), 1);
+        QVERIFY(!said[0][3].toBool());
+        QTest::qWait(200);
+        QCOMPARE(state(t, u"org.a.Huge"_s, "why"), u"room"_s);
     }
 
     void stops_data()
@@ -191,6 +203,8 @@ private Q_SLOTS:
         const QString p = u"powersave"_s, f = u"performance"_s, was = u"untouched"_s;
         QTest::newRow("automatic, plugged in") << QByteArray("auto") << false << p << u"balance_performance"_s << u"100"_s << u"0"_s;
         QTest::newRow("automatic, battery") << QByteArray("auto") << true << p << u"balance_power"_s << u"100"_s << u"0"_s;
+        QTest::newRow("editing, plugged in") << QByteArray("boost 100 burst") << false << f << f << u"100"_s << u"0"_s;
+        QTest::newRow("editing, battery") << QByteArray("boost 100 burst") << true << p << u"balance_performance"_s << u"100"_s << u"0"_s;
         QTest::newRow("render") << QByteArray("render 100 burst") << false << f << f << u"100"_s << u"0"_s;
         QTest::newRow("limit and steady") << QByteArray("edit 70 steady") << false << p << u"balance_performance"_s << u"70"_s << u"1"_s;
         QTest::newRow("quiet keeps its own ceiling") << QByteArray("quiet 90") << false << p << u"power"_s << u"60"_s << u"0"_s;

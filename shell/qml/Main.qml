@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Window
 import org.kde.layershell as LayerShell
 import BMC.System
+import "catalog.js" as Catalog
 
 // The windows that make up the desktop, from the back to the front.
 Parts {
@@ -26,6 +27,23 @@ Parts {
             Wall { anchors.fill: parent }
             Desktop { anchors.fill: parent; visible: back.index === 0 && Shell.inside }
             onFrameSwapped: if (!root.started) { root.started = true; root.begin() }
+        }
+    }
+
+    // Work that a closed lid must not cut off.
+    readonly property bool recording: Capture.recording || Capture.finishing
+    onRecordingChanged: Care.hold("record", recording ? "Recording the screen" : "")
+    readonly property bool installing: Object.values(Toolbox.jobs).some(j => j.state === "working" || j.state === "removing")
+    onInstallingChanged: Care.hold("install", installing ? "Installing an app" : "")
+    readonly property bool copying: Shell.mover.busy
+    onCopyingChanged: Care.hold("copy", copying ? "Copying files" : "")
+    Connections {
+        target: Care
+        function onClosedAwake() { Shell.lock() }
+        function onTight(id, memory) {
+            const name = Shell.app(id)?.name ?? ""
+            Shell.notify("info", "Memory is nearly full", name ? name + " uses the most of what you’re not looking at, " + Catalog.size(memory) + "." : "Close something you don’t need.",
+                         name ? [{ name: "Close " + name, go: () => Programs.closeAll(id) }] : [])
         }
     }
 

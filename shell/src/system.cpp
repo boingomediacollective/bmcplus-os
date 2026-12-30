@@ -103,7 +103,13 @@ void System::tellPower()
         return;
     QFile f(kPowerFile);
     if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
-        f.write(u"%1 %2 %3\n"_s.arg(m_mode).arg(m_limit).arg(m_burst ? u"burst"_s : u"steady"_s).toLatin1());
+        f.write(u"%1 %2 %3\n"_s.arg(m_boosting && m_mode == "auto"_L1 ? u"boost"_s : m_mode).arg(m_limit).arg(m_burst ? u"burst"_s : u"steady"_s).toLatin1());
+}
+
+void System::setBoosting(bool on)
+{
+    if (std::exchange(m_boosting, on) != on && m_mode == "auto"_L1)
+        tellPower();
 }
 
 void System::setLimit(int percent)
