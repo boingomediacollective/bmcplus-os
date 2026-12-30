@@ -1,8 +1,10 @@
 # The everyday apps on the real system: a pretend camera, a second USB stick to erase, the alarm that wakes the laptop.
 words modules_load=vivid
 wait 55
-click 1085 988
+shot intro
+click 1085 951
 wait 6
+shot desktop
 key meta-s
 wait 2
 type camera
@@ -33,6 +35,9 @@ wait 2
 key ret
 wait 3
 shot disks
+click 847 524
+wait 2
+shot disks-erase
 key meta-s
 wait 2
 type clock
@@ -40,6 +45,9 @@ wait 2
 key ret
 wait 3
 shot clock
+click 895 316
+wait 2
+shot clock-timers
 key meta-s
 wait 2
 type task manager
