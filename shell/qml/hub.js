@@ -296,6 +296,7 @@ const PAGES = [
     { id: "reel", group: "make", name: "Reel Book", icon: "book", file: "HubReel.qml" },
     { id: "scripts", group: "make", name: "Scripts", icon: "script", file: "HubScripts.qml" },
     { id: "places", group: "make", name: "Locations", icon: "place", file: "HubPlaces.qml" },
+    { id: "talk", group: "team", name: "Messages", icon: "message", file: "HubTalk.qml" },
     { id: "people", group: "team", name: "Accounts", icon: "people", file: "HubPeople.qml" },
     { id: "links", group: "team", name: "Services", icon: "globe", file: "HubServices.qml" },
     { id: "data", group: "team", name: "Database", icon: "list", file: "HubTables.qml" }]

@@ -16,6 +16,8 @@ export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 LIBGL
 export BMC_LOCK_SOCKET=$XDG_RUNTIME_DIR/lock.sock BMC_API=http://127.0.0.1:${API_PORT:-8931} BMC_SITE=http://127.0.0.1:${API_PORT:-8931}
 mkdir "$XDG_RUNTIME_DIR/lock"
 "${LOCKD_BIN:-$OUT/build/bmc-lockd}" --socket "$BMC_LOCK_SOCKET" --dir "$XDG_RUNTIME_DIR/lock" & P1=$!
+# PIN=1 skips setup: the laptop already has a PIN, 1234.
+[ "${PIN:-0}" = 1 ] && python3 -c 'import os,socket,time; time.sleep(.3); s=socket.socket(socket.AF_UNIX); s.connect(os.environ["BMC_LOCK_SOCKET"]); s.send(b"{\"do\":\"set\",\"pin\":\"1234\"}\n"); s.recv(999)'
 python3 "$HERE/pretend-bmc.py" "${API_PORT:-8931}" & P2=$!
 trap "kill $P1 $P2" EXIT
 mkdir "$XDG_RUNTIME_DIR/bin"; export PATH=$XDG_RUNTIME_DIR/bin:$PATH

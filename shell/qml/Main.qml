@@ -81,7 +81,7 @@ Parts {
     Timer { interval: 1800000; running: Shell.inside && Pref.spaceWarn; repeat: true; triggeredOnStart: true; onTriggered: Store.room() }
     Connections { target: Store; property bool told: false; function onLow(left) { if (!told) Shell.notify("disk", "Space is running low", left + " left. Settings can clean up.", [{ name: "Make room", go: () => Shell.open("settings", "storage") }]); told = true } }
     Connections { target: Tune; function onDaylight(day) { Shell.look = day ? "light" : "dark" } }
-    Binding { target: Rest; property: "busy"; value: Shell.watching || (Pref.awakeBusy && (root.recording || Care.busy.length > 0)) }
+    Binding { target: Rest; property: "busy"; value: Shell.watching || Shell.calling || (Pref.awakeBusy && (root.recording || Care.busy.length > 0)) }
     Connections {
         target: Rest
         function onDarken() { if (Shell.inside) Screens.off() }
@@ -260,7 +260,7 @@ Parts {
 
     Connections {
         target: Desk
-        function onIdle() { if (!Capture.recording && !Shell.watching) Shell.lock() }
+        function onIdle() { if (!Capture.recording && !Shell.watching && !Shell.calling) Shell.lock() }
         function onAction(name) {
             if (name === "volume-up") Audio.volume = Audio.volume + .05
             else if (name === "volume-down") Audio.volume = Audio.volume - .05
@@ -319,6 +319,7 @@ Parts {
         function onFailed(why) { Shell.notify("info", "USB drive", why) }
     }
     Snipping {}
+    CallOver {}
     Connections {
         target: Net
         property string last

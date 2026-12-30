@@ -4,16 +4,21 @@
 #include <KWayland/Client/connection_thread.h>
 #include <KWayland/Client/fakeinput.h>
 #include <KWayland/Client/registry.h>
+#include <QClipboard>
 #include <QDBusConnection>
+#include <QDateTime>
 #include <QDir>
 #include <QGuiApplication>
+#include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMimeData>
 #include <QScreen>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QtEndian>
 #include <QVideoFrame>
+#include <QUrl>
 #include <QtGui/qscreen_platform.h>
 #include <atomic>
 #include <fcntl.h>
@@ -84,6 +89,17 @@ QList<int> TalkList::search(const QString &words) const
             text += u' ' + f.toMap()[u"name"_s].toString();
         if (std::all_of(want.begin(), want.end(), [&](const QString &w) { return text.contains(w, Qt::CaseInsensitive); }))
             out << i;
+    }
+    return out;
+}
+
+QVariantList TalkList::shared() const
+{
+    QVariantList out;
+    for (qsizetype i = m_all.size() - 1; i >= 0 && out.size() < 500; --i) {
+        const QVariantList files = m_all[i][u"files"_s].toList();
+        for (int n = 0; n < files.size(); ++n)
+            out << QVariantMap{{u"item"_s, m_all[i]}, {u"about"_s, files[n]}, {u"n"_s, n}};
     }
     return out;
 }
@@ -198,6 +214,26 @@ void Talk::sendFiles(const QStringList &paths, const QString &text, const QStrin
     tell(u"say"_s, {{u"text"_s, text}, {u"files"_s, paths}, {u"reply"_s, reply}});
 }
 
+void Talk::copy(const QString &text) { QGuiApplication::clipboard()->setText(text); }
+
+QStringList Talk::pasted() const
+{
+    const QMimeData *m = QGuiApplication::clipboard()->mimeData();
+    QStringList out;
+    if (!m)
+        return out;
+    for (const QUrl &u : m->urls())
+        if (u.isLocalFile())
+            out << u.toLocalFile();
+    if (!out.isEmpty() || m->hasText() || !m->hasImage() || m_who.isEmpty())
+        return out;
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/bmc/talk/"_s + m_who + u"/pasted"_s;
+    const QString file = dir + QDateTime::currentDateTime().toString(u"'/Picture 'yyyy-MM-dd HH.mm.ss.zzz'.png'"_s);
+    if (QDir().mkpath(dir) && qvariant_cast<QImage>(m->imageData()).save(file))
+        out << file;
+    return out;
+}
+
 void Talk::take(const QByteArray &line)
 {
     const QVariantMap v = QJsonDocument::fromJson(line).object().toVariantMap();
@@ -254,14 +290,6 @@ void Talk::take(const QByteArray &line)
     } else if (v.contains(u"call"_s)) {
         const bool was = !m_call.isEmpty();
         m_call = v[u"call"_s].toMap();
-        const QVariantMap me = m_call[u"me"_s].toMap();
-        // My screen is out there now, so a yes that waited for it can go.
-        if (me[u"screen"_s].toBool() && m_screen) {
-            if (std::exchange(m_yes, false))
-                tell(u"help"_s, {{u"say"_s, u"yes"_s}});
-            if (std::exchange(m_offer, false))
-                tell(u"help"_s, {{u"say"_s, u"offer"_s}});
-        }
         if (m_call[u"help"_s].toString() != u"mine")
             letGo();
         if (m_call.isEmpty()) {
@@ -360,6 +388,11 @@ void Talk::show(CastStream *cast, const QString &name, int width, int height, bo
         m_sharing = name;
         tell(u"screen"_s, {{u"node"_s, node}, {u"width"_s, width}, {u"height"_s, height}, {u"whole"_s, whole}});
         tell(u"sound"_s, {{u"on"_s, sound}});
+        // A yes that waited until there was a screen to see.
+        if (std::exchange(m_yes, false))
+            tell(u"help"_s, {{u"say"_s, u"yes"_s}});
+        if (std::exchange(m_offer, false))
+            tell(u"help"_s, {{u"say"_s, u"offer"_s}});
     }, Qt::QueuedConnection);
 }
 
@@ -367,6 +400,8 @@ void Talk::stopShowing()
 {
     m_yes = m_offer = false;
     m_screen = nullptr;
+    if (m_call[u"help"_s].toString() == u"mine")
+        tell(u"help"_s, {{u"say"_s, u"stop"_s}});
     tell(u"noscreen"_s);
     m_sharing.clear();
     if (m_cast) {
