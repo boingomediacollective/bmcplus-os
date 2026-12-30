@@ -642,12 +642,16 @@ class Work:
         self.staged = new["version"]
         return {"got": new["version"]}
 
-    def after_start(self):
-        """Once this copy has proven itself: remembers a version that failed, and brings recovery and the start menu up to date."""
-        d, here, e = self.own(), self.words.get("bmcplus.slot", ""), self.env()
-        failed = e.get("v" + ("b" if here == "a" else "a"))
-        if "bmcplus.fellback" in self.words and failed:
+    def note_failed(self):
+        """After going back by itself: remembers which version didn't start, so it isn't offered as something new."""
+        here = self.words.get("bmcplus.slot", "")
+        failed = "bmcplus.fellback" in self.words and self.env().get("v" + ("b" if here == "a" else "a"))
+        if failed:
             self.hub.write("failed.json", {"version": failed})
+
+    def after_start(self):
+        """Once this copy has proven itself: brings recovery and the start menu up to date."""
+        d, here, e = self.own(), self.words.get("bmcplus.slot", ""), self.env()
         if self.mode != "desk" or e.get("good") != here or e.get("slot") != here:
             return
         with Mounted(d.part(2), "ext4", "ro") as r:
@@ -1115,10 +1119,11 @@ def main():
         s.work = Work(mode, words)
         if mode in ("desk", "stick"):
             def later():
-                time.sleep(300)
                 if not (RUN / "kept").exists():
                     return
                 try:
+                    s.work.note_failed()
+                    time.sleep(300)
                     s.work.after_start()
                 except Exception as e:
                     log(f"after start: {type(e).__name__} at line {e.__traceback__.tb_lineno}")

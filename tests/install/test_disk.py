@@ -83,6 +83,11 @@ class Rules(unittest.TestCase):
             self.assertEqual(any("part2" in c or c[0] == "sfdisk" for c in calls), touched)
             self.assertEqual(["wipe", "part3"] in calls, not touched)
 
+    def test_a_version_that_failed_is_not_offered_as_new(self):
+        for words, want in (({"bmcplus.slot": "a", "bmcplus.fellback": ""}, "0.3.0"), ({"bmcplus.slot": "a"}, None)):
+            w = self.stick(); w.words.update(words); w.env = lambda: {"va": "0.2.0", "vb": "0.3.0"}; w.hub = disk.updates.Hub(self.dir / (want or "none"), {"repo": "a/b", "client_id": "x"})
+            w.note_failed(); self.assertEqual(w.hub.read("failed.json").get("version"), want)
+
     def test_what_is_on_the_usb(self):
         w = self.stick(); del w.saved; self.enterContext(mock.patch.object(disk, "RUN", self.dir)); d = mock.Mock(); d.part = lambda n: n
         for parts, ids, want in (([1], {}, "none"), ([1, 2, 3], {2: {"LABEL": "bmcOS-new"}, 3: {"TYPE": "crypto_LUKS", "LABEL": "bmcOS-usb"}}, "closed"),
