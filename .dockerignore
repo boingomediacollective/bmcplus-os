@@ -2,3 +2,4 @@ out
 .git
 node_modules
 usb-maker
+drive/target

@@ -7,6 +7,8 @@ FocusScope {
     property bool down: tap.pressed
     property real radius: 7
     property bool ringInside: false
+    // Keeps the click to itself. Without it, whatever clickable thing lies behind is pressed too.
+    property bool solid: false
     signal clicked()
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
@@ -19,7 +21,7 @@ FocusScope {
     Keys.onPressed: e => { byKey = true; e.accepted = false }
     onActiveFocusChanged: byKey = activeFocus && (Qt.platform.os !== "") && !tap.pressed && !hover.hovered
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-    TapHandler { id: tap; onTapped: p.clicked() }
+    TapHandler { id: tap; gesturePolicy: p.solid ? TapHandler.ReleaseWithinBounds : TapHandler.DragThreshold; onTapped: p.clicked() }
     Rectangle {
         visible: p.activeFocus && p.byKey
         anchors.fill: parent; anchors.margins: p.ringInside ? 1 : -3

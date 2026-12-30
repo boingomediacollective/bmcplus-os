@@ -1,0 +1,24 @@
+name: Shared drive
+# Tests the shared drive's PC side on real Windows and builds BMC+ Share.
+on:
+  push:
+    paths: ["drive/**", ".github/workflows/drive.yml"]
+permissions:
+  contents: read
+defaults:
+  run: { working-directory: drive }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ndrive/target", key: "win-${{ hashFiles('drive/Cargo.lock') }}" }
+      - name: Build with test doors open
+        run: cargo build --locked -p bmc-share --features pretend
+      - name: Sandbox
+        shell: pwsh
+        run: tests/windows/sandbox.ps1 target/debug/bmc-share.exe
+      - name: Rules of the folder, links and backups
+        run: cargo test --locked -p bmc-drive-core --features pretend

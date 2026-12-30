@@ -5,17 +5,23 @@ RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\n' > /etc/apt/ap
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
     build-essential cmake ninja-build extra-cmake-modules pkg-config \
     qt6-base-dev qt6-declarative-dev qt6-wayland-dev qt6-svg-dev liblayershellqtinterface-dev libkdecorations3-dev \
-    libkf6windowsystem-dev libkf6globalaccel-dev libkf6idletime-dev libkf6coreaddons-dev kwayland-dev libkpipewire-dev qt6-base-private-dev qt6-multimedia-dev \
-    plasma-wayland-protocols libwayland-dev libcrypt-dev libpulse-mainloop-glib0 \
+    libkf6windowsystem-dev libkf6globalaccel-dev libkf6idletime-dev libkf6coreaddons-dev kwayland-dev libpipewire-0.3-dev qt6-base-private-dev qt6-multimedia-dev \
+    plasma-wayland-protocols libflatpak-dev libwayland-dev libcrypt-dev libpulse-mainloop-glib0 \
     python3 python3-numpy python3-pil librsvg2-bin >/dev/null
 
 FROM tools AS build
 COPY branding /src/branding
 RUN python3 /src/branding/build.py /brand
 COPY tests/test_*.cpp /src/tests/
+COPY image/files/usr/lib/bmcplus/power /src/image/files/usr/lib/bmcplus/power
 COPY shell /src/shell
 RUN cmake -S /src/shell -B /b -G Ninja -DCMAKE_INSTALL_PREFIX=/usr && ninja -C /b && \
     QT_QPA_PLATFORM=offscreen ctest --test-dir /b --output-on-failure && DESTDIR=/out ninja -C /b install
+
+# The shared drive's side on the laptop. Exact versions of everything come from Cargo.lock.
+FROM rust:1.100-trixie AS drive
+COPY drive /src/drive
+RUN cd /src/drive && cargo build --release --locked -p bmc-drive && install -D target/release/bmc-drive /out/usr/bin/bmc-drive
 
 FROM ubuntu:26.04 AS packages
 ENV DEBIAN_FRONTEND=noninteractive
@@ -37,6 +43,7 @@ RUN if [ "$BRAVE" = 1 ]; then \
 FROM packages AS system
 COPY image/files/ /
 COPY --from=build /out/usr/ /usr/
+COPY --from=drive /out/usr/ /usr/
 COPY --from=build /brand/ /usr/share/bmcplus/
 ARG BMC_VERSION=0.1.1
 COPY image/setup.sh /tmp/
