@@ -46,6 +46,9 @@ T = dict(
     announcements=[dict(id="n1", title="Two new shows this week", body="Night Shift starts Friday, and The Beginning is back with new episodes.", published=True, banner=True, published_at=at(-20), created_at=at(-21)),
                    dict(id="n2", title="Premiere night", body="Watch it together with us.", published=False, banner=False, published_at=None, created_at=at(-2))],
     daily_views=[dict(day=day(-6 + i), episode_id="e1", views=v) for i, v in enumerate([84, 96, 71, 108, 139, 117, 128])])
+T["os_laptops"] = [dict(dict(id=i, name=n, model=m, kind=k, version="0.2.0", last_seen=at(-h), state=s, message="", ordered_at=None, did=d, did_at=at(-.2)), **x) for i, n, m, k, h, s, d, x in (
+    ("me", "Sam’s laptop", "Gateway GWTN156-11BL", "laptop", 0, "fine", "", {}), ("a", "Alex’s laptop", "Gateway GWTN156-11BL", "laptop", 3, "fine", "", {}),
+    ("u", "Alex’s USB", "bmcOS on a USB", "usb", 30, "lock", "", dict(message="If you found it, please contact support@bmcplus.tv.")), ("o", "Old laptop", "Gateway GWTN156-11BL", "laptop", 50, "erase", "erased", {}))]
 FILES = [dict(name=n, size=int(s * GB), modified=int((NOW.timestamp() - h * 3600) * 1000), locked=False) for n, s, h in (("first-light.mp4", 1.4, 400), ("rooftop.mp4", 1.2, 300), ("awakening.mp4", 5.8, 20), ("whats-up.mp4", .4, 90), ("Trailer cut 2.mp4", .2, 2))]
 TRASH = [dict(name="old-cut.mp4", size=GB, modified=int((NOW.timestamp() - 700 * 3600) * 1000), locked=False)]
 STATS = [dict(episode_id="e1", viewers=23, finished=14, seconds=21000, last_watched=at(-2)), dict(episode_id="e5", viewers=17, finished=15, seconds=9000, last_watched=at(-5)), dict(episode_id="e2", viewers=9, finished=3, seconds=8000, last_watched=at(-9))]
@@ -93,6 +96,7 @@ class Bmc(http.server.BaseHTTPRequestHandler):
                 return self.reply(204, b"")
             if path.endswith("/admin_list_accounts"): return self.reply(200, [{k: v for k, v in p.items() if k != "scope"} for p in PEOPLE])
             if path.endswith("/admin_staff_scopes"): return self.reply(200, [dict(id=p["id"], studio_scope=p["scope"]) for p in PEOPLE if p["scope"]])
+            if "/rpc/os_laptop_" in path: return self.laptop(path.split("os_laptop_")[1], body)
             if path.startswith("/rest/v1/rpc/"):
                 return self.reply(200, dict(admin_watch_stats=STATS, admin_account_stats=[dict(accounts=41, watched_this_week=18)] if STATS else [dict(accounts=2, watched_this_week=0)], watching_now=[dict(user_id="viewer", name="Viewer", avatar=None, since=at(0), email="viewer@example.com"), dict(user_id="jo", name="Jo Rivera", avatar=None, since=at(0), email="jo@example.com")]).get(path.split("/")[-1], []))
             if path.startswith("/rest/v1/"): return self.table(verb, path.split("/")[-1], q, body)
@@ -101,6 +105,17 @@ class Bmc(http.server.BaseHTTPRequestHandler):
             if path.startswith("/storage/v1/"): return self.reply(200, raw if verb == "GET" else {"Key": path})
             if path == "/video/library": return self.library(verb, q, body, raw)
         self.reply(404, {"message": "no such thing"})
+
+    # The rules themselves are tested against the real SQL in tests/lost; this only plays along.
+    def laptop(self, what, q):
+        rows = T["os_laptops"]; l = next((r for r in rows if r["id"] == q["laptop"]), None)
+        if what == "join": return self.reply(204, b"")
+        if what == "erase_ask": return self.reply(200, "ticket")
+        if what == "erase" and q["ticket"] != "ticket": return self.reply(400, {"message": "That took a while. Start again."})
+        if what == "forget": rows.remove(l)
+        l.update(dict(lock=dict(state="lock", did="", message=q.get("new_message", "")), release=dict(state="fine", message=""), erase=dict(state="erase", did=""), rename=dict(name=q.get("new_name", ""))).get(what, {}))
+        if what == "release" and os.environ.get("BMC_LOST_DIR"): open(os.environ["BMC_LOST_DIR"] + "/new", "w").write('{"locked": false, "erasing": false, "message": ""}'); os.replace(os.environ["BMC_LOST_DIR"] + "/new", os.environ["BMC_LOST_DIR"] + "/lost.json")
+        self.reply(204, b"")
 
     def auth(self, query, q):
         if "grant_type=password" in query:

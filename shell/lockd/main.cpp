@@ -4,6 +4,7 @@
 #include "vault.h"
 #include <QCommandLineParser>
 #include <QCoreApplication>
+#include <QFile>
 #include <QJsonDocument>
 #include <QLocalServer>
 #include <QLocalSocket>
@@ -12,6 +13,7 @@
 using namespace Qt::StringLiterals;
 
 namespace {
+QString lostFile;
 constexpr qsizetype kLongest = 4096;
 
 void answer(QLocalSocket *s, QJsonObject o, const Vault &v)
@@ -21,6 +23,12 @@ void answer(QLocalSocket *s, QJsonObject o, const Vault &v)
     s->flush();
     s->disconnectFromServer();
 }
+// A founder locked this laptop as lost. The root service "lost" writes the file, and until it says otherwise no PIN or password works.
+bool lost()
+{
+    QFile f(lostFile);
+    return f.open(QIODevice::ReadOnly) && QJsonDocument::fromJson(f.read(65536)).object()[u"locked"].toBool();
+}
 QJsonObject said(const QString &problem) { return {{u"problem"_s, problem}}; }
 
 void handle(QLocalSocket *s, const QJsonObject &q, Vault &v)
@@ -28,6 +36,8 @@ void handle(QLocalSocket *s, const QJsonObject &q, Vault &v)
     const QString what = q[u"do"].toString(), secret = q[u"secret"].toString(), password = q[u"password"].toString();
     if (what == u"state")
         return answer(s, {}, v);
+    if (lost())
+        return answer(s, said(QCoreApplication::translate("Vault", "A founder locked this laptop. It opens with a BMC+ sign-in.")), v);
     if (what == u"set")
         return answer(s, said(v.set(q[u"old"].toString(), password, q[u"pin"].toString(), q[u"owner"].toString(), q[u"email"].toString())), v);
     if (what == u"password-only")
@@ -64,8 +74,9 @@ int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
     QCommandLineParser p;
-    p.addOptions({{u"socket"_s, u"Listen here instead of on the socket systemd hands over."_s, u"path"_s}, {u"dir"_s, u"Where the lock is kept."_s, u"dir"_s, u"/var/lib/bmcplus/lock"_s}});
+    p.addOptions({{u"socket"_s, u"Listen here instead of on the socket systemd hands over."_s, u"path"_s}, {u"lost"_s, u"Says whether this laptop is lost."_s, u"file"_s, u"/run/bmcplus/lost.json"_s}, {u"dir"_s, u"Where the lock is kept."_s, u"dir"_s, u"/var/lib/bmcplus/lock"_s}});
     p.process(app);
+    lostFile = p.value(u"lost"_s);
     Vault vault(p.value(u"dir"_s));
     QLocalServer server;
     if (p.isSet(u"socket"_s)) {
