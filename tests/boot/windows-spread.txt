@@ -5,7 +5,7 @@ wait 8
 shot desktop
 key ctrl-alt-t
 wait 6
-type P=$(ls -d /run/media/*/PROGRAMS /media/*/PROGRAMS 2>/dev/null | head -1); echo "at $P"; cat /run/bmcplus/space; free -m
+type udisksctl mount -b /dev/disk/by-label/PROGRAMS; P=$(ls -d /run/media/*/PROGRAMS /media/*/PROGRAMS 2>/dev/null | head -1); echo "at $P"; cat /run/bmcplus/space; free -m
 key ret
 wait 3
 type TELL=10.0.2.2:8765 KEEP=0 bash $P/t/spread.sh $P /tmp/out
