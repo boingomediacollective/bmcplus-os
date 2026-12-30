@@ -113,11 +113,21 @@ open_kept() {
 	echo "$1" > /run/bmcplus/space
 }
 
+# After "Erase this laptop" the partition is still there, but nothing in it can be opened any more.
+was_erased() {
+	for dev in /dev/mmcblk*p3 /dev/nvme*p3 /dev/sd?3 /dev/vd?3; do
+		[ -b "$dev" ] && [ "$(blkid -p -o value -s PART_ENTRY_NAME "$dev" 2>/dev/null)" = bmcOS ] &&
+			[ "$(blkid -p -o value -s TYPE "$dev" 2>/dev/null)" != crypto_LUKS ] && return 0
+	done
+	return 1
+}
+
 start_installed() {
 	mkdir -p /run/cryptsetup
 	tries=0
 	until dev=$(find_id "$BMC_DISK"); do
 		tries=$((tries + 1))
+		[ $tries -lt 40 ] || ! was_erased || give_up "This laptop was erased. Turn it off, then install bmcOS from your BMC+ USB, or pick Recovery on the boot screen."
 		[ $tries -lt 150 ] || give_up "Can’t find bmcOS on this laptop’s drive. Start it from your BMC+ USB."
 		sleep 0.2
 	done

@@ -478,7 +478,10 @@ class Work:
         if not more:
             return "none"
         i = blkid(d.part(3))
-        return "closed" if i.get("TYPE") == "crypto_LUKS" and i.get("LABEL") == STICK else "other"
+        if i.get("TYPE") == "crypto_LUKS" and i.get("LABEL") == STICK:
+            return "closed"
+        # A stick that was erased from afar, or whose setup was cut off, still has our second part.
+        return "none" if len(more) <= 2 and not i.get("TYPE") and blkid(d.part(2)).get("LABEL") == STICK_NEW else "other"
 
     def save_here(self, q):
         """Makes the encrypted part on the stick. What an earlier one held is only erased after the typed word."""

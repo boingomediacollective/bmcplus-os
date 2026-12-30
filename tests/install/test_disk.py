@@ -68,6 +68,16 @@ class Rules(unittest.TestCase):
         for w, q in ((self.stick(), ok), (self.stick("closed"), {**ok, "word": "ERASE"})):
             self.assertEqual(w.answer(q), {}); self.assertEqual(len(w.started), 1)
 
+    def test_what_is_on_the_usb(self):
+        w = self.stick(); del w.saved; self.enterContext(mock.patch.object(disk, "RUN", self.dir)); d = mock.Mock(); d.part = lambda n: n
+        for parts, ids, want in (([1], {}, "none"), ([1, 2, 3], {2: {"LABEL": "bmcOS-new"}, 3: {"TYPE": "crypto_LUKS", "LABEL": "bmcOS-usb"}}, "closed"),
+                                 ([1, 2, 3], {2: {"LABEL": "bmcOS-new"}}, "none"), ([1, 2, 3], {2: {"LABEL": "bmcOS-new"}, 3: {"TYPE": "ntfs"}}, "other"),
+                                 ([1, 2], {2: {"TYPE": "exfat", "LABEL": "Shoot"}}, "other"), ([1, 2, 3], {3: {"TYPE": "crypto_LUKS", "LABEL": "mine"}}, "other")):
+            d.parts = lambda: parts
+            with mock.patch.object(disk, "blkid", lambda p: ids.get(p, {})):
+                self.assertEqual(w.saved(d), want)
+        (self.dir / "kept").touch(); self.assertEqual(w.saved(d), "open")
+
     def test_going_back_on_a_usb_ends_at_what_the_usb_maker_wrote(self):
         w = self.stick(); w.about = lambda f: {"version": "0.2.0"}
         self.assertEqual(w.before({"slot": "a", "va": "0.3.0"}), ("a", "0.3.0"))
