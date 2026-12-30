@@ -2,6 +2,7 @@ name: Messages and calls
 # Tests bmc-talk, shares a real screen under the real window manager, and calls from one computer to another over the internet.
 on:
   push:
+    branches: ["claude/project-thread-73drob", "main"]   # not again on every branch that joins this one
     paths: ["talk/**", "shell/src/talk.*", "shell/src/cast.*", "shell/qml/Call*", "tests/screen/kwin*", "tests/screen/friend.py", "tests/screen/talk-tour.sh", ".github/workflows/talk.yml"]
   workflow_dispatch:
 permissions: { contents: write, actions: read }
@@ -57,5 +58,5 @@ jobs:
       - run: docker run -d --name dev --network host -v "$PWD:/src" dev sleep infinity; docker exec -w /src/talk dev cargo build -q --locked --release --features pretend
       - name: Type the code, write and call
         run: |
-          for i in $(seq 120); do gh run download "$GITHUB_RUN_ID" -n code -D talk/there 2>/dev/null && break; sleep 5; done
+          for i in $(seq 240); do gh run download "$GITHUB_RUN_ID" -n code -D talk/there 2>/dev/null && break; sleep 5; done
           docker exec -w /src/talk -e LATER=240 -e BMC_TALK=target/release/bmc-talk dev python3 tests/far.py other "$(cat talk/there/code.txt)"
