@@ -32,6 +32,7 @@
 | Someone with a founder's open laptop | Erasing and unlocking need the BMC+ password again |
 | Someone on the internet | A laptop only answers to its own key; founders are checked by `is_admin()`; keys are stored as fingerprints |
 | Someone on the same Wi-Fi | HTTPS with the certificate checked, no redirects, one fixed address |
+| A full drive, a program that hangs, or a power cut | The lock and the erase go on without what failed; the service always starts again |
 | An app on the laptop | The service, its key and its files belong to root; the desktop can only ask it to check in |
 | Someone who takes over a founder's BMC+ account, with its password | Can erase both laptops. Backups on the shared drive are the answer to that |
 

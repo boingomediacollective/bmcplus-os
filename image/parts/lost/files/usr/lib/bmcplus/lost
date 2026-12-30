@@ -47,6 +47,14 @@ def load(path):
         return {}
 
 
+def run(*cmd, seconds):
+    """A helper program. When it fails or hangs, the work goes on without it."""
+    try:
+        subprocess.run(cmd, timeout=seconds, capture_output=True, check=False)
+    except (OSError, subprocess.SubprocessError) as e:
+        log(f"{cmd[0]}: {type(e).__name__}")
+
+
 # ---- the encrypted partition
 
 class Space:
@@ -155,6 +163,13 @@ class Lost:
     def show(self):
         save(self.run / "lost.json", {"locked": self.order["state"] != "fine", "erasing": self.order["state"] == "erase", "message": self.order["message"]}, 0o644)
 
+    def keep(self):
+        """For the next start. A full drive must not stop a lock or an erase; BMC+ gives the same order again."""
+        try:
+            save(self.home / "order.json", self.order)
+        except OSError as e:
+            log(f"order.json: {e.strerror}")
+
     # -- the desktop's questions
 
     def answer(self, q):
@@ -205,8 +220,8 @@ class Lost:
         if a["no"] > self.order["no"]:
             self.said = None
             self.order = {"state": a["state"], "no": a["no"], "message": a["message"][:200]}
-            save(self.home / "order.json", self.order)
             self.show()
+            self.keep()
         return self.obey()
 
     def obey(self):
@@ -225,7 +240,7 @@ class Lost:
         return SLOW
 
     def lock_screens(self):
-        subprocess.run(["loginctl", "lock-sessions"], timeout=10, capture_output=True, check=False)
+        run("loginctl", "lock-sessions", seconds=10)
 
     def erase(self):
         dev = self.space.dev
@@ -239,10 +254,10 @@ class Lost:
                 return
         size = size or self.order["size"]
         self.order["size"] = size
-        save(self.home / "order.json", self.order)   # carries on from here if the power goes, also without internet
+        self.keep()                                  # carries on from here if the power goes, also without internet
         self.tell("erasing")
         self.libc.mlockall(3)                        # nothing this program needs may still be on the drive
-        subprocess.run(["cryptsetup", "erase", "--batch-mode", dev], timeout=60, capture_output=True, check=False)
+        run("cryptsetup", "erase", "--batch-mode", dev, seconds=60)
         try:
             gone = scrub(dev, size)
         except OSError as e:

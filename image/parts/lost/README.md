@@ -12,4 +12,4 @@ A founder does this from the Laptops page in BMC Hub. `docs/superpowers/specs/20
 It only runs when bmcOS is installed, or on a USB that saves. Tests need root and postgresql:
 
     python3 -B -m pytest tests/lost
-    tests/lost/vm.py        # a virtual laptop with an encrypted drive, locked and then really erased
+    tests/lost/vm.py WORK nvme|usb|cut        # a virtual laptop with an encrypted drive, locked and then really erased. Each takes a few minutes; they can run side by side once the first has built its image

@@ -198,3 +198,31 @@ def test_finds_the_encrypted_partition_under_a_folder(tmp_path):
     (dm / "dm/uuid").write_text("LVM-abc\n")
     with pytest.raises(LookupError):
         lost.Space(tmp_path, tmp_path)
+
+
+@pytest.mark.parametrize("state, last", [("lock", "loginctl lock-sessions"), ("erase", "off")])
+def test_a_full_drive_stops_neither_a_lock_nor_an_erase(site, made, monkeypatch, state, last):
+    l = made()
+    real = lost.save
+
+    def full(path, *a):
+        if path.parent == l.home:
+            raise OSError(28, "No space left on device")
+        real(path, *a)
+    monkeypatch.setattr(lost, "save", full)
+    say(site, l, state)
+    l.look()
+    assert seen(l)["locked"] and l.calls[-1] == last
+    if state == "erase":
+        assert not l.part.read_bytes().startswith(b"LUKS")
+
+
+def test_programs_that_hang_do_not_stop_an_erase(site, made, monkeypatch):
+    l = made()
+
+    def hang(cmd, **_):
+        raise lost.subprocess.TimeoutExpired(cmd, 1)
+    monkeypatch.setattr(lost.subprocess, "run", hang)
+    say(site, l, "erase")
+    l.look()
+    assert l.calls[-1] == "off" and not l.part.read_bytes().startswith(b"LUKS")

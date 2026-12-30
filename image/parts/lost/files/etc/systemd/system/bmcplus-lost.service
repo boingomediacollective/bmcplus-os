@@ -2,6 +2,8 @@
 Description=Lock or erase this laptop when a founder says it is lost
 After=systemd-tmpfiles-setup.service systemd-logind.service
 Before=bmcplus-session.service
+# It never gives up, whatever goes wrong.
+StartLimitIntervalSec=0
 [Service]
 Type=notify
 NotifyAccess=main
