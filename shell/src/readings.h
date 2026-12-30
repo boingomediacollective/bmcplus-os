@@ -19,6 +19,9 @@ public:
     double memoryTotalGb() const;
     double memoryUsedGb() const;
     std::optional<Battery> battery() const;
+    double speedGhz() const;                   // the fastest core right now, or 0 when the laptop doesn't say
+    double topSpeedGhz() const;
+    int heat() const;                          // processor temperature in Celsius, or 0
 
     QString laptop() const;
     QString processorName() const;

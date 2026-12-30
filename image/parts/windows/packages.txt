@@ -22,3 +22,9 @@ libgssapi-krb5-2
 ocl-icd-libopencl1
 fonts-liberation
 libva-drm2
+libegl1
+libpcsclite1
+libv4l-0t64
+gstreamer1.0-plugins-base
+gstreamer1.0-plugins-good
+gstreamer1.0-libav

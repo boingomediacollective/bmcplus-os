@@ -43,11 +43,22 @@ key meta-print
 wait 4
 shot after-screenshot
 key meta-alt-r
-wait 8
+wait 3
+shot snip-video
+drag 500 350 1300 800
+wait 1
+shot snip-area
+key ret
+wait 9
 shot recording
 key meta-alt-r
-wait 6
+wait 7
 shot recorded
+click 1755 142
+wait 6
+shot recording-plays
+key alt-f4
+wait 1
 key meta-shift-s
 wait 3
 shot part

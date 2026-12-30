@@ -85,6 +85,12 @@ void Desk::blur(QWindow *window, qreal x, qreal y, qreal w, qreal h, qreal radiu
     KWindowEffects::enableBlurBehind(window, true, QRegion(path.toFillPolygon().toPolygon()));
 }
 
+void Desk::reach(QWindow *window, const QRectF &part)
+{
+    if (window)
+        window->setMask(QRegion(part.toAlignedRect()));
+}
+
 void Desk::windowIcon(QWindow *window, const QString &file)
 {
     if (window)
@@ -191,6 +197,16 @@ void Desk::titleBars(const QString &look)
         return;
     QSettings s(QSettings::IniFormat, QSettings::UserScope, u"BMC"_s, u"titlebar"_s);
     s.setValue(u"look"_s, look);
+    s.sync();
+    QDBusConnection::sessionBus().asyncCall(kwinCall(u"/KWin"_s, u"org.kde.KWin"_s, u"reconfigure"_s));
+}
+
+void Desk::windowMotion(double pace)
+{
+    if (preview())
+        return;
+    QSettings s(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/kdeglobals"_s, QSettings::IniFormat);
+    s.setValue(u"KDE/AnimationDurationFactor"_s, QString::number(pace));
     s.sync();
     QDBusConnection::sessionBus().asyncCall(kwinCall(u"/KWin"_s, u"org.kde.KWin"_s, u"reconfigure"_s));
 }

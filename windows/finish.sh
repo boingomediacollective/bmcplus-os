@@ -16,6 +16,18 @@ reg 'HKCU\Control Panel\Desktop' /v FontSmoothing /t REG_SZ /d 2
 reg 'HKCU\Control Panel\Desktop' /v FontSmoothingType /t REG_DWORD /d 2
 reg 'HKCU\Control Panel\Desktop' /v FontSmoothingOrientation /t REG_DWORD /d 1
 reg 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' /v AppsUseLightTheme /t REG_DWORD /d 0
+# Wine only takes .NET and web page support from a folder on a drive with a letter. A program's box has no drive for
+# bmcOS itself, so both are linked into C: and pointed to.
+mono=$(echo $W/share/wine/mono/wine-mono-*)
+runuser -u founder -- mkdir -p $FRESH/drive_c/windows/mono
+ln -sfn "$mono" $FRESH/drive_c/windows/mono/mono-2.0
+reg 'HKCU\Software\Wine\Mono' /v RuntimePath /t REG_SZ /d 'C:\windows\mono\mono-2.0'
+for at in $W/share/wine/gecko/wine-gecko-*; do
+	[ -d "$at" ] || continue
+	n=$(basename "$at"); v=${n#wine-gecko-}; v=${v%%-*}; bits=64; [ "${n%x86}" = "$n" ] || bits=32
+	ln -sfn "$at" "$FRESH/drive_c/windows/$n"
+	reg "HKLM\\Software\\Wine\\MSHTML\\$v" /v GeckoPath /t REG_SZ /d "C:\\windows\\$n" /reg:$bits
+done
 run wine wineboot -s >/dev/null || true
 run wineserver -w
 [ -e $FRESH/system.reg ] && [ -e $FRESH/user.reg ]

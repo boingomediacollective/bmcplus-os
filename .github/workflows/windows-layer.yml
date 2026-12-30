@@ -27,7 +27,9 @@ jobs:
           gh release view windows-layer >/dev/null 2>&1 || gh release create windows-layer --draft --title "Windows layer" --notes "What bmcOS uses to open Windows programs. Not a version of bmcOS."
           gh release upload windows-layer windows/out/* --clobber
       - name: Open real Windows programs with it
-        run: tests/windows/run.sh "windows/out/windows-layer-$(windows/id).tar.zst" shots
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # GitHub's Ubuntu stops bubblewrap inside docker
+          tests/windows/run.sh "windows/out/windows-layer-$(windows/id).tar.zst" shots
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: windows-pictures, path: shots }

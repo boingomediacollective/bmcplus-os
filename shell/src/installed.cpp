@@ -64,10 +64,16 @@ QString findIcon(const QString &name, const QString &share)
 
 QString Installed::dockName(const QString &window) { return kPlaces.value(window.toLower()); }
 
+QString Installed::flatpakFolder()
+{
+    const QString own = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/flatpak"_s;
+    return qEnvironmentVariable("FLATPAK_USER_DIR", own);
+}
+
 QStringList Installed::folders()
 {
     const QString share = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
-    return {share + u"/applications"_s, share + u"/flatpak/exports/share/applications"_s};
+    return {share + u"/applications"_s, flatpakFolder() + u"/exports/share/applications"_s};
 }
 
 QStringList Installed::words(const QString &exec)
