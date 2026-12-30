@@ -1,6 +1,6 @@
 # BMC+ Toolbox with the real app store: install, open, share the processor, run low on memory, check games. Wants 8192 MB of memory.
 wait 55
-click 1085 988
+click 1049 953
 wait 6
 click 848 1032
 wait 3
@@ -37,6 +37,8 @@ shot search
 key ret
 wait 15
 shot localsend
+key esc
+wait 1
 key meta-s
 wait 2
 type brave
@@ -65,18 +67,22 @@ key ret
 wait 4
 shot weights
 wait 60
-type clear; head -c 6400M /dev/urandom | tail -c 6400M | sleep 45; free -m; grep . */cgroup.freeze */memory.current
+type clear; (head -c 4500M /dev/zero | tail -c 4500M | sleep 75) &
 key ret
-wait 40
+wait 45
 shot low
+type clear; free -m; grep . */cgroup.freeze */memory.current
+key ret
+wait 3
+shot paused
 wait 25
 shot low-words
 key meta-s
 wait 2
-type localsend
+type brave
 wait 2
 key ret
-wait 3
+wait 5
 shot awake-again
 key meta-s
 wait 2
@@ -105,7 +111,7 @@ move 1100 700
 scroll 25
 wait 1
 shot get-end
-click 1391 858
+click 1391 843
 wait 8
 shot games
 move 1100 700

@@ -190,7 +190,7 @@ void tidy(FlatpakInstallation *in)
 int main(int argc, char **argv)
 {
     const QString what = argc > 1 ? QString::fromUtf8(argv[1]) : QString(), id = argc > 2 ? QString::fromUtf8(argv[2]) : QString();
-    static const QRegularExpression name(u"^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+){2,}$"_s);
+    static const QRegularExpression name(u"^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+){2,}\\z"_s);
     const bool one = what == "size"_L1 || what == "install"_L1 || what == "remove"_L1;
     if ((one && (!name.match(id).hasMatch() || id.size() > 255)) || !(one || what == "list"_L1 || what == "update"_L1)) {
         say({{u"event"_s, u"failed"_s}, {u"why"_s, u"other"_s}, {u"text"_s, u"Not a name of an app."_s}});

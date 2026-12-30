@@ -17,9 +17,9 @@ Column {
             Item {
                 required property var modelData
                 required property int index
-                width: (rows.width - 32 * (g.cols - 1)) / g.cols; height: 64
+                width: (rows.width - 32 * (g.cols - 1)) / g.cols; height: row.height
                 Rectangle { visible: parent.index >= g.cols; width: parent.width; height: 1; color: Theme.fill2 }
-                ToolboxRow { app: parent.modelData; width: parent.width }
+                ToolboxRow { id: row; app: parent.modelData; width: parent.width }
             }
         }
     }
