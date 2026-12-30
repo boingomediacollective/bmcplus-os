@@ -58,4 +58,4 @@ jobs:
       - name: Type the code, write and call
         run: |
           for i in $(seq 120); do gh run download "$GITHUB_RUN_ID" -n code -D talk/there 2>/dev/null && break; sleep 5; done
-          docker exec -w /src/talk -e BMC_TALK=target/release/bmc-talk dev python3 tests/far.py other "$(cat talk/there/code.txt)"
+          docker exec -w /src/talk -e LATER=240 -e BMC_TALK=target/release/bmc-talk dev python3 tests/far.py other "$(cat talk/there/code.txt)"

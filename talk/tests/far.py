@@ -18,7 +18,7 @@ try:
         rig.until(lambda: me.heard("over"), 90)
         say("over", me.heard("over"))
     else:
-        time.sleep(3); me.do("link", code=sys.argv[2])
+        time.sleep(int(os.environ.get("LATER", 3))); me.do("link", code=sys.argv[2])
         rig.until(lambda: me.friend and me.friend["on"], 90, f"couldn't join {me.heard('linking')}"); say("joined", me.friend)
         me.do("say", text="Hello from the other side"); rig.until(lambda: "Got it" in me.texts(), 30)
         me.do("ring", video=True); rig.until(lambda: me.call and me.call["stage"] == "talking", 45)

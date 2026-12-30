@@ -282,7 +282,7 @@ void Talk::take(const QByteArray &line)
     } else if (v.contains(u"friend"_s)) {
         m_falls = 0;
         m_friend = v[u"friend"_s].toMap();
-        if (!m_friend[u"on"_s].toBool() && m_typing) {
+        if (!m_friend.value(u"on"_s).toBool() && m_typing) {
             m_typing = false;
             Q_EMIT typingChanged();
         }
@@ -290,7 +290,7 @@ void Talk::take(const QByteArray &line)
     } else if (v.contains(u"call"_s)) {
         const bool was = !m_call.isEmpty();
         m_call = v[u"call"_s].toMap();
-        if (m_call[u"help"_s].toString() != u"mine")
+        if (m_call.value(u"help"_s).toString() != u"mine") // value(): [] would put it in, and an empty call must stay empty
             letGo();
         if (m_call.isEmpty()) {
             m_cast.reset();
@@ -397,7 +397,7 @@ void Talk::stopShowing()
 {
     m_yes = m_offer = false;
     m_screen = nullptr;
-    if (m_call[u"help"_s].toString() == u"mine")
+    if (m_call.value(u"help"_s).toString() == u"mine")
         tell(u"help"_s, {{u"say"_s, u"stop"_s}});
     tell(u"noscreen"_s);
     m_sharing.clear();
@@ -413,7 +413,7 @@ void Talk::stopShowing()
 
 void Talk::letIn()
 {
-    if (m_screen && m_call[u"me"_s].toMap()[u"screen"_s].toBool()) {
+    if (m_screen && m_call.value(u"me"_s).toMap().value(u"screen"_s).toBool()) {
         tell(u"help"_s, {{u"say"_s, u"yes"_s}});
         return;
     }
@@ -423,7 +423,7 @@ void Talk::letIn()
 
 void Talk::offer()
 {
-    if (m_screen && m_call[u"me"_s].toMap()[u"screen"_s].toBool()) {
+    if (m_screen && m_call.value(u"me"_s).toMap().value(u"screen"_s).toBool()) {
         tell(u"help"_s, {{u"say"_s, u"offer"_s}});
         return;
     }
@@ -450,7 +450,7 @@ void Talk::connectInput()
 void Talk::press(const QVariantMap &input)
 {
     // bmc-talk lets nothing through without a yes; this is the second lock on the same door.
-    if (m_call[u"help"_s].toString() != u"mine" || !m_screen || !m_hand)
+    if (m_call.value(u"help"_s).toString() != u"mine" || !m_screen || !m_hand)
         return;
     const auto two = [&](const QString &k) { const QVariantList l = input[k].toList(); return std::pair{l.value(0), l.value(1)}; };
     if (input.contains(u"move"_s)) {
@@ -493,7 +493,7 @@ void Talk::letGo()
 
 void Talk::locked(bool on)
 {
-    if (on && (m_cast || m_call[u"help"_s].toString() != QString())) {
+    if (on && (m_cast || m_call.value(u"help"_s).toString() != QString())) {
         tell(u"help"_s, {{u"say"_s, u"stop"_s}});
         stopShowing();
     }
