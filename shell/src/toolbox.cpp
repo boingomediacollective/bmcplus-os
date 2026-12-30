@@ -252,7 +252,7 @@ void Toolbox::setSearch(const QString &text)
 
 QVariantList Toolbox::readFound(const QByteArray &answer)
 {
-    static const QRegularExpression name(u"^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+){2,}$"_s);
+    static const QRegularExpression name(u"^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+){2,}\\z"_s);
     QVariantList out;
     const QJsonArray hits = QJsonDocument::fromJson(answer).object().value("hits"_L1).toArray();
     for (const QJsonValue &v : hits) {
