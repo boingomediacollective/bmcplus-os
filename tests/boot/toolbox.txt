@@ -38,11 +38,12 @@ wait 2
 type localsend
 wait 2
 shot search
-key ret
-wait 15
-shot localsend
 key esc
 wait 1
+click 68 110
+click 68 110
+wait 15
+shot localsend
 key meta-s
 wait 2
 type brave
@@ -64,6 +65,15 @@ shot mixer-raised
 click 548 401
 wait 2
 shot motion
+click 548 437
+wait 3
+shot startup
+click 548 473
+wait 5
+shot clean
+click 1370 500
+wait 12
+shot cleaned
 key ctrl-alt-t
 wait 4
 type clear; cd /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice; grep . */cpu.weight; cat /run/bmcplus/power-mode; systemctl --failed --no-pager; ls -l /sys/class/power_supply

@@ -2,11 +2,12 @@ import QtQuick
 import BMC.System
 Column {
     id: p
-    readonly property var resets: ["deskFiles", "deskTrash", "deskIcon", "widgets", "widgetSize", "widgetLock", "widgetGrid", "weekMonday"]
+    readonly property var resets: ["deskFiles", "deskTrash", "deskApps", "deskIcon", "widgets", "widgetSize", "widgetLock", "widgetGrid", "weekMonday"]
     function wasReset() { Shell.spots = ({}) }
     Card { title: "Desktop"
         OptSwitch { title: "Show files on the desktop"; info: "They stay in the Desktop folder either way."; key: "deskFiles" }
         OptSwitch { title: "Show the trash"; key: "deskTrash" }
+        OptSwitch { title: "Put new apps on the desktop"; info: "Each app you install gets a shortcut."; find: "icon shortcut"; key: "deskApps" }
         OptSlide { title: "Icon size"; key: "deskIcon"; from: 80; to: 150; step: 10 }
     }
     Card { title: "Widgets"

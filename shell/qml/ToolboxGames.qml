@@ -38,7 +38,7 @@ Column {
             required property int index
             width: g.width; height: row.height
             Rectangle { visible: parent.index > 0; width: parent.width; height: 1; color: Theme.fill2 }
-            ToolboxRow { id: row; app: parent.modelData; width: parent.width }
+            ToolboxRow { id: row; app: parent.modelData; width: parent.width; onOffer: at => g.box.offer(openId, row, at) }
         }
     }
 

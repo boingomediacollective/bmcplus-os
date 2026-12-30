@@ -58,7 +58,7 @@ Item {
             one?.kind === "picture" && Shell.useWall ? { name: "Set as background", icon: "picture", go: () => Shell.useWall(one.path) } : null, { line: true },
             { name: "Cut", go: () => b.hold(picked, true) }, { name: "Copy", go: () => b.hold(picked, false) }, { name: "Duplicate", go: () => b.duplicate(picked) }, { line: true },
             one?.kind !== "zip" ? { name: "Make a ZIP", icon: "zip", go: () => b.pack(picked, "") } : null, one ? { name: "Rename", go: () => editing = one.name } : null,
-            { name: "Keep in the dock", icon: "dock", go: () => Shell.pin(picked) }, { name: "Get info", icon: "info", go: () => facts.show(picked) }, { line: true }, { name: "Move to Trash", icon: "trash", go: () => Shell.bin(picked) }]
+            one?.kind === "app" && Shell.docked.includes(Files.appAt(one.path)) ? null : { name: one?.kind === "app" ? "Add to dock" : "Keep in the dock", icon: "dock", go: () => Shell.pin(picked) }, { name: "Get info", icon: "info", go: () => facts.show(picked) }, { line: true }, { name: "Move to Trash", icon: "trash", go: () => Shell.bin(picked) }]
     }
     Keys.onPressed: e => {
         if (editing) return
@@ -208,7 +208,7 @@ Item {
             readonly property bool on: d.picked.includes(modelData.path)
             readonly property var spot: d.cells[modelData.name] ?? [0, 0]
             x: d.edge + spot[0] * d.cw; y: 70 + spot[1] * d.ch; width: 96; height: 100; scale: d.k; transformOrigin: Item.TopLeft
-            Accessible.role: Accessible.ListItem; Accessible.name: modelData.name
+            Accessible.role: Accessible.ListItem; Accessible.name: Shell.shown(modelData.name)
             Rectangle { anchors.fill: parent; radius: 10; color: it.on ? Qt.rgba(.13, .41, .92, .45) : hov.hovered ? Qt.rgba(1, 1, 1, .1) : "transparent" }
             HoverHandler { id: hov; onHoveredChanged: if (hovered) d.hot = it.modelData.name; else if (d.hot === it.modelData.name) d.hot = "" }
             Spot { enabled: it.modelData.folder && !it.on; to: it.modelData.path }
@@ -220,7 +220,7 @@ Item {
             T {
                 visible: d.editing !== it.modelData.name
                 anchors { top: parent.top; topMargin: 64; left: parent.left; right: parent.right; margins: 4 }
-                text: it.modelData.name; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                text: Shell.shown(it.modelData.name); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                 color: Shell.wall === "ice" ? "#0a1c3a" : "white"; style: Shell.wall === "own" || Shell.wall === "plain" ? Text.Outline : Text.Normal; styleColor: "#80000000"; font.pixelSize: 13
             }
             Rectangle {
@@ -229,7 +229,7 @@ Item {
                 TextInput {
                     anchors { fill: parent; margins: 5 } color: Theme.ink; font.family: "Geist"; font.pixelSize: 13; clip: true; selectByMouse: true
                     Accessible.name: "New name"
-                    function begin() { if (!visible) return; text = it.modelData.name; forceActiveFocus(); const dot = text.lastIndexOf("."); dot > 0 && !it.modelData.folder ? select(0, dot) : selectAll() }
+                    function begin() { if (!visible) return; text = Shell.shown(it.modelData.name); forceActiveFocus(); const dot = it.modelData.kind === "app" ? 0 : text.lastIndexOf("."); dot > 0 && !it.modelData.folder ? select(0, dot) : selectAll() }
                     onVisibleChanged: begin()
                     Component.onCompleted: begin()
                     onEditingFinished: {
@@ -237,7 +237,7 @@ Item {
                         d.editing = ""
                         const s = d.cells[it.modelData.name], problem = b.rename(it.modelData.path, text)
                         if (problem) Shell.notify("info", "That name didn’t work", problem)
-                        else { const n = Object.assign({}, d.spots); delete n[it.modelData.name]; n[text.trim()] = s; d.spots = n; Desk.save("deskSpots", JSON.stringify(n)) }
+                        else { const n = Object.assign({}, d.spots); delete n[it.modelData.name]; n[text.trim() + (it.modelData.kind === "app" && !text.trim().endsWith(".shortcut") ? ".shortcut" : "")] = s; d.spots = n; Desk.save("deskSpots", JSON.stringify(n)) }
                         d.forceActiveFocus()
                     }
                     Keys.onEscapePressed: { d.editing = ""; d.forceActiveFocus() }

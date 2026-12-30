@@ -239,6 +239,41 @@ private Q_SLOTS:
         QVERIFY(f.putBack(u"deep"_s));
         QVERIFY(QFile::exists(home + u"/Videos/cut/deep/b.mov"_s));
     }
+    void shortcutsStandForApps()
+    {
+        QTemporaryDir t;
+        const QString desk = t.filePath(u"Desktop"_s);
+        Files f(nullptr, desk, t.filePath(u"Trash"_s));
+        QVERIFY(f.putApp(u"org.x.App"_s, u"AC/DC .NET"_s));
+        QVERIFY(!f.putApp(u"org.x.App"_s, u"Again"_s));      // one is enough
+        QVERIFY(f.putApp(u"org.y.App"_s, u"AC/DC .NET"_s));  // two apps may share a name
+        QVERIFY(f.putApp(u"hidden"_s, u"..."_s));
+        QCOMPARE(f.items().size(), 3);
+        const QString first = desk + u"/AC DC .NET.shortcut"_s;
+        QCOMPARE(f.appAt(first), u"org.x.App"_s);
+        QCOMPARE(f.kindAt(first), u"app"_s);
+        QCOMPARE(f.appAt(desk + u"/AC DC .NET 2.shortcut"_s), u"org.y.App"_s);
+
+        // A new name keeps it a shortcut, and a folder on the desktop still counts as the desktop.
+        Browser b(nullptr, t.path());
+        QVERIFY(b.rename(first, u"Loud"_s).isEmpty());
+        QCOMPARE(f.appAt(desk + u"/Loud.shortcut"_s), u"org.x.App"_s);
+        QVERIFY(QDir(desk).mkdir(u"Work"_s));
+        QVERIFY(QFile::rename(desk + u"/Loud.shortcut"_s, desk + u"/Work/Loud.shortcut"_s));
+        QVERIFY(f.shortcuts().contains(u"org.x.App"_s));
+        f.takeApp(u"org.x.App"_s);
+        QVERIFY(!QFile::exists(desk + u"/Work/Loud.shortcut"_s));
+        QCOMPARE(f.shortcuts().size(), 2);
+
+        // Anything else inside is not an app, and a line break can't smuggle a second one in.
+        QFile odd(desk + u"/odd.shortcut"_s);
+        QVERIFY(odd.open(QIODevice::WriteOnly));
+        odd.write("[Desktop Entry]\nExec=rm -rf /\n");
+        odd.close();
+        QVERIFY(f.appAt(odd.fileName()).isEmpty());
+        QVERIFY(!f.putApp(u"a\nb"_s, u"Two"_s));
+        QVERIFY(f.appAt(desk + u"/missing.shortcut"_s).isEmpty());
+    }
     void everyGlyphExists()
     {
         // Names used in the QML files, so a typo can't leave an empty square.

@@ -12,14 +12,14 @@ Glass {
     Keys.onEscapePressed: shown = false
     MouseArea { anchors.fill: parent }
     readonly property string kind: paths.length === 1 ? Files.kindAt(paths[0]) : ""
-    readonly property var words: ({ folder: "Folder", picture: "Picture", video: "Video", sound: "Sound", text: "Text", pdf: "PDF", zip: "ZIP or archive", program: "Windows program", other: "File" })
+    readonly property var words: ({ folder: "Folder", picture: "Picture", video: "Video", sound: "Sound", text: "Text", pdf: "PDF", zip: "ZIP or archive", program: "Windows program", app: "App shortcut", other: "File" })
     Column {
         id: c
         x: 22; y: 22; width: parent.width - 44; spacing: 9
         Item {
             width: parent.width; height: 60
             FileFace { visible: f.paths.length === 1; kind: f.kind; path: f.paths[0] ?? ""; name: f.paths[0]?.split("/").pop() ?? ""; size: 54 }
-            T { x: f.paths.length === 1 ? 70 : 0; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; text: f.paths.length === 1 ? f.paths[0].split("/").pop() : f.paths.length + " items"; font.pixelSize: 17; font.weight: Font.DemiBold; elide: Text.ElideMiddle }
+            T { x: f.paths.length === 1 ? 70 : 0; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; text: f.paths.length === 1 ? Shell.shown(f.paths[0].split("/").pop()) : f.paths.length + " items"; font.pixelSize: 17; font.weight: Font.DemiBold; elide: Text.ElideMiddle }
         }
         Repeater {
             model: [["Kind", f.paths.length === 1 ? f.words[f.kind] ?? "File" : ""], ["Size", f.about ? f.about.size : "Counting…"], ["Inside", f.about && (f.about.folders || f.about.files > 1) ? f.about.files + " files, " + f.about.folders + " folders" : ""],
