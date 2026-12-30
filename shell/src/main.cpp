@@ -14,6 +14,7 @@
 #include "machine.h"
 #include "mixer.h"
 #include "network.h"
+#include "playing.h"
 #include "posts.h"
 #include "prefs.h"
 #include "printers.h"
@@ -71,6 +72,7 @@ int main(int argc, char **argv)
     Audio audio;
     Desk desk(greeting);
     Files files;
+    Prefs prefs(greeting);
     Programs programs;
     if (!greeting)
         programs.connectWindows();
@@ -80,6 +82,7 @@ int main(int argc, char **argv)
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Audio", &audio);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Desk", &desk);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Files", &files);
+    qmlRegisterSingletonInstance("BMC.System", 1, 0, "Pref", &prefs);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Programs", &programs);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Capture", &capture);
     // Parts the lock screen has no use for stay out of it. New parts register here too.
@@ -101,6 +104,7 @@ int main(int argc, char **argv)
     std::optional<Printers> printers;
     std::optional<Machine> machine;
     std::optional<Posts> posts;
+    std::optional<Playing> playing;
     if (!greeting) {
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Net", &network.emplace());
@@ -119,6 +123,7 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Printers", &printers.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Machine", &machine.emplace(&prefs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Posts", &posts.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Playing", &playing.emplace());
     }
     qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");
     qmlRegisterType<Relay>("BMC.System", 1, 0, "Relay");

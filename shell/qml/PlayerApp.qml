@@ -18,9 +18,13 @@ FocusScope {
     function time(ms) { const s = Math.floor(ms / 1000), m = Math.floor(s / 60), h = Math.floor(m / 60); return (h ? h + ":" + ("0" + m % 60).slice(-2) : m) + ":" + ("0" + s % 60).slice(-2) }
     function big() { const w = Window.window; w.visibility === Window.FullScreen ? w.showNormal() : w.showFullScreen() }
     readonly property bool wide: Window.window?.visibility === Window.FullScreen
-    onGoingChanged: Shell.watching = going && video
+    onGoingChanged: { Shell.watching = going && video; tell() }
     onVideoChanged: Shell.watching = going && video
-    Component.onDestruction: Shell.watching = false
+    function tell() { Playing.ours(path && !play.error ? title.replace(/\.[^.]+$/, "") : "", going, others.length > 1) }
+    onTitleChanged: tell()
+    onOthersChanged: tell()
+    Connections { target: Playing; function onAsked(what) { what === "Next" ? v.step(1) : what === "Previous" ? v.step(-1) : v.toggle() } }
+    Component.onDestruction: { Shell.watching = false; Playing.ours("", false, false) }
     Keys.onSpacePressed: if (path) toggle()
     Keys.onLeftPressed: play.position = Math.max(0, play.position - 5000)
     Keys.onRightPressed: play.position = Math.min(play.duration, play.position + 5000)

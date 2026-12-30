@@ -34,6 +34,7 @@ class System : public QObject {
     Q_PROPERTY(double brightness READ brightness WRITE setBrightness NOTIFY brightnessChanged)
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(bool fromUsb READ fromUsb CONSTANT)
+    Q_PROPERTY(bool keeps READ keeps CONSTANT)          // what is saved is still there after a restart
 public:
     // The lock screen only reads: the power choice belongs to the desktop behind it.
     explicit System(bool onlyReads = false, QObject *parent = nullptr);
@@ -51,6 +52,7 @@ public:
     QString version() const { return QStringLiteral(BMC_VERSION); }
     bool fromUsb() const;
     void setBoosting(bool on);   // someone is editing, so Automatic goes for speed while plugged in
+    bool keeps() const;
 
     Q_INVOKABLE void powerOff();
     Q_INVOKABLE void restart();
