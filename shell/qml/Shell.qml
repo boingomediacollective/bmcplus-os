@@ -21,7 +21,7 @@ QtObject {
 
     property string look: Desk.load("look", "dark")
     property string effects: Desk.load("effects", Sys.lightPicked ? "light" : "full")
-    property string wall: Desk.load("wall", "dark")
+    property string wall: { const w = Desk.load("wall", "dark"); return ["black", "mid"].includes(w) ? "dark" : w }   // two older ones are gone
     property string highlight: Desk.load("highlight", "blue")
     property bool moving: Desk.load("moving", true)
     property string motion: Desk.load("motion", "")           // off, quick or smooth; nothing follows the look
@@ -58,7 +58,16 @@ QtObject {
     property var spots: ({})
     property string note: Desk.load("note", "")
 
-    onLookChanged: { Desk.save("look", look); Desk.titleBars(look) }
+    onLookChanged: { Desk.save("look", look); Desk.titleBars(look); suitWall() }
+    // Light and dark each have their backgrounds. One of the founder's own, or a plain color, stays.
+    property string darkWall: Desk.load("darkWall", "dark")
+    onDarkWallChanged: Desk.save("darkWall", darkWall)
+    property bool awake: false       // the choices from last time have been read
+    Component.onCompleted: awake = true
+    function suitWall() {
+        if (!awake || !walls.some(w => w.id === wall) || paleWall === (look === "light")) return
+        if (look === "light") { darkWall = wall; wall = "ice" } else wall = darkWall
+    }
     onEffectsChanged: { Desk.save("effects", effects); Desk.windowMotion(Theme.pace) }
     onWallChanged: Desk.save("wall", wall)
     onHighlightChanged: Desk.save("highlight", highlight)
@@ -75,8 +84,9 @@ QtObject {
 
     // "own" is a picture from Pref.ownWall and "plain" the color in Pref.plainColor.
     readonly property var walls: [
-        { id: "dark", name: "Sapphire" }, { id: "crystal", name: "Platinum" }, { id: "black", name: "Black tie" },
-        { id: "mid", name: "Blue neon" }, { id: "ice", name: "Ice" }]
+        { id: "dark", name: "Sapphire" }, { id: "crystal", name: "Platinum" }, { id: "monolith", name: "Monolith" }, { id: "silk", name: "Silk" },
+        { id: "eclipse", name: "Eclipse" }, { id: "deep", name: "Deep glass" }, { id: "formation", name: "Formation" }, { id: "ice", name: "Ice" }, { id: "pearl", name: "Pearl" }]
+    readonly property bool paleWall: wall === "ice" || wall === "pearl"     // names on the desktop turn dark
 
     // `page` is the app's own file, such as "HubApp.qml", and `size` its window: [width, height, least width].
     // `later` says plainly what a not-yet-built app will do and when it comes.
@@ -102,7 +112,7 @@ QtObject {
         { id: "disks", name: "Disks", group: 2, page: "DisksApp.qml", size: [760, 540, 600] },
         { id: "tasks", name: "Task Manager", group: 2, page: "TasksApp.qml", size: [860, 580, 640] },
         { id: "help", name: "Help", group: 2, page: "HelpApp.qml", size: [820, 580, 600] },
-        { id: "shared", name: "BMC Shared", group: 3, later: "The folder you both share, on the drive at home.", when: "Not set up yet" },
+        { id: "shared", name: "BMC Shared", group: 3 },
         { id: "trash", name: "Trash", group: 9 }]
     // Apps people add keep their own icon. One that already has a place, like Photoshop, takes it.
     readonly property var apps: ownApps.filter(a => a.group < 2)
@@ -157,6 +167,8 @@ QtObject {
     property Browser mover: Browser { onProblemChanged: if (problem) shell.notify("info", "Files", problem) }
     function land(files, to, ours) { mover.bring(files, to, Desk.ctrl(), ours) }
     function bin(paths) {
+        const far = paths.filter(p => Shared.has(p))   // the shared drive has its own trash
+        if (far.length) { Shared.bin(far); paths = paths.filter(p => !far.includes(p)); if (!paths.length) return }
         const done = paths.filter(p => Files.moveToTrash(p)).length
         if (done) Audio.play("trash")
         if (done < paths.length) notify("info", "Files", "Something couldn’t be moved to the trash.")
@@ -200,6 +212,7 @@ QtObject {
         if (!app(id)) return
         pane = ""
         if (id === "recorder") { capture("record"); return }
+        if (id === "shared") { openWith("files", Shared.at); return }
         if (Programs.has(id)) { if (!isOpen(id)) launch(id); Programs.show(id); return }
         if (id === "mail") { openWith(id, page ?? ""); return }     // a page is an address to write to
         if (page) id === "toolbox" ? toolboxPage = page : settingsPage = page

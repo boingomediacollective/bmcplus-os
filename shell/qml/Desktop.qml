@@ -221,7 +221,7 @@ Item {
                 visible: d.editing !== it.modelData.name
                 anchors { top: parent.top; topMargin: 64; left: parent.left; right: parent.right; margins: 4 }
                 text: it.modelData.name; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
-                color: Shell.wall === "ice" ? "#0a1c3a" : "white"; style: Shell.wall === "own" || Shell.wall === "plain" ? Text.Outline : Text.Normal; styleColor: "#80000000"; font.pixelSize: 13
+                color: Shell.paleWall ? "#0b1526" : "white"; style: Shell.wall === "own" || Shell.wall === "plain" ? Text.Outline : Text.Normal; styleColor: "#80000000"; font.pixelSize: 13
             }
             Rectangle {
                 visible: d.editing === it.modelData.name
@@ -255,7 +255,7 @@ Item {
         Rectangle { anchors.fill: parent; radius: 10; color: Qt.rgba(1, 1, 1, bin.hovered ? .1 : 0) }
         Spot { act: files => Shell.bin(Files.locals(files)) }
         AppIcon { app: "trash"; bare: true; size: 64; anchors.horizontalCenter: parent.horizontalCenter; y: 6 }
-        T { text: "Trash"; color: Shell.wall === "ice" ? "#0a1c3a" : "white"; style: Shell.wall === "own" || Shell.wall === "plain" ? Text.Outline : Text.Normal; styleColor: "#80000000"; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 6 } }
+        T { text: "Trash"; color: Shell.paleWall ? "#0b1526" : "white"; style: Shell.wall === "own" || Shell.wall === "plain" ? Text.Outline : Text.Normal; styleColor: "#80000000"; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 6 } }
     }
 
     TapHandler { parent: bin; acceptedButtons: Qt.RightButton; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: menu.show([{ name: "Open the trash", icon: "up", go: () => Shell.open("trash") }], bin.mapToItem(d, point.position.x, point.position.y)) }

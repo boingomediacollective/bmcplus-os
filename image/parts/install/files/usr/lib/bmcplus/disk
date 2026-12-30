@@ -409,6 +409,9 @@ class Work:
         d = self.pick(q.get("disk"))
         pw = self.secret(q)
         self.need_power(d)
+        if blkid(d.part(3)).get("LABEL") != LABEL:
+            raise Problem("bmcOS isn’t on this laptop yet.")
+        self.test(d.part(3), pw)      # a slip of the finger is said right away, on the same screen
         self.start(lambda: self.do_update(d, pw))
         return {}
 
@@ -423,7 +426,7 @@ class Work:
             raise Problem(why if isinstance(new, str) else "Type a new password.")
         with self.busy(), self.writing(self.own()):
             dev = self.luks()
-            slot = self.test(dev, old)
+            slot = self.test(dev, old, "recovery code" if self.mode == "recovery" else "password")
             # The new one goes in before the old one goes out, so there is always a way in.
             keep = self.slots(dev)
             code_slot = keep.get("code")
@@ -505,18 +508,19 @@ class Work:
         if self.own().dev != d.dev or self.saved(d) not in ("none", "closed"):
             raise Problem("The USB changed. Restart and try again.")
         self.step("Making room", 5, erased=True)
-        if len(d.parts()) > 1:
+        if len(d.parts()) > 2:      # the second part stays: bmcOS may be running from it
             run("cryptsetup", "erase", "--batch-mode", d.part(3), check=False)
             self.wipe(d.part(3))
-            for n in (3, 2):
-                run("sfdisk", "--no-reread", "--no-tell-kernel", "--quiet", "--delete", d.dev, n, check=False)
-                run("partx", "--delete", "--nr", n, d.dev, check=False)
-        new = 6 if d.size > 28 * GB else 5
-        run("sfdisk", "--no-reread", "--no-tell-kernel", "--quiet", "--wipe-partitions", "always", "--append", d.dev,
-            feed=f"size={new << 21}, type=83\ntype=83\n")
-        run("partx", "--update", "--nr", "2:3", d.dev)
-        run("udevadm", "settle", "--timeout=20", check=False)
-        run("mkfs.ext4", "-q", "-F", "-m", "0", "-L", STICK_NEW, d.part(2))
+        else:
+            if len(d.parts()) > 1:
+                run("sfdisk", "--no-reread", "--no-tell-kernel", "--quiet", "--delete", d.dev, 2, check=False)
+                run("partx", "--delete", "--nr", 2, d.dev, check=False)
+            new = 6 if d.size > 28 * GB else 5
+            run("sfdisk", "--no-reread", "--no-tell-kernel", "--quiet", "--wipe-partitions", "always", "--append", d.dev,
+                feed=f"size={new << 21}, type=83\ntype=83\n")
+            run("partx", "--update", "--nr", "2:3", d.dev)
+            run("udevadm", "settle", "--timeout=20", check=False)
+            run("mkfs.ext4", "-q", "-F", "-m", "0", "-L", STICK_NEW, d.part(2))
         self.step("Encrypting your space", 30)
         run("cryptsetup", "luksFormat", "--type", "luks2", "--cipher", "aes-xts-plain64", "--key-size", "512", "--label", STICK,
             *self.kdf(), "--key-file", "{0}", d.part(3), secrets_=(pw,))
@@ -713,14 +717,14 @@ class Work:
             raise Problem("Type your password.")
         return plain_code(pw) or pw
 
-    def test(self, dev, pw):
+    def test(self, dev, pw, what="password"):
         """Which key slot this opens. Counts wrong tries."""
         r = run("cryptsetup", "open", "--test-passphrase", "--verbose", "--key-file", "{0}", dev, secrets_=(pw,), check=False)
         if r.returncode:
             self.misses += 1
             if self.misses >= 5:
                 self.misses, self.wait_until = 0, time.monotonic() + 30
-            raise Problem("That password isn’t right.")
+            raise Problem(f"That {what} isn’t right.")
         self.misses = 0
         return re.search(r"Key slot (\d+) unlocked", r.stdout + r.stderr).group(1)
 
@@ -927,9 +931,6 @@ class Work:
     def do_update(self, d, pw):
         """Writes the other slot, so the version that works today stays whole until the new one has started once."""
         data = d.part(3)
-        if blkid(data).get("LABEL") != LABEL:
-            raise Problem("bmcOS isn’t on this laptop yet.")
-        self.test(data, pw)
         about = self.check_source(20)
         with self.writing(d):
             with Opened(data, pw) as inner:

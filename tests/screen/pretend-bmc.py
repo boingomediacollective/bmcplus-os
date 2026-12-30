@@ -59,6 +59,7 @@ if os.environ.get("BARE"):
     PEOPLE = PEOPLE[:1]
     for k in T: T[k] = T[k] if k == "live_defaults" else []
     FILES, TRASH, STATS = [], [], []
+IDS = {"sam": "00000000-0000-0000-0000-000000000001", "viewer": "00000000-0000-0000-0000-000000000002"}   # the shared drive wants real ones
 LOCK = threading.Lock()
 SENT = {}
 KEPT = {}   # pictures and scripts that were added
@@ -78,10 +79,12 @@ class Bmc(http.server.BaseHTTPRequestHandler):
         raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         url = urllib.parse.urlsplit(self.path); path = url.path; q = dict(urllib.parse.parse_qsl(url.query, keep_blank_values=True))
         verb = self.command; body = json.loads(raw) if raw[:1] in (b"{", b"[") else {}
-        if path.startswith("/auth/v1/"): return self.auth(url.query, body)
+        if path.startswith("/auth/v1/") and path != "/auth/v1/user": return self.auth(url.query, body)
         if path.startswith("/up/"): return self.reply(503 if path.endswith("/live") else 200, {})
         if path.startswith("/art/") or "/object/public/" in path or "/object/signed/" in path: return self.art(path)
         who = self.headers.get("Authorization", "")[7:] or re.sub(r".*bmc-token=([^;]*).*", r"\1", self.headers.get("Cookie", ""))
+        who = re.sub(r"^h\.(.*)\.s$", r"\1", who)
+        if path == "/auth/v1/user": return self.reply(200, {"id": IDS[who]}) if who in IDS else self.reply(401, {})
         if path == "/rest/v1/profiles": return self.reply(200, [{"role": "admin" if who == "sam" else "viewer", "display_name": who.title()}])
         if who != "sam": return self.reply(403, {"message": "not allowed"})
         if verb != "GET" and os.environ.get("BROKEN") and "/rpc/" not in path and "/sign/" not in path: return self.reply(403, {"message": "refused"})
@@ -122,9 +125,9 @@ class Bmc(http.server.BaseHTTPRequestHandler):
             who = q.get("email", "").split("@")[0]
             if q.get("password") != "right-password" or who not in ("sam", "viewer"):
                 return self.reply(400, {"error_code": "invalid_credentials"})
-            return self.reply(200, {"access_token": who, "refresh_token": who, "expires_in": 3600, "user": {"id": who}})
+            return self.reply(200, {"access_token": f"h.{who}.s", "refresh_token": who, "expires_in": 3600, "user": {"id": IDS[who]}})
         if "grant_type=refresh_token" in query:
-            return self.reply(200, {"access_token": q["refresh_token"], "refresh_token": q["refresh_token"], "expires_in": 3600})
+            return self.reply(200, {"access_token": f"h.{q['refresh_token']}.s", "refresh_token": q["refresh_token"], "expires_in": 3600})
         self.reply(200, {})
 
     def art(self, path):

@@ -88,7 +88,7 @@ const QList<Rule> &Prefs::rules()
 const QList<Rule> &Prefs::shellRules()
 {
     static const QList<Rule> all{
-        word("look", "dark", "dark light"), here(word("effects", "", "light full")), word("wall", "dark", "dark crystal black mid ice own plain"),
+        word("look", "dark", "dark light"), here(word("effects", "", "light full")), word("wall", "dark", "dark crystal monolith silk eclipse deep formation pearl ice own plain"),
         word("highlight", "blue", "blue platinum sky red gold own"), yes("moving", true), {"motion", QString(), {QString(), u"off"_s, u"quick"_s, u"smooth"_s}},
         yes("dockGrows", true), yes("dockLeft", false), number("dockSize", 100, 70, 140), yes("dockHides", true), yes("clock24", false), number("lockAfter", 10, 0, 240),
         yes("sounds", true), yes("startSound", true), list("widgets", {u"perf"_s, u"export"_s, u"cal"_s}), yes("recSound", true),

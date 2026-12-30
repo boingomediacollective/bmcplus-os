@@ -12,7 +12,7 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
 FROM tools AS build
 COPY branding /src/branding
 RUN python3 /src/branding/build.py /brand
-COPY tests/test_*.cpp /src/tests/
+COPY tests/test_*.cpp tests/hub_words.js /src/tests/
 COPY image/files/usr/lib/bmcplus/power /src/image/files/usr/lib/bmcplus/power
 COPY shell /src/shell
 RUN cmake -S /src/shell -B /b -G Ninja -DCMAKE_INSTALL_PREFIX=/usr && ninja -C /b && \
@@ -27,6 +27,11 @@ RUN cd /src/guard && cargo test --release --locked && cargo build --release --lo
 ARG AI=1
 RUN mkdir /ai && if [ "$AI" = 1 ]; then sh /src/guard/fetch-model.sh /ai/model.txt && \
     echo "4252027863492ac138785c8c18576f43dad77d00faddc14e8c0072e8db419f99  /ai/model.txt" | sha256sum -c && cp /src/guard/MODEL-LICENSE /ai/; fi
+
+# The shared drive's side on the laptop. Exact versions of everything come from Cargo.lock.
+FROM rust:1.100-trixie AS drive
+COPY drive /src/drive
+RUN cd /src/drive && cargo build --release --locked -p bmc-drive && install -D target/release/bmc-drive /out/usr/bin/bmc-drive
 
 FROM ubuntu:26.04 AS packages
 ENV DEBIAN_FRONTEND=noninteractive
@@ -48,6 +53,7 @@ RUN if [ "$BRAVE" = 1 ]; then \
 FROM packages AS system
 COPY image/files/ /
 COPY --from=build /out/usr/ /usr/
+COPY --from=drive /out/usr/ /usr/
 COPY --from=build /brand/ /usr/share/bmcplus/
 COPY --from=guard /bmc-guard /usr/bin/
 COPY --from=guard /ai/ /usr/share/bmcplus/guard/

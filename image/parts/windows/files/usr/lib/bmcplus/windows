@@ -15,7 +15,7 @@ FRESH=${BMC_WINDOWS_START:-/usr/lib/bmcplus/windows-start}
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}
 # Big things live in the roomy folder: unused space on the USB stick, or a normal folder on an installed laptop.
 # It is ready a few seconds after bmcOS starts.
-if [ -d /run/bmcplus ]; then for _ in {1..40}; do [ -e /run/bmcplus/space ] && break; sleep .5; done; fi
+if [ -d /run/bmcplus ] && read -r up _ < /proc/uptime && [ "${up%.*}" -lt 90 ]; then for _ in {1..40}; do [ -e /run/bmcplus/space ] && break; sleep .5; done; fi
 ROOT=/var/lib/bmcplus/space; [ -w "$ROOT" ] || ROOT=$DATA/bmcplus
 SPACES=$ROOT/windows
 NOTES=$ROOT/windows-notes
