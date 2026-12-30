@@ -29,9 +29,10 @@ jobs:
         run: |
           cargo build --locked -p bmc-sandbox
           . tests/windows/disks.ps1
+          $made = cargo test --locked -p bmc-drive-core --features pretend --no-run 2>&1 | Out-String
           foreach ($d in "X", "Y") { foreach ($t in "store", "backup") {
-            $exe = Get-ChildItem "target/debug/deps/$t-*.exe" | Sort-Object LastWriteTime | Select-Object -Last 1
-            "== $t on $d"; target/debug/bmc-sandbox.exe --tests $exe.FullName "${d}:\BMC+ Shared"; if (!$?) { $bad = 1 }
+            $exe = (Resolve-Path ([regex]::Match($made, "tests.$t\.rs \((.+?)\)").Groups[1].Value)).Path
+            "== $t on $d"; target/debug/bmc-sandbox.exe --tests $exe "${d}:\BMC+ Shared"; if (!$?) { $bad = 1 }
           } }
           exit $bad
   sandbox:

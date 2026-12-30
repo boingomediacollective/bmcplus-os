@@ -24,7 +24,7 @@ try:
     time.sleep(3); wait(lambda: l.status)
     print(f"40 MB up {up:.1f} s, down {down:.1f} s; straight to the PC: {l.status['direct']}")
     (s / "big.bin").unlink(); (s / "hello/from the laptop.txt").rename(s / "hello/x.txt"); (s / "hello/x.txt").rename(s / "hello/from the laptop.txt")
-    assert sorted(os.listdir(s)) == ["hello"]
+    assert sorted(os.listdir(s)) == ["a.txt", "hello"], os.listdir(s)   # a.txt was there before
     t = l.ask(do="trash"); assert [x["name"] for x in t["ok"]] == ["big.bin"], t
     pathlib.Path("done.txt").write_text("done"); print("::notice::laptop done", flush=True)
     if os.fork() == 0:   # stay on until the PC has looked
