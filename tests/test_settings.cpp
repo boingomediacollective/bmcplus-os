@@ -60,6 +60,19 @@ private Q_SLOTS:
             QVERIFY(1366 / s.toDouble() >= 800);
     }
 
+    void colorProfiles()
+    {
+        QTemporaryDir d;
+        QByteArray icc(200, 0);
+        icc.replace(12, 4, "mntr");
+        icc.replace(36, 4, "acsp");
+        put(d.filePath(u"My screen (best).icc"_s), icc);
+        const QString kept = Screens::keepProfile(d.filePath(u"My screen (best).icc"_s), d.filePath(u"icc"_s));
+        QVERIFY(QFile::exists(kept) && !QFileInfo(kept).fileName().contains(u' '));
+        put(d.filePath(u"no.icc"_s), QByteArray(500, 'x'));
+        QVERIFY(Screens::keepProfile(d.filePath(u"no.icc"_s), d.filePath(u"icc"_s)).isEmpty());
+    }
+
     void mixer()
     {
         const auto m = Mixer::read(R"([
