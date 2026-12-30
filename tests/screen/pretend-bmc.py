@@ -49,6 +49,11 @@ T = dict(
 T["os_laptops"] = [dict(dict(id=i, name=n, model=m, kind=k, version="0.2.0", last_seen=at(-h), state=s, message="", ordered_at=None, did=d, did_at=at(-.2)), **x) for i, n, m, k, h, s, d, x in (
     ("me", "Sam’s laptop", "Gateway GWTN156-11BL", "laptop", 0, "fine", "", {}), ("a", "Alex’s laptop", "Gateway GWTN156-11BL", "laptop", 3, "fine", "", {}),
     ("u", "Alex’s USB", "bmcOS on a USB", "usb", 30, "lock", "", dict(message="If you found it, please contact support@bmcplus.tv.")), ("o", "Old laptop", "Gateway GWTN156-11BL", "laptop", 50, "erase", "erased", {}))]
+def health(i, h, **f): return dict(laptop=i, at=at(-h), facts=dict(dict(battery=dict(percent=64, health=93, charging=True), drive=dict(kind="mmc", used=10), space=dict(total=118e9, free=71e9), memory=dict(total=3.9e9, free=1.4e9, waits=0), heat=dict(now=51, top=78), safe=dict(firewall=True, defender=True)), **f))
+def crash(i, n, h, times, kind, program, what, trace="", done=None): return dict(laptop=i, id=n * 32, kind=kind, program=program, what=what, trace=trace, version="0.2.0", times=times, last_at=at(-h), done_at=done)
+T["os_health"] = [health("me", .2), health("a", 3, battery=dict(percent=41, health=48, charging=False), space=dict(total=118e9, free=9e9))]
+T["os_crashes"] = [crash("a", "a", 4, 3, "program", "brave", "SIGSEGV", "n/a (brave + 0x41b2c)\n__libc_start_main (libc.so.6)"), crash("a", "b", 26, 1, "stop", "", ""), crash("me", "c", 50, 1, "service", "bmcplus-disk", "TimeoutExpired", "run (subprocess.py:554)\nnews (disk:811)", at(-49))]
+if os.environ.get("NO_HEALTH"): del T["os_health"], T["os_crashes"]
 FILES = [dict(name=n, size=int(s * GB), modified=int((NOW.timestamp() - h * 3600) * 1000), locked=False) for n, s, h in (("first-light.mp4", 1.4, 400), ("rooftop.mp4", 1.2, 300), ("awakening.mp4", 5.8, 20), ("whats-up.mp4", .4, 90), ("Trailer cut 2.mp4", .2, 2))]
 TRASH = [dict(name="old-cut.mp4", size=GB, modified=int((NOW.timestamp() - 700 * 3600) * 1000), locked=False)]
 STATS = [dict(episode_id="e1", viewers=23, finished=14, seconds=21000, last_watched=at(-2)), dict(episode_id="e5", viewers=17, finished=15, seconds=9000, last_watched=at(-5)), dict(episode_id="e2", viewers=9, finished=3, seconds=8000, last_watched=at(-9))]
@@ -99,6 +104,8 @@ class Bmc(http.server.BaseHTTPRequestHandler):
                 return self.reply(204, b"")
             if path.endswith("/admin_list_accounts"): return self.reply(200, [{k: v for k, v in p.items() if k != "scope"} for p in PEOPLE])
             if path.endswith("/admin_staff_scopes"): return self.reply(200, [dict(id=p["id"], studio_scope=p["scope"]) for p in PEOPLE if p["scope"]])
+            if path.endswith("/os_crash_done"): next(c for c in T["os_crashes"] if c["id"] == body["crash"])["done_at"] = at(0) if body["done"] else None; return self.reply(204, b"")
+            if path.startswith("/rest/v1/os_") and path.split("/")[-1] not in T: return self.reply(404, {"code": "PGRST205", "message": "Could not find the table 'public.%s' in the schema cache" % path.split("/")[-1]})
             if "/rpc/os_laptop_" in path: return self.laptop(path.split("os_laptop_")[1], body)
             if path.startswith("/rest/v1/rpc/"):
                 return self.reply(200, dict(admin_watch_stats=STATS, admin_account_stats=[dict(accounts=41, watched_this_week=18)] if STATS else [dict(accounts=2, watched_this_week=0)], watching_now=[dict(user_id="viewer", name="Viewer", avatar=None, since=at(0), email="viewer@example.com"), dict(user_id="jo", name="Jo Rivera", avatar=None, since=at(0), email="jo@example.com")]).get(path.split("/")[-1], []))

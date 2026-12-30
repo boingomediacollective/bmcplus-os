@@ -29,14 +29,14 @@ def text(v):
 
 
 class Database:
-    def __init__(self):
+    def __init__(self, *files):
         self.dir = tempfile.mkdtemp(prefix="bmc-db.", dir="/tmp")
         shutil.chown(self.dir, "postgres")
         self.bin = sorted(glob.glob("/usr/lib/postgresql/*/bin"))[-1]
         self.pg("initdb", "-D", f"{self.dir}/d", "-A", "trust", "-E", "UTF8")
         self.pg("pg_ctl", "-D", f"{self.dir}/d", "-w", "-o", f"-k {self.dir} -c listen_addresses=''", "-l", f"{self.dir}/log", "start")
         self.sql(STUB)
-        for name in ("lost_laptops", "laptop_health"):
+        for name in ("lost_laptops", *files):
             self.sql((ROOT / f"services/bmcplus-tv/{name}.sql").read_text())
 
     def pg(self, name, *args):

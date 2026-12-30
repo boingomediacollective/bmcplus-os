@@ -17,7 +17,7 @@ def server():
 
 @pytest.fixture
 def db(server):
-    server.sql("truncate public.os_laptops, public.admin_log cascade")
+    server.sql("truncate public.os_laptops, public.admin_log")
     server.call(SAM, "os_laptop_join", laptop=ID, new_print=print_(KEY), new_name="Sam’s laptop", new_model="Gateway", new_kind="laptop", new_version="0.2.0")
     return server
 

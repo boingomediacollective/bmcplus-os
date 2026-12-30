@@ -11,7 +11,7 @@ CRASH = {"id": "a" * 32, "kind": "program", "program": "bmc-shell", "what": "SIG
 
 @pytest.fixture(scope="module")
 def server():
-    d = Database()
+    d = Database("laptop_health")
     yield d
     d.close()
 
@@ -113,3 +113,8 @@ def test_taking_a_laptop_off_the_list_takes_its_reports_too(db):
     send(db, [CRASH], {"a": 1})
     db.call(SAM, "os_laptop_forget", laptop=ID)
     assert rows(db) == [] and db.sql("select count(*) from public.os_health") == "0"
+
+
+def test_the_file_can_be_taken_out_again(server):
+    undo = [l[2:].strip() for l in (pathlib.Path(__file__).resolve().parents[2] / "services/bmcplus-tv/laptop_health.sql").read_text().split("To take it out again:")[1].splitlines() if l.startswith("--")]
+    server.sql("begin; " + " ".join(undo) + " rollback;")
