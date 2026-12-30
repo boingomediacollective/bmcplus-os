@@ -54,91 +54,86 @@ Column {
     Item { width: 1; height: 14 }
 
     // ---- Waiting for a decision
-    Line {
-        visible: !!sec.paused; title: (sec.paused?.name ?? "") + " is paused"
-        info: "It scrambled " + sec.count(sec.paused?.count ?? 0, "file", "files") + " in " + (sec.paused?.folder ?? "") + " within a minute, the way ransomware does."
-        Row { spacing: 8; Btn { label: "Let it go on"; onClicked: sec.send({ do: "resume" }) } Btn { label: "Stop it"; main: true; onClicked: sec.send({ do: "end-paused" }) } }
-    }
-    Repeater {
-        model: sec.found
+    Card {
+        visible: !!sec.paused || sec.found.length > 0; title: "Your decision"
         Line {
-            required property var modelData
-            title: modelData.name
-            info: (modelData.word === "known" ? "On the list of known harmful files." : modelData.word === "looks" ? "Looks a lot like harmful programs. It’s part of an installed Windows program, so it wasn’t moved." : "The defender isn’t sure about it, so it won’t open.")
-            Row { spacing: 8; Btn { label: "Allow"; Accessible.name: "Allow " + modelData.name; onClicked: sec.send({ do: "allow", sha: modelData.sha }) } Btn { label: "Set aside"; Accessible.name: "Set aside " + modelData.name; main: true; onClicked: sec.send({ do: "set-aside", sha: modelData.sha }) } }
+            visible: !!sec.paused; title: (sec.paused?.name ?? "") + " is paused"
+            info: "It scrambled " + sec.count(sec.paused?.count ?? 0, "file", "files") + " in " + (sec.paused?.folder ?? "") + " within a minute, the way ransomware does."
+            Row { spacing: 8; Btn { label: "Let it go on"; onClicked: sec.send({ do: "resume" }) } Btn { label: "Stop it"; main: true; onClicked: sec.send({ do: "end-paused" }) } }
+        }
+        Repeater {
+            model: sec.found
+            Line {
+                required property var modelData
+                title: modelData.name
+                info: modelData.word === "known" ? "On the list of known harmful files." : modelData.word === "looks" ? "Looks a lot like harmful programs. It’s part of an installed Windows program, so it wasn’t moved." : "The defender isn’t sure about it, so it won’t open."
+                Row { spacing: 8; Btn { label: "Allow"; Accessible.name: "Allow " + modelData.name; onClicked: sec.send({ do: "allow", sha: modelData.sha }) } Btn { label: "Set aside"; Accessible.name: "Set aside " + modelData.name; main: true; onClicked: sec.send({ do: "set-aside", sha: modelData.sha }) } }
+            }
         }
     }
 
-    // ---- Defender
-    component Head: T { font.pixelSize: 17; font.weight: Font.DemiBold; topPadding: 26; bottomPadding: 6 }
-    Column {
-        visible: sec.there; width: parent.width
-        Head { text: "Defender" }
-        Line { first: true; title: "Check files and programs"; info: "When they’re saved, and again before they run. Harmful ones are set aside."
-            Switch { label: parent.parent.title; on: sec.now.defender ?? false; onFlipped: v => sec.send({ do: "defender", value: v }) } }
-        Line { title: "Learned protection"; info: sec.now.model ? "Recognizes harmful Windows programs nobody has listed yet. It works on this laptop, and your files never leave it." : "It isn’t in this version of bmcOS."
-            T { text: sec.now.model && sec.now.defender ? "On" : "Off"; quiet: true } }
-        Line { title: "Known harmful files"
+    Card {
+        visible: sec.there; title: "Defender"
+        OptSwitch { title: "Check files and programs"; info: "When they’re saved, and again before they run. Harmful ones are set aside."; find: "virus malware scan antivirus"; on: sec.now.defender ?? false; onFlipped: v => sec.send({ do: "defender", value: v }) }
+        Fact { title: "Learned protection"; find: "ai machine learning"; info: sec.now.model ? "Recognizes harmful Windows programs nobody has listed yet. It works on this laptop, and your files never leave it." : "It isn’t in this version of bmcOS."; value: sec.now.model && sec.now.defender ? "On" : "Off" }
+        Fact { title: "Known harmful files"; find: "clamav virus list update"; value: sec.list.state === "ready" ? (sec.list.getting ? "Updating" : "Ready") : sec.list.state === "getting" ? "Downloading" : "Not yet"
             info: ({ usb: "Not used while bmcOS runs from the USB, because it needs room on a drive.", getting: "Downloading the list…", waiting: "The list isn’t here yet. It downloads by itself when you’re online.",
-                ready: sec.count(sec.list.count ?? 0, "file", "files") + " on the list, updated " + sec.ago(sec.list.time ?? 0) + "." })[sec.list.state] ?? ""
-            T { text: sec.list.state === "ready" ? (sec.list.getting ? "Updating" : "Ready") : sec.list.state === "getting" ? "Downloading" : "Not yet"; quiet: true } }
-        Line { title: "Files being scrambled"; info: "Pauses a program that quickly encrypts many of your files, and asks you."
-            T { text: sec.now.defender ? "On" : "Off"; quiet: true } }
-
-        Head { visible: sec.aside.length; text: "Set aside" }
+                ready: sec.count(sec.list.count ?? 0, "file", "files") + " on the list, updated " + sec.ago(sec.list.time ?? 0) + "." })[sec.list.state] ?? "" }
+        Fact { title: "Files being scrambled"; info: "Pauses a program that quickly encrypts many of your files, and asks you."; find: "ransomware encrypt"; value: sec.now.defender ? "On" : "Off" }
+    }
+    Card {
+        visible: sec.there && sec.aside.length > 0; title: "Set aside"
         Repeater {
             model: sec.aside
             Line {
-                required property var modelData; required property int index
-                first: index === 0; title: modelData.name
+                required property var modelData
+                title: modelData.name
                 info: (modelData.word === "known" ? "Known harmful file" : "Looks harmful") + (modelData.what === "Test" ? " (test file)" : modelData.what && modelData.what !== "Malware" ? " (" + modelData.what.toLowerCase() + ")" : "") + ", " + sec.ago(modelData.time)
                 Row { spacing: 8; Btn { label: "Put back"; Accessible.name: "Put back " + modelData.name; onClicked: sec.send({ do: "put-back", id: modelData.id }, a => Shell.notify("check", modelData.name, "It’s back where it was.")) }
                     Btn { label: "Delete"; Accessible.name: "Delete " + modelData.name; onClicked: sec.send({ do: "delete", id: modelData.id }) } }
             }
         }
+    }
 
-        // ---- Firewall
-        Head { text: "Firewall" }
-        Line { first: true; title: "Block visitors"; info: "Nothing on the network gets in unless this laptop asked for it." + (Guard.blocked > 0 ? " Turned away " + sec.count(Guard.blocked, "visit", "visits") + " since it started." : "")
-            Switch { label: parent.parent.title; on: sec.now.firewall ?? false; onFlipped: v => sec.send({ do: "firewall", value: v }) } }
-        Line { visible: !!sec.net.id; title: "This is my home network"
-            info: sec.net.open ? (sec.net.name ?? "") + " has no password, so it can’t be a home network." : (sec.net.name ?? "") + ". At home, other devices can find this laptop and send it files."
-            Switch { visible: !sec.net.open; label: parent.parent.title; on: Guard.home; onFlipped: v => sec.send({ do: "home", id: sec.net.id, value: v }) } }
-        Line { title: "Block everything"; info: "Also closes home sharing and the ports below. Good for hotels and events."
-            Switch { label: parent.parent.title; on: sec.now.strict ?? false; onFlipped: v => sec.send({ do: "strict", value: v }) } }
+    Card {
+        visible: sec.there; title: "Firewall"
+        OptSwitch { title: "Block visitors"; info: "Nothing on the network gets in unless this laptop asked for it."; find: "firewall incoming"; on: sec.now.firewall ?? false; onFlipped: v => sec.send({ do: "firewall", value: v }) }
+        OptSwitch { title: "This is my home network"; find: "private public trusted"; visible: !!sec.net.id; can: !sec.net.open; on: Guard.home; onFlipped: v => sec.send({ do: "home", id: sec.net.id, value: v })
+            info: sec.net.open ? (sec.net.name ?? "") + " has no password, so it can’t be a home network." : (sec.net.name ?? "") + ". At home, other devices can find this laptop and send it files." }
+        OptSwitch { title: "Block everything"; info: "Also closes home sharing and the ports below. Good for hotels and events."; find: "strict public"; on: sec.now.strict ?? false; onFlipped: v => sec.send({ do: "strict", value: v }) }
+        Fact { title: "Turned away"; info: "Visits nobody asked for, since the firewall last started."; visible: sec.now.firewall ?? false; value: Guard.blocked.toLocaleString(Qt.locale("en_US"), "f", 0) }
+        Line { visible: sec.now.ssh ?? false; title: "Sign in from another computer"; info: sec.now.strict ? "Closed while everything is blocked." : "On in Developer tools, so it’s open on your home network only."; Btn { label: "Change"; onClicked: Shell.settingsPage = "dev" } }
         Repeater {
             model: sec.ports
             Line { required property var modelData; title: modelData.name || "Port " + modelData.port; info: "Port " + modelData.port + (modelData.udp ? ", UDP" : ", TCP") + (sec.now.strict ? ". Closed while everything is blocked." : ". Open on every network.")
                 Btn { label: "Close"; Accessible.name: "Close port " + modelData.port; onClicked: sec.send({ do: "port-remove", port: modelData.port, udp: modelData.udp }) } }
         }
         Line {
-            title: "Open a port"; info: "For a game or program that tells you to."
+            title: "Open a port"; info: "For a game or program that needs it."; find: "server game tcp udp"
             Row {
                 spacing: 8
-                Field { id: pn; label: "What it’s for"; hint: "Name"; width: 116; height: 34; input.font.pixelSize: 14 }
-                Field { id: pp; label: "Port number"; hint: "Port"; numbers: true; width: 84; height: 34; input.font.pixelSize: 14; input.maximumLength: 5 }
+                Field { id: pn; label: "What it’s for"; hint: "Name"; width: 116; height: 34; big: 14 }
+                Field { id: pp; label: "Port number"; hint: "Port"; numbers: true; width: 84; height: 34; big: 14; input.maximumLength: 5 }
                 Chips { id: pu; anchors.verticalCenter: parent.verticalCenter; options: [{ id: "tcp", name: "TCP" }, { id: "udp", name: "UDP" }]; value: "tcp"; onPicked: id => value = id }
-                Btn { anchors.verticalCenter: parent.verticalCenter; label: "Open"; enabled: pp.text; onClicked: sec.send({ do: "port-add", port: parseInt(pp.text) || 0, udp: pu.value === "udp", name: pn.text.trim() }, () => { pn.text = ""; pp.text = "" }) }
+                Btn { anchors.verticalCenter: parent.verticalCenter; label: "Open"; enabled: pp.text !== ""; onClicked: sec.send({ do: "port-add", port: parseInt(pp.text) || 0, udp: pu.value === "udp", name: pn.text.trim() }, () => { pn.text = ""; pp.text = "" }) }
             }
         }
-
     }
-    // ---- Apps without internet. Windows programs that share a space share the choice.
-    Column {
-        width: parent.width; visible: net.count
-        Head { text: "Apps that may use the internet" }
+    // Windows programs that share a space share the choice.
+    Card {
+        visible: net.count > 0; title: "Apps that may use the internet"; find: "offline block app network"
         Repeater {
             id: net
             model: Programs.installed.filter(a => a.main && a.id !== "brave")
-            Line {
-                required property var modelData; required property int index
-                readonly property string key: modelData.windows || modelData.id
-                first: index === 0; title: modelData.name; info: Guard.offline.includes(key) ? "No internet, from the next time it opens" : ""
-                Switch { label: modelData.name + " may use the internet"; on: !Guard.offline.includes(key); onFlipped: v => Guard.setOffline(key, !v) }
+            OptSwitch {
+                required property var modelData
+                readonly property string key_: modelData.windows || modelData.id
+                title: modelData.name; info: Guard.offline.includes(key_) ? "No internet, from the next time it opens." : ""
+                on: !Guard.offline.includes(key_); onFlipped: v => Guard.setOffline(key_, !v)
             }
         }
     }
-    T { topPadding: 18; quiet: true; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13
+    T { topPadding: 18; leftPadding: 2; quiet: true; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13
         text: "No defender catches everything. Only open programs from people and sites you trust, and keep a copy of important work. Videos, music and pictures aren’t checked, so exports stay fast." }
 
     // ---- The PIN, for anything that lowers protection

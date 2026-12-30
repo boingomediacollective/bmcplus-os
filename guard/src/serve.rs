@@ -36,7 +36,7 @@ impl Places {
 
 #[derive(Default)]
 struct Inner {
-    defender: bool, firewall: bool, strict: bool, fire_ok: bool,
+    defender: bool, firewall: bool, strict: bool, fire_ok: bool, ssh: bool,
     ports: Vec<Port>, home: BTreeSet<String>, asked: BTreeSet<String>, allowed: BTreeSet<String>,
     found: Vec<Value>, checked: u64, last_scan: u64,
     nets: Vec<Net>, paused: Option<Value>, getting: bool, list: Option<(u64, u64)>, scan: Option<(u64, u64)>,
@@ -94,7 +94,7 @@ impl Core {
         json!({
             "defender": s.defender, "model": self.model, "list": list, "checked": s.checked, "waiting": self.queue.len(), "last_scan": s.last_scan,
             "scan": s.scan.map(|(d, f)| json!({"done": d, "found": f})),
-            "firewall": s.firewall, "firewall_ok": s.fire_ok, "strict": s.strict, "ports": s.ports.iter().map(fire::port_to).collect::<Vec<_>>(), "networks": nets,
+            "firewall": s.firewall, "firewall_ok": s.fire_ok, "strict": s.strict, "ssh": s.ssh, "ports": s.ports.iter().map(fire::port_to).collect::<Vec<_>>(), "networks": nets,
             "aside": self.jail.all(), "found": s.found, "paused": s.paused,
         })
     }
@@ -221,7 +221,7 @@ impl Core {
         let r = {
             let s = self.s.lock().unwrap();
             let home: Vec<&str> = s.nets.iter().filter(|n| s.home.contains(&n.id) && !n.open).map(|n| n.device.as_str()).collect();
-            fire::rules(s.firewall, s.strict, &home, &s.ports)
+            fire::rules(s.firewall, s.strict, s.ssh, &home, &s.ports)
         };
         let ok = fire::load(&r).map_err(|e| eprintln!("the firewall rules didn't load: {e}")).is_ok();
         self.s.lock().unwrap().fire_ok = ok;
@@ -229,7 +229,9 @@ impl Core {
     fn network(&self) {
         if !self.places.fire { return; }
         let nets = fire::networks();
-        let changed = { let mut s = self.s.lock().unwrap(); let c = s.nets != nets; s.nets = nets; c };
+        // "Sign in from another computer", in Settings under Developer tools. Its port follows the switch there.
+        let ssh = Command::new("/usr/bin/systemctl").args(["is-active", "--quiet", "ssh.service", "ssh.socket"]).status().map_or(false, |s| s.success());
+        let changed = { let mut s = self.s.lock().unwrap(); let c = s.nets != nets || s.ssh != ssh; (s.nets, s.ssh) = (nets, ssh); c };
         if changed { self.fire(); self.tell(); }
     }
 

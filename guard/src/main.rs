@@ -32,7 +32,7 @@ fn main() {
             let has = |k: &str| w.iter().any(|x| *x == k);
             let home: Vec<&str> = w.iter().filter_map(|x| x.strip_prefix("home=")).collect();
             let ports: Vec<fire::Port> = w.iter().filter_map(|x| Some(fire::Port { port: x.strip_prefix("tcp=")?.parse().ok()?, udp: false, name: String::new() })).collect();
-            print!("{}", fire::rules(!has("off"), has("strict"), &home, &ports));
+            print!("{}", fire::rules(!has("off"), has("strict"), has("ssh"), &home, &ports));
             Ok(())
         }
         // For tests/compare.py: the numbers the model sees.

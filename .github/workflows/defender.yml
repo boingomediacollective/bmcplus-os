@@ -1,0 +1,29 @@
+name: Defender check
+# Tries the defender's learned model and list on harmless Windows programs. The report lands on the draft release "test-pictures".
+on:
+  workflow_dispatch:
+  push:
+    paths: [guard/tests/false-alarms.sh, guard/tests/harmless.txt, .github/workflows/defender.yml]
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clamav-freshclam p7zip-full time && sudo systemctl stop clamav-freshclam || true
+      - run: cd guard && cargo test --release --locked && cargo build --release --locked
+      - name: The real service with harmless files, and two pretend laptops around the firewall
+        run: |
+          id founder || sudo useradd -m founder; sudo useradd -r -M -s /usr/sbin/nologin bmcjudge
+          sudo python3 guard/tests/live.py guard/target/release/bmc-guard
+          sudo sh guard/tests/fire.sh "$PWD/guard/target/release/bmc-guard"
+      - run: bash guard/tests/false-alarms.sh guard/target/release/bmc-guard work
+      - name: Keep the report where the project can fetch it
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp work/report.txt defender-report.txt
+          gh release view test-pictures >/dev/null 2>&1 || gh release create test-pictures --draft --title "Test pictures" --notes "Screens from the last start in a virtual laptop. Not a version of bmcOS."
+          gh release upload test-pictures defender-report.txt --clobber

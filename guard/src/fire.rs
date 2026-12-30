@@ -13,7 +13,7 @@ pub struct Port { pub port: u16, pub udp: bool, pub name: String }
 /// Names of network devices go into the rules, so only plain ones count.
 fn plain(d: &str) -> bool { !d.is_empty() && d.len() < 16 && d.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)) }
 
-pub fn rules(on: bool, strict: bool, home: &[&str], ports: &[Port]) -> String {
+pub fn rules(on: bool, strict: bool, ssh: bool, home: &[&str], ports: &[Port]) -> String {
     let mut r = String::from("table inet bmcos {}\ndelete table inet bmcos\n");
     if !on { return r; }
     r += "table inet bmcos {\n counter blocked {}\n chain in {\n  type filter hook input priority filter; policy drop;\n";
@@ -26,6 +26,7 @@ pub fn rules(on: bool, strict: bool, home: &[&str], ports: &[Port]) -> String {
         if !home.is_empty() {
             let i = format!("  iifname {{ {} }}", home.join(", "));
             r += &format!("{i} udp dport {{ 5353, 53317 }} accept\n{i} tcp dport 53317 accept\n{i} icmp type echo-request accept\n{i} icmpv6 type echo-request accept\n");
+            if ssh { r += &format!("{i} tcp dport 22 accept\n"); }
         }
         for p in ports { r += &format!("  {} dport {} accept\n", if p.udp { "udp" } else { "tcp" }, p.port); }
     }
@@ -86,10 +87,11 @@ mod tests {
     #[test]
     fn strict_lets_nothing_in() {
         let p = [Port { port: 25565, udp: false, name: "Game".into() }];
-        assert!(rules(true, false, &["wlan0", "a\"; drop"], &p).contains("tcp dport 25565 accept"));
-        assert!(!rules(true, false, &["a\"; drop"], &p).contains("5353"));
-        let s = rules(true, true, &["wlan0"], &p);
+        assert!(rules(true, false, false, &["wlan0", "a\"; drop"], &p).contains("tcp dport 25565 accept"));
+        assert!(!rules(true, false, true, &["a\"; drop"], &p).contains("5353"));
+        let s = rules(true, true, true, &["wlan0"], &p);
         assert!(!s.contains("25565") && !s.contains("53317") && s.contains("policy drop"));
-        assert!(!rules(false, false, &[], &[]).contains("policy"));
+        assert!(!rules(false, false, false, &[], &[]).contains("policy"));
+        assert!(rules(true, false, true, &["wlan0"], &[]).contains("tcp dport 22 ") && !rules(true, false, true, &[], &[]).contains("dport 22 ") && !rules(true, false, false, &["wlan0"], &[]).contains("dport 22 "));
     }
 }
