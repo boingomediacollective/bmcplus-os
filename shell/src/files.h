@@ -19,6 +19,11 @@ public:
     Q_INVOKABLE bool moveToTrash(const QString &name);
     Q_INVOKABLE bool putBack(const QString &name);
     Q_INVOKABLE void emptyTrash();
+    // Shortcuts to apps: a small file that holds the app's id and nothing that could run by itself.
+    Q_INVOKABLE static QString appAt(const QString &path);                     // the app a shortcut is for, or nothing
+    Q_INVOKABLE bool putApp(const QString &id, const QString &name);           // on the desktop, unless it has one already
+    Q_INVOKABLE QStringList shortcuts() const;                                 // the apps that have one
+    Q_INVOKABLE void takeApp(const QString &id);                               // every shortcut to it goes, also from folders there
     // For the small apps.
     Q_INVOKABLE QVariantMap readText(const QString &path) const;               // {text} or {problem}
     Q_INVOKABLE QString saveText(const QString &path, const QString &text);    // returns a problem, or nothing
@@ -31,6 +36,7 @@ Q_SIGNALS:
     void changed();
 
 private:
+    QStringList links() const;
     static bool plain(const QString &name);
     static QString freeName(const QDir &dir, const QString &name);
     QDir m_desktop, m_trash;

@@ -16,7 +16,6 @@ const groups = [
         { id: "org.blender.Blender", pic: "blender", name: "Blender", about: "3D scenes and titles" }] },
     { name: "Everyday", apps: [
         { id: "com.bitwarden.desktop", pic: "bitwarden", name: "Bitwarden", about: "Keeps your passwords" },
-        { id: "org.localsend.localsend_app", pic: "localsend", name: "LocalSend", about: "Send files to your phone" },
         { id: "org.libreoffice.LibreOffice", pic: "libreoffice", name: "LibreOffice", about: "Documents and slides" },
         { id: "org.mozilla.firefox", pic: "firefox", name: "Firefox", about: "A second browser" },
         { id: "com.google.Chrome", pic: "chrome", name: "Chrome", about: "Google’s browser" }] }]

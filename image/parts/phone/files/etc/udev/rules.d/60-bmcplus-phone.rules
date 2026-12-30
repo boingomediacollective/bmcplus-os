@@ -1,0 +1,2 @@
+# The person at the laptop may add and remove the phone camera.
+KERNEL=="v4l2loopback", GROUP="video", MODE="0660"

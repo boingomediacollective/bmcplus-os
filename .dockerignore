@@ -2,5 +2,8 @@ out
 .git
 node_modules
 usb-maker
+talk/target
+work
 guard/target
 drive/target
+phone/target

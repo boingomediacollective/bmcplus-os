@@ -48,7 +48,7 @@ public:
         block(u"mmcblk9p1"_s, u"own"_s, 0.5, u"vfat"_s, u"EFI"_s, {}, true, true);
         block(u"mmcblk9p2"_s, u"own"_s, 124, u"crypto_LUKS"_s, {}, {}, true, true);
         drive(u"boot"_s, u"Kingston DataTraveler"_s, u"usb"_s, true, u"K1"_s);
-        block(u"sdy"_s, u"boot"_s, 32, {}, {}, {}, false);
+        block(u"sdy"_s, u"boot"_s, 32, {}, {}, {}, false, true);        // our own rules mark it for the system
         block(u"sdy1"_s, u"boot"_s, 8, u"vfat"_s, u"BMCPLUS"_s, {}, true);
         block(u"sdy2"_s, u"boot"_s, 24, u"ext4"_s, u"saved"_s, {}, true);
         drive(u"stick"_s, u"SanDisk Ultra"_s, u"usb"_s, true, u"S1"_s);
@@ -122,6 +122,7 @@ private Q_SLOTS:
         QCOMPARE(d.property("list").toList().size(), 4);     // the empty card reader stays out
         QVERIFY(!named(d, u"This laptop’s drive"_s)[u"safe"_s].toBool());
         QVERIFY(!named(d, u"bmcOS USB"_s)[u"safe"_s].toBool());
+        QCOMPARE(named(d, u"bmcOS USB"_s)[u"kind"_s].toString(), u"usb"_s);
         QVERIFY(named(d, u"SHOOTS"_s)[u"safe"_s].toBool());
         QVERIFY(named(d, u"CAMERA"_s)[u"safe"_s].toBool());
         QCOMPARE(d.property("list").toList().last().toMap()[u"kind"_s].toString(), u"own"_s);

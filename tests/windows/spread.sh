@@ -7,6 +7,7 @@
 FILES=$1 OUT=$2; shift 2; HERE=$(cd "$(dirname "$0")"; pwd)
 WIN=/usr/lib/bmcplus/windows; S=~/.local/share/bmcplus/windows; [ -w /var/lib/bmcplus/space ] && S=/var/lib/bmcplus/space/windows
 mkdir -p "$OUT" ~/Downloads; : > "$OUT/results.txt"
+cp "$FILES/wins" "$OUT/wins"; chmod +x "$OUT/wins"; WINS=$OUT/wins   # nothing can be started straight from a USB stick
 tell() { [ -z "${TELL:-}" ] || { exec 7<> "/dev/tcp/${TELL%:*}/${TELL#*:}" && echo "$*" >&7 && read -r -t 20 <&7; exec 7>&-; } 2>/dev/null; }
 shot() { tell "shot $1"; command -v import >/dev/null && import -window root "$OUT/$1.png"; }
 note() { echo "$1" | tee -a "$OUT/results.txt"; tell "say $1"; }
@@ -36,8 +37,8 @@ while IFS='|' read -r name what file url args exe look more; do
 	fi
 	t=$(date +%s); $WIN run "$at" >> "$OUT/$id.txt" 2>&1 &
 	state="no window"
-	for _ in $(seq "${OPEN:-90}"); do sleep 1; "$FILES/wins" | grep -qiE "$look" && { state=opened; break; }; done
-	opened=$(($(date +%s) - t)); sleep "${SETTLE:-20}"; "$FILES/wins" > "$OUT/$id-windows.txt"
+	for _ in $(seq "${OPEN:-90}"); do sleep 1; "$WINS" | grep -qiE "$look" && { state=opened; break; }; done
+	opened=$(($(date +%s) - t)); sleep "${SETTLE:-20}"; "$WINS" > "$OUT/$id-windows.txt"
 	[ "$state" = opened ] && ! grep -qiE "$look" "$OUT/$id-windows.txt" && state="opened, then closed by itself"
 	grep -qi 'winedbg\|program error' "$OUT/$id-windows.txt" && state="$state, with an error"
 	shot "$id"

@@ -9,22 +9,21 @@ type clear; systemctl is-active bmcplus-firewall bmcplus-guard; systemctl --fail
 key ret
 wait 5
 shot service
-type clear; printf 'X5O!P%%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > ~/Downloads/eicar.com; sleep 1; ls -l ~/Downloads; ls /var/lib/bmcplus/guard; nft list ruleset
+type clear; echo WDVPIVAlQEFQWzRcUFpYNTQoUF4pN0NDKTd9JEVJQ0FSLVNUQU5EQVJELUFOVElWSVJVUy1URVNULUZJTEUhJEgrSCo= | base64 -d > ~/Downloads/eicar.com; sleep 2; ls -l ~/Downloads; bmc-guard ask '{"do":"state"}'
 key ret
-wait 2
+wait 5
 shot set-aside
-type clear; printf '#!/bin/sh\necho runs\n' > ~/ok.sh; chmod +x ~/ok.sh; time ~/ok.sh; for i in $(seq 1500); do echo MZ$i > ~/Downloads/$i.dll; done; rm ~/Downloads/*.dll; curl -sI https://github.com | head -1; ps -eo rss,user,args | grep [b]mc-guard; echo PIN: ; bmc-guard ask '{"do":"firewall","value":false}'
+type clear; echo 'echo runs' > ~/ok.sh; chmod +x ~/ok.sh; time bash -c ~/ok.sh; for i in $(seq 1500); do echo MZ$i > ~/Downloads/$i.dll; done; rm ~/Downloads/*.dll; curl -sI https://github.com | head -1; ps -eo rss,user,args | grep [b]mc-guard; echo PIN: ; bmc-guard ask '{"do":"firewall","value":false}'
 key ret
 wait 9
 shot still-works
-key meta-i
-wait 3
-type defender
-wait 1
-shot search
+type clear; dbus-send --session --dest=tv.bmcplus.Shell /Shell tv.bmcplus.Shell.trigger string:settings/security
 key ret
-wait 2
+wait 5
 shot page
+scroll 12
+wait 2
+shot page-below
 key ctrl-alt-t
 wait 4
 type clear; mkdir -p ~/Pictures/Trip; for i in $(seq 60); do head -c 20000 /dev/urandom > ~/Pictures/Trip/$i.jpg.locked; sleep .1; done; echo not stopped

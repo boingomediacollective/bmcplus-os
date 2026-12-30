@@ -1,0 +1,26 @@
+[package]
+name = "bmc-phone"
+version = "0.1.0"
+edition = "2021"
+description = "bmcOS and phones: files both ways, and the phone as a camera"
+
+[dependencies]
+bytes = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["server", "client", "http1", "http2"] }
+hyper-util = { version = "0.1", features = ["tokio", "server-auto"] }
+libc = "0.2"
+qrcodegen = "1.8"
+rcgen = { version = "0.13", default-features = false, features = ["ring", "crypto"] }
+serde_json = "1"
+sha2 = "0.10"
+socket2 = "0.6"
+time = { version = "0.3", features = ["parsing"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "io-util", "io-std", "process", "sync", "time"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

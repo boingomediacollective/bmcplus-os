@@ -10,6 +10,8 @@ Item {
     readonly property string openId: mine ? mine.id : own && Programs.has(own) ? own : ""
     readonly property var job: Toolbox.jobs[app.id] ?? null
     readonly property string state_: job?.state ?? ""
+    signal offer(point at)
+    TapHandler { acceptedButtons: Qt.RightButton; enabled: r.openId !== ""; onTapped: r.offer(point.position) }
     height: Math.max(64, words.implicitHeight + 22)
     Image {
         id: im

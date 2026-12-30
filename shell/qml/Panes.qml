@@ -86,6 +86,7 @@ Item {
     NumberAnimation { id: up; property: "opacity"; from: 0; to: 1; duration: Theme.quick }
     function rise(what) { up.stop(); up.target = what; up.start() }
 
+    Pop { id: more; whole: true }
     Sheet {
         id: find
         name: "find"; x: (parent.width - width) / 2; y: 8; width: Math.max(440, Math.min(560, p.width * .36)); gap: 8
@@ -94,15 +95,14 @@ Item {
             const q = query.text.trim().toLowerCase()
             const all = Shell.apps.map(a => ({ name: a.name, kind: "App", app: a.id, go: () => Shell.open(a.id) }))
                 .concat(q ? Pref.find(q).slice(0, 5).map(s => ({ name: s.title, kind: s.whole ? "Settings" : "Settings, " + s.pageName, app: "settings", sure: true, go: () => Shell.openSetting(s.page, s.whole ? "" : s.title) })) : Shell.recent.slice(0, 3).map(f => ({ name: f.split("/").pop(), kind: "Opened lately", path: f, face: Files.kindAt(f), go: () => Shell.openFile(f, Files.kindAt(f)) })))
-                .concat(Files.items.map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", path: f.path, face: f.kind, go: () => Shell.openFile(f.path, f.kind) })))
-                .concat(q && seek.query ? seek.items.filter(f => !Files.items.some(d => d.path === f.path)).map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", path: f.path, face: f.kind, go: () => Shell.openFile(f.path, f.kind) })) : [])
+                .concat(Files.items.filter(f => f.kind !== "app").map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", path: f.path, face: f.kind, go: () => Shell.openFile(f.path, f.kind) })))
+                .concat(q && seek.query ? seek.items.filter(f => f.kind !== "app" && !Files.items.some(d => d.path === f.path)).map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", path: f.path, face: f.kind, go: () => Shell.openFile(f.path, f.kind) })) : [])
                 .concat(Layouts.saved.map((l, i) => ({ name: l.name, kind: "Layout", icon: "windows", go: () => Layouts.open(i) })))
                 .concat([{ name: "Workspaces and layouts", kind: "Action", icon: "windows", go: () => Shell.pane = "spaces" }, { name: "Clipboard history", kind: "Action", icon: "clipboard", go: () => Shell.pane = "clips" }, { name: "Show me around", kind: "Action", icon: "info", go: () => Shell.lookAround() }, { name: "Edit the control center", kind: "Action", icon: "sliders", go: () => Shell.editControls() }, { name: "Lock", kind: "Action", icon: "lock", go: () => Shell.lock() }, { name: "Restart", kind: "Action", icon: "restart", go: () => Sys.restart() }, { name: "Shut down", kind: "Action", icon: "power", go: () => Sys.powerOff() }])
             const hit = q ? all.filter(x => x.sure || x.name.toLowerCase().includes(q)) : all.filter(x => x.kind === "Opened lately").concat(all.slice(0, 5))
-            if (!q) return hit.slice(0, 7)
-            // Names that start with it first, apps before the rest; the list's own order settles ties.
-            const rank = (x, i) => (x.name.toLowerCase().startsWith(q) ? 0 : 2000) + (x.kind === "App" ? 0 : 1000) + Math.min(i, 999)
-            return hit.map((x, i) => [rank(x, i), x]).sort((a, b) => a[0] - b[0]).slice(0, 7).map(x => x[1])
+            // The app of that name first, then what starts with it, then the rest, each in the order above.
+            const rank = x => { const n = x.name.toLowerCase(); return (n === q ? 4 : 0) + (n.startsWith(q) ? 2 : 0) + (x.kind === "App" ? 1 : 0) }
+            return (q ? hit.map((x, i) => ({ x: x, i: i, r: rank(x) })).sort((a, b) => b.r - a.r || a.i - b.i).map(y => y.x) : hit).slice(0, 7)
         }
         Browser { id: seek }
         Timer { id: soon; interval: 250; onTriggered: seek.search(query.text) }
@@ -136,6 +136,10 @@ Item {
                         anchors.fill: parent; radius: 9; ringInside: true; activeFocusOnTab: false; label: hitRow.modelData.name + ", " + hitRow.modelData.kind
                         onClicked: { Shell.pane = ""; hitRow.modelData.go() }
                         onHoveredChanged: if (hovered) find.at = hitRow.index
+                        TapHandler {
+                            enabled: hitRow.modelData.kind === "App"; acceptedButtons: Qt.RightButton
+                            onTapped: { const p = hitRow.mapToItem(more.parent, point.position.x, point.position.y); more.show([{ name: "Open", icon: "up", go: () => { Shell.pane = ""; hitRow.modelData.go() } }, { line: true }].concat(Shell.here(hitRow.modelData.app) ? Shell.appRows(hitRow.modelData.app) : []), p) }
+                        }
                         Item {
                             x: 8; width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter
                             AppIcon { visible: !!hitRow.modelData.app; app: hitRow.modelData.app ?? ""; size: 32 }
