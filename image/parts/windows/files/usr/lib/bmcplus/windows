@@ -82,7 +82,7 @@ FOLDERS=(Desktop Documents Downloads Music Pictures Videos)
 
 use() {   # makes the space if it is new, and points Wine at it
 	local at=$SPACES/$1
-	export WINEPREFIX=$at WINEDEBUG=${WINEDEBUG:--all} WINELOADER=$WINE/bin/wine WINESERVER=$WINE/bin/wineserver
+	export WINEPREFIX=$at WINEDEBUG=${WINEDEBUG:--all,err+module} WINELOADER=$WINE/bin/wine WINESERVER=$WINE/bin/wineserver
 	export PATH=$WINE/bin:$PATH
 	# Wine writes its menu entries here; keep() turns them into ours.
 	mkdir -p "$NOTES/entries" "$SPACES" "$DATA/Trash/files" "$DATA/Trash/info"
@@ -158,8 +158,22 @@ follow() {
 
 tell() {   # programs end with all sorts of numbers, so only Wine's own words count as a failure
 	grep -q '^ended 0' "$1" && return
-	if grep -qiE 'Bad EXE|not a valid|ended 193' "$1"; then echo "failed This file isn’t a complete Windows program, or it was made for a different kind of processor."
+	local part; part=$(sed -n 's/.*import_dll Library \([^ ]*\) .*not found.*/\1/p' "$1" | head -1)
+	if [ -n "$part" ]; then echo "failed It needs something that isn’t here: $part."
+	elif grep -qiE 'Bad EXE|not a valid|ended 193' "$1"; then echo "failed This file isn’t a complete Windows program, or it was made for a different kind of processor."
 	elif grep -qiE 'ShellExecuteEx failed|could not be started|^bwrap|^nsenter' "$1"; then echo "failed It couldn’t be started."; fi
+}
+
+# Many installers only work from a drive with a letter. Home is Z:, and anything else, such as a USB drive, gets the
+# next free one.
+letter() {
+	local at=$SPACES/$1/dosdevices dir l
+	case $2 in "$HOME"/*|"$SPACES"/*) return ;; esac
+	case $2 in /run/media/*/*/*|/media/*/*/*) dir=$(cut -d/ -f1-5 <<<"$2"); [ -d "$dir" ] || dir=$(dirname "$2") ;; *) dir=$(dirname "$2") ;; esac
+	for l in e f g h i j k l m n o p q r s t u v w x y; do
+		[ "$(readlink "$at/$l:")" = "$dir" ] && return
+		[ -e "$at/$l:" ] || { ln -sfn "$dir" "$at/$l:"; return; }
+	done
 }
 
 entries_of() { grep -lx "X-BMC-Windows=$1" "$ENTRIES"/bmcwin-*.desktop 2>/dev/null; }
@@ -176,6 +190,7 @@ run)
 	use "$space" || exit 1
 	cd "$(dirname "$file")" || exit 1
 	case $file in "$HOME"/Desktop/*|"$HOME"/Documents/*|"$HOME"/Downloads/*|"$HOME"/Music/*|"$HOME"/Pictures/*|"$HOME"/Videos/*|"$HOME"/Shared/*|"$SPACES"/*|/run/media/*|/media/*) ;; */.*|/tmp/*|"$HOME/$(basename "$file")") SHOWN=$file ;; *) SHOWN=$(dirname "$file") ;; esac
+	letter "$space" "$file"
 	follow "$space" /unix "$file" "${@:3}" ;;
 open)
 	space=${2:?}; line=$(cat "$NOTES/entries/${3:?}") || exit 1

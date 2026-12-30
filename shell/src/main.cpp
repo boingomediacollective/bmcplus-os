@@ -76,3 +76,13 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Windows", &windows.emplace());
     }
+    qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");
+
+    QQmlApplicationEngine engine;
+    engine.addImageProvider(u"glyph"_s, new Glyphs);
+    engine.addImageProvider(u"glow"_s, new Glow);
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); },
+                     Qt::QueuedConnection);
+    engine.loadFromModule("BMC", greeting ? "Greeter" : "Main");
+    return app.exec();
+}

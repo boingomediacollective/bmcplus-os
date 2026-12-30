@@ -23,15 +23,15 @@ ok "Notepad++ shows up in the dock's list" 'grep -q "installed bmcwin-npp-notepa
 N=$(ls $E/bmcwin-npp-*.desktop | head -1); cat "$N"
 ok "with its own icon" '[ -s "$(sed -n s/^Icon=//p "$N")" ] && ! grep -q icons/program.png "$N"'
 ok "no shortcut files are left on the desktop" '[ -z "$(ls ~/Desktop)" ]'
-seen "Notepad\+\+$" 30 || { $(sed -n s/^Exec=//p "$N") & seen "Notepad\+\+$"; }
-front "Notepad\+\+$"; xdotool type "Hello from bmcOS"; sleep 1; shot npp
-ok "it opens" 'seen "Notepad\+\+$" 5'
-xdotool key ctrl+s; sleep 2; shot npp-save; ok "its window has the name bmcOS looks for" 'xprop -id $(xdotool search --onlyvisible --name "Notepad\+\+$" | head -1) WM_CLASS | grep -qi "$(sed -n s/^StartupWMClass=//p "$N")"'
+seen "Notepad\+\+( .Admin.*)?$" 30 || { $(sed -n s/^Exec=//p "$N") & seen "Notepad\+\+( .Admin.*)?$"; }
+front "Notepad\+\+( .Admin.*)?$"; xdotool type "Hello from bmcOS"; sleep 1; shot npp
+ok "it opens" 'seen "Notepad\+\+( .Admin.*)?$" 5'
+xdotool key ctrl+s; sleep 2; shot npp-save; ok "its window has the name bmcOS looks for" 'xprop -id $(xdotool search --onlyvisible --name "Notepad\+\+( .Admin.*)?$" | head -1) WM_CLASS | grep -qi "$(sed -n s/^StartupWMClass=//p "$N")"'
 xdotool key Escape; $WIN stop npp; ok "everything in a space can be closed at once" 'gone "Notepad" 20'
 
 echo "--- An MSI installer (7-Zip)"
 $WIN run 7z2501-x64.msi > /tmp/7z.txt & ok "the installer opens" 'seen "7-Zip.*Setup" 90'; sleep 2; shot 7z-1
-front "7-Zip.*Setup"; xdotool key alt+n; sleep 1; xdotool key alt+a; sleep .5; xdotool key alt+n; sleep 1; xdotool key alt+n; sleep 1; xdotool key alt+i
+front "7-Zip.*Setup"; xdotool key alt+n; sleep 1; xdotool mousemove 471 492 click 1; sleep .5; xdotool key alt+n; sleep 1; xdotool key alt+n; sleep 1; xdotool key alt+i
 until_true 'grep -q "^installed" /tmp/7z.txt'; sleep 3; shot 7z-2; xdotool key alt+f; gone "7-Zip.*Setup" 10
 cat /tmp/7z.txt; Z=$(ls $E/bmcwin-7z*.desktop $E/bmcwin-program-*.desktop 2>/dev/null | head -1)
 ok "7-Zip is in the list" '[ -n "$Z" ]'; sp=$(sed -n s/^X-BMC-Windows=//p "$Z")
