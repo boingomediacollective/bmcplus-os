@@ -33,8 +33,10 @@ QtObject {
     readonly property color main: light ? "#0a1c3a" : "#dfe5ef"
     readonly property color mainInk: light ? "#ffffff" : "#07101f"
 
-    readonly property int quick: full ? 220 : 120
-    readonly property int slow: full ? 420 : 160
+    readonly property string motion: Shell.motion || (full ? "smooth" : "quick")
+    readonly property int quick: ({ off: 0, quick: 120, smooth: 220 })[motion]
+    readonly property int slow: ({ off: 0, quick: 160, smooth: 420 })[motion]
+    readonly property real pace: ({ off: 0, quick: .5, smooth: 1 })[motion]     // for windows, which KWin moves
 
     function pic(path) { return Desk.brand + "/" + path }
     function hex(c) { return ("" + c).slice(-6) }

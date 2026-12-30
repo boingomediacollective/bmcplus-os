@@ -1,0 +1,84 @@
+# BMC+ Toolbox with the real app store: install, open, share the processor, remove. Wants 8192 MB of memory.
+wait 55
+click 1085 988
+wait 6
+click 848 1032
+wait 3
+shot get
+click 1370 816
+wait 25
+shot ask
+click 1094 645
+wait 8
+shot progress
+wait 40
+shot progress-later
+wait 60
+shot got
+key ctrl-alt-t
+wait 4
+type cat /run/bmcplus/space; ls -ld /var/lib/bmcplus/space; sysctl kernel.apparmor_restrict_unprivileged_userns; df -h /var/lib/bmcplus/space; flatpak --user list; unshare -Ur true; echo user $?
+key ret
+wait 4
+type bmc() { /usr/lib/bmcplus/bmc-apps "$@"; }; bmc list; bmc size com.obsproject.Studio; bmc size org.kde.kdenlive; bmc size com.bitwarden.desktop
+key ret
+wait 20
+shot words
+key meta
+wait 2
+type localsend
+wait 1
+shot search
+key ret
+wait 12
+shot localsend
+key meta
+wait 2
+type brave
+wait 1
+key ret
+wait 10
+key meta
+wait 2
+type toolbox
+wait 1
+key ret
+wait 2
+click 548 365
+wait 5
+shot mixer
+drag 782 592 782 500
+wait 3
+shot mixer-raised
+click 548 401
+wait 2
+shot motion
+key alt-tab
+wait 1
+key ctrl-alt-t
+wait 4
+type clear; cd /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice; grep . */cpu.weight; cat /run/bmcplus/power-mode; systemctl --failed --no-pager
+key ret
+wait 4
+shot weights
+key meta
+wait 2
+type toolbox
+wait 1
+key ret
+wait 2
+click 548 329
+wait 2
+shot yours
+click 1372 367
+wait 2
+shot remove-ask
+click 1094 645
+wait 8
+shot removed
+click 548 293
+wait 1
+click 1270 304
+type audacity
+wait 5
+shot store-search

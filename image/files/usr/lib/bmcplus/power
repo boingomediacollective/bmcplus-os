@@ -1,19 +1,38 @@
 #!/bin/sh
-# Turns the power choice from the top bar into processor settings. The desktop only writes one word.
-read -r mode < /run/bmcplus/power-mode
+# Turns the power choice into processor settings. This runs as root and the desktop can write the file it reads,
+# so only these exact words count: MODE [LIMIT 40-100] [burst|steady]
+SYS=${1:-/sys}; FILE=${2:-/run/bmcplus/power-mode}
+read -r mode limit burst rest < "$FILE"
+case $limit in 100|[4-9][0-9]) ;; *) limit=100 ;; esac
+case $burst in steady) steady=1 ;; *) steady=0 ;; esac
+
+# On battery, Automatic leans toward lasting longer.
+plugged=1
+for s in "$SYS"/class/power_supply/*; do
+	[ "$(cat "$s/type" 2>/dev/null)" = Battery ] || continue
+	[ "$(cat "$s/scope" 2>/dev/null)" = Device ] && continue
+	[ "$(cat "$s/status" 2>/dev/null)" = Discharging ] && plugged=0
+done
+gov=powersave epp=balance_performance top=100
 case $mode in
-	auto)   gov=powersave   epp=balance_performance top=100 ;;
-	edit)   gov=powersave   epp=balance_performance top=100 ;;
-	render) gov=performance epp=performance         top=100 ;;
-	live)   gov=performance epp=performance         top=100 ;;
-	quiet)  gov=powersave   epp=power               top=60 ;;
+	auto)   [ $plugged = 1 ] || epp=balance_power ;;
+	edit)   ;;
+	render|live) gov=performance epp=performance ;;
+	quiet)  epp=power top=60 ;;
 	*) exit 0 ;;
 esac
-cd /sys/devices/system/cpu || exit 0
+[ "$limit" -lt $top ] && top=$limit
+cd "$SYS/devices/system/cpu" || exit 0
+if [ -w intel_pstate/no_turbo ]; then echo $steady > intel_pstate/no_turbo
+elif [ -w cpufreq/boost ]; then echo $((1 - steady)) > cpufreq/boost; fi 2>/dev/null
 [ -w intel_pstate/max_perf_pct ] && echo $top > intel_pstate/max_perf_pct
 for c in cpufreq/policy*; do
-	grep -qw "$gov" $c/scaling_available_governors 2>/dev/null || case $gov in powersave) gov=schedutil ;; esac
-	echo $gov > $c/scaling_governor
-	[ -w $c/energy_performance_preference ] && echo $epp > $c/energy_performance_preference
+	[ -d "$c" ] || continue
+	g=$gov
+	grep -qw "$g" "$c/scaling_available_governors" 2>/dev/null || case $g in powersave) g=schedutil ;; esac
+	echo $g > "$c/scaling_governor"
+	[ -w "$c/energy_performance_preference" ] && echo $epp > "$c/energy_performance_preference"
+	# Processors that intel_pstate doesn't run have their ceiling here.
+	[ -e intel_pstate/max_perf_pct ] || echo $(($(cat "$c/cpuinfo_max_freq") * top / 100)) > "$c/scaling_max_freq"
 done 2>/dev/null
 exit 0

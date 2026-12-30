@@ -86,7 +86,7 @@ fonts-noto-mono
 # Small apps, screenshots and recording
 libkwaylandclient6
 libkpipewire6
-libkpipewirerecord6
+libpipewire-0.3-0t64
 libqt6multimedia6
 qml6-module-qtmultimedia
 qml6-module-org-kde-pipewire
