@@ -1,0 +1,5 @@
+pkg_check_modules(FLATPAK REQUIRED IMPORTED_TARGET flatpak)
+qt_add_executable(bmc-apps main.cpp)
+target_link_libraries(bmc-apps PRIVATE Qt6::Core PkgConfig::FLATPAK)
+target_compile_definitions(bmc-apps PRIVATE QT_NO_KEYWORDS)
+install(TARGETS bmc-apps DESTINATION lib/bmcplus)
