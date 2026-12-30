@@ -1,9 +1,10 @@
-// Task Manager, Notes, Clock, Calendar and Fonts.
+// Task Manager, Notes, Clock, Calendar, Fonts and Voice Recorder.
 #include "alarms.h"
 #include "dates.h"
 #include "fontbox.h"
 #include "notebook.h"
 #include "tasks.h"
+#include "voice.h"
 #include <QTemporaryDir>
 #include <QtTest>
 #include <unistd.h>
@@ -318,6 +319,36 @@ private Q_SLOTS:
         QCOMPARE(QDir(d.filePath(u"fonts"_s)).entryList(QDir::Files).size(), 1);
         QCOMPARE(f.remove(u"Geist"_s), QString());
         QCOMPARE(QDir(d.filePath(u"fonts"_s)).entryList(QDir::Files).size(), 0);
+    }
+
+    // Voice Recorder
+    void soundHasALevel()
+    {
+        const QByteArray quiet(2000, 0);
+        QByteArray loud(2000, 0);
+        for (int i = 0; i < loud.size(); i += 2)
+            qToLittleEndian<qint16>((i / 2) % 2 ? 20000 : -20000, loud.data() + i);
+        QCOMPARE(Voice::loudness(quiet.constData(), quiet.size()), 0.);
+        QCOMPARE(Voice::loudness(nullptr, 0), 0.);
+        QVERIFY(Voice::loudness(loud.constData(), loud.size()) > .9);
+    }
+    void aCutOffRecordingStillPlays()
+    {
+        QTemporaryDir d;
+        put(d.filePath(u"One.wav.part"_s), Voice::head(0, 48000, 2) + QByteArray(9600, 'x'));       // its length was never filled in
+        put(d.filePath(u"Empty.wav.part"_s), Voice::head(0, 48000, 1));
+        put(d.filePath(u"Two.wav"_s), "kept");
+        put(d.filePath(u"Two.wav.part"_s), Voice::head(0, 44100, 1) + "abcd");
+        QCOMPARE(Voice::rescue(d.path()), 1);
+        QFile f(d.filePath(u"One.wav"_s));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray all = f.readAll();
+        QCOMPARE(all.left(44), Voice::head(9600, 48000, 2));
+        QCOMPARE(all.size(), 9644);
+        QVERIFY(!QFile::exists(d.filePath(u"Empty.wav.part"_s)));
+        QFile two(d.filePath(u"Two.wav"_s));
+        QVERIFY(two.open(QIODevice::ReadOnly));
+        QCOMPARE(two.readAll(), "kept");        // never over another one
     }
 };
 QTEST_MAIN(TestEveryday)
