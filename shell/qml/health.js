@@ -42,7 +42,7 @@ function checks(f) {
 function mood(list) { return list.some(c => c.tone === LIVE) ? LIVE : list.some(c => c.tone === WAIT) ? WAIT : GOOD }
 
 const NAMES = { "bmc-shell": "The desktop", kscreenlocker_greet: "The lock screen", kwin_wayland: "The window manager", "bmc-guard": "The defender", "bmc-lockd": "The lock", "bmc-apps": "The app installer",
-    "bmcplus-lost": "Lost laptop help", "bmcplus-guard": "The defender", "bmcplus-firewall": "The firewall", "bmcplus-disk": "Updates and drives", "bmcplus-session": "The desktop", "bmcplus-health": "Health and reports",
+    "bmc-talk": "Messages and calls", "bmcplus-lost": "Lost laptop help", "bmcplus-guard": "The defender", "bmcplus-firewall": "The firewall", "bmcplus-disk": "Updates and drives", "bmcplus-session": "The desktop", "bmcplus-health": "Health and reports",
     brave: "Brave", obs: "OBS", Xwayland: "Support for older apps", NetworkManager: "Wi-Fi and network", pipewire: "Sound", wireplumber: "Sound" }
 const SIGNALS = { SIGSEGV: "It used memory that wasn’t its own", SIGABRT: "It stopped itself after an error", SIGBUS: "It couldn’t read something it needed", SIGFPE: "It did an impossible sum", SIGILL: "It asked for something this processor can’t do", SIGSYS: "It tried something it isn’t allowed to", SIGTRAP: "It stopped itself after an error" }
 function called(program) { return NAMES[program] ?? (program ? program.charAt(0).toUpperCase() + program.slice(1) : "A program") }
