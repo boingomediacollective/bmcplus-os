@@ -52,7 +52,7 @@ jobs:
       - name: Share a drive
         shell: pwsh
         run: |
-          Start-Process python -ArgumentList "-u", "tests/windows/pc.py", "target/debug/bmc-share.exe" -RedirectStandardOutput pc.txt -RedirectStandardError pc-err.txt -NoNewWindow
+          Start-Process python -ArgumentList "-u", "tests/windows/pc.py", "target/debug/bmc-share.exe" -RedirectStandardOutput pc.txt -RedirectStandardError pc-err.txt -WindowStyle Hidden
           for ($i = 0; $i -lt 60 -and !(Test-Path code.txt); $i++) { Start-Sleep 1 }
           Get-Content pc.txt, pc-err.txt
       - uses: actions/upload-artifact@v4
