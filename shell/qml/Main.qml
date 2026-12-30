@@ -149,6 +149,7 @@ Parts {
         Bar { anchors.fill: parent }
     }
 
+    Binding { target: Shell; property: "dockPlace"; value: dock.place }
     Window {
         id: dock
         // Out of the way whenever a window reaches into its place. The pointer at the edge brings it back.
@@ -159,7 +160,7 @@ Parts {
         onInTheWayChanged: think.restart()
         Timer { id: think; interval: dock.inTheWay ? 60 : 220; onTriggered: dock.tuck = dock.inTheWay }
         property bool peek: false
-        readonly property real slide: tuck && Shell.dockHides && !peek && !face.dragging && !edge.containsDrag ? 1 : 0
+        readonly property real slide: tuck && Shell.dockHides && Shell.pane !== "tour" && !peek && !face.dragging && !edge.containsDrag ? 1 : 0
         property real gone: slide
         Behavior on gone { NumberAnimation { duration: Theme.slow; easing.type: Easing.OutCubic } }
         visible: Shell.inside; color: "transparent"; title: "Dock"
@@ -186,7 +187,7 @@ Parts {
             y: Shell.dockLeft ? (dock.height - height) / 2 : dock.height - height - 12 + (height + 14) * dock.gone
         }
         Rectangle {
-            readonly property string says: face.carried && face.away && face.canLeave ? "Let go to remove" : face.pointed
+            readonly property string says: face.carried && face.away && face.canLeave ? "Let go to remove" : Pref.dockTips ? face.pointed : ""
             visible: says !== "" && dock.gone < .1; radius: 8; color: Theme.solid; border.color: Theme.ring
             width: tip.implicitWidth + 22; height: 28
             readonly property real mid: face.pointedAt
@@ -269,6 +270,7 @@ Parts {
             else if (name === "play") Playing.toggle()
             else if (name === "next-song") Playing.next()
             else if (name === "last-song") Playing.previous()
+            else if (name === "read-aloud") Pref.reader = Tune.hasReader && !Pref.reader
             else if (!Shell.inside) return
             else if (name === "power-key") Rest.press()
             else if (name === "controls") Shell.toggle("quick")

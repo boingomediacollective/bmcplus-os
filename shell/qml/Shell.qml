@@ -260,6 +260,8 @@ QtObject {
         toast(icon, title, body, acts ?? [])
     }
     signal flash()
+    property rect dockPlace           // where the dock sits, for the look around
+    function lookAround() { pane = "tour" }
     function lock() { if (inside) { pane = ""; Desk.lock() } }
     function enter() { stage = "desk"; Audio.play("click") }
     function signIn() { if (inside) pane = "signin" }   // the shared BMC+ sign-in, over whatever is open

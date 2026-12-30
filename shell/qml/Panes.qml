@@ -38,6 +38,7 @@ Item {
         MenuLine { icon: "sliders"; label: "Settings"; side: "Win I"; onClicked: Shell.open("settings") }
         MenuLine { icon: "grid"; label: "Edit widgets"; onClicked: Shell.pane = "widgets" }
         MenuLine { icon: "sun"; label: "Edit control center"; onClicked: Shell.editControls() }
+        MenuLine { icon: "info"; label: "Show me around"; onClicked: Shell.lookAround() }
         MenuLine { icon: "keyboard"; label: "Keyboard shortcuts"; onClicked: Shell.open("settings", "keys") }
         Rectangle { width: parent.width; height: 1; color: Theme.fill2 }
         MenuLine { icon: "lock"; label: "Lock"; side: "Win L"; onClicked: Shell.lock() }
@@ -72,6 +73,7 @@ Item {
         Use { name: "Memory"; v: Sys.memTotal ? Sys.memUsed / Sys.memTotal : 0; text: Sys.memUsed.toFixed(1) + " of " + Sys.memTotal.toFixed(1) + " GB" }
     }
 
+    Loader { anchors.fill: parent; active: Shell.pane === "tour"; sourceComponent: Tour {} }
     ControlCenter { id: quick; visible: Shell.pane === "quick"; x: parent.width - width - 14; y: 54; onVisibleChanged: if (visible) { show(); rise(this) } }
     Loader { anchors.fill: parent; active: Shell.pane === "controls"; onLoaded: { item.show(); p.rise(item) }
         sourceComponent: Item { function show() { ed.show() } function leave() { ed.leave() } MouseArea { anchors.fill: parent; onPressed: Shell.pane = "" } ControlEditor { id: ed; anchors.horizontalCenter: parent.horizontalCenter; y: 58 } } }

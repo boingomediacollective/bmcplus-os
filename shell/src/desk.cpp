@@ -51,6 +51,7 @@ Desk::Desk(bool greeting, QObject *parent) : QObject(parent), m_greeting(greetin
     shortcut(u"shot-screen"_s, tr("Screenshot"), {Qt::META | Qt::Key_Print});
     shortcut(u"record"_s, tr("Start or stop recording"), {Qt::META | Qt::ALT | Qt::Key_R});
     shortcut(u"show-desktop"_s, tr("Show the desktop"), {Qt::META | Qt::Key_D});
+    shortcut(u"read-aloud"_s, tr("Read the screen aloud"), {Qt::META | Qt::CTRL | Qt::Key_Return, Qt::META | Qt::CTRL | Qt::Key_Enter});
     shortcut(u"terminal"_s, tr("Terminal"), {Qt::CTRL | Qt::ALT | Qt::Key_T});
     shortcut(u"power-key"_s, tr("Power button"), {Qt::Key_PowerOff});
     shortcut(u"volume-up"_s, tr("Louder"), {Qt::Key_VolumeUp});
