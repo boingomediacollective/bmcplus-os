@@ -151,7 +151,12 @@ class Laptop:
         return {"now": now, "top": self.top}               # the hottest since it was turned on
 
     def safe(self):
-        return {w: self.tool("systemctl", "is-active", f"bmcplus-{u}.service").strip() == "active" for w, u in (("firewall", "firewall"), ("defender", "guard"))}
+        out = {}
+        for name, unit in (("firewall", "firewall"), ("defender", "guard")):
+            state = self.tool("systemctl", "show", "--value", "-p", "ActiveState", f"bmcplus-{unit}.service").strip()
+            if state in ("active", "inactive", "failed"):  # one that is still starting is neither on nor off
+                out[name] = state == "active"
+        return out
 
     def facts(self):
         out = {}
@@ -161,10 +166,6 @@ class Laptop:
                     out[name] = v
             except (OSError, ValueError) as e:             # one part that can't be read doesn't hide the rest
                 lost.log(f"{name}: {type(e).__name__}")
-        try:
-            out["since"] = int(time.time() - float(text(self.root / "proc/uptime").split()[0]))
-        except (ValueError, IndexError):
-            pass
         return out
 
 
@@ -220,7 +221,7 @@ def report(e, version, service=lambda unit: ([], "")):
         r.update(kind="program", program=plain(name, 60), what=plain(e.get("COREDUMP_SIGNAL_NAME", ""), 20), trace="\n".join(frames(message)))
     elif e.get("MESSAGE_ID") == FAILED and str(e.get("_PID")) == "1" and e.get("UNIT"):
         unit, result = str(e["UNIT"]), str(e.get("UNIT_RESULT", ""))
-        if result == "core-dump" or not unit.endswith(".service") or unit.startswith("systemd-coredump@"):
+        if result in ("core-dump", "oom-kill") or not unit.endswith(".service") or unit.startswith(("systemd-coredump@", "run-")):
             return None                                    # the crash itself is reported already
         calls, error = service(unit) if unit.startswith("bmcplus-") else ([], "")
         r.update(kind="service", program=plain(re.sub(r"@.*", "", unit.removesuffix(".service")), 60), what=plain(error or result, 60), trace="\n".join(calls))

@@ -136,6 +136,7 @@ by = {r["kind"]: r for r in done["reports"]}
 assert by["program"]["program"] == "crasher" and by["program"]["what"] == "SIGSEGV" and "inner (crasher)" in by["program"]["trace"], by
 assert by["service"]["program"] == "bmcplus-fails" and by["service"]["what"] == "FileNotFoundError" and "deep (fails:4)" in by["service"]["trace"], by
 assert by["memory"]["program"].startswith("python3"), by
+assert len(done["reports"]) == 3, "one report for each"
 assert "stop" not in by and kept == "[]"
 assert SECRET not in json.dumps(heard) + json.dumps(done)
 sent = {c["kind"] for h in heard for c in h["crashes"]}
