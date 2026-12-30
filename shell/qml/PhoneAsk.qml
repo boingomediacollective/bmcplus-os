@@ -9,7 +9,7 @@ Window {
     readonly property var ask: Phones.question
     readonly property bool on: ask.id !== undefined
     property var last: ({})
-    onAskChanged: if (on) last = ask
+    onAskChanged: if (ask.id !== undefined) last = ask      // `on` may not have followed yet
     onOnChanged: if (on && Shell.inside) Audio.play("notify")
     visible: on && Shell.inside; color: "transparent"; title: "Files from a phone"
     width: 400; height: words.implicitHeight + 104

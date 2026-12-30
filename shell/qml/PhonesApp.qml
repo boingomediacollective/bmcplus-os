@@ -69,11 +69,11 @@ FocusScope {
                 width: parent.width; height: 122; radius: Theme.r(14); color: Theme.fill
                 border.width: 1; border.color: Theme.ring
                 Row {
-                    visible: a.tray.length > 0; x: 20; spacing: 0; anchors.verticalCenter: parent.verticalCenter
+                    id: faces; visible: a.tray.length > 0; x: 24; spacing: 6; anchors.verticalCenter: parent.verticalCenter
                     Repeater { model: a.tray.slice(0, 3); FileFace { required property string modelData; required property int index; size: 62; kind: Files.kindAt(modelData); path: modelData; name: modelData.split("/").pop(); rotation: [-4, 3, -2][index] } }
                 }
                 Column {
-                    visible: a.tray.length > 0; x: 36 + 64 * Math.min(3, a.tray.length); width: parent.width - x - 60; spacing: 3; anchors.verticalCenter: parent.verticalCenter
+                    visible: a.tray.length > 0; x: faces.x + faces.width + 20; width: parent.width - x - 60; spacing: 3; anchors.verticalCenter: parent.verticalCenter
                     T { text: a.tray.length === 1 ? a.tray[0].split("/").pop() : a.tray.length + " things to send"; font.pixelSize: 17; font.weight: Font.DemiBold; width: parent.width; elide: Text.ElideMiddle }
                     T { text: Phones.near.length ? "Now pick a phone below." : "Waiting for a phone to show up."; quiet: true; width: parent.width; elide: Text.ElideRight }
                 }
