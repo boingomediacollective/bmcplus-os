@@ -82,15 +82,14 @@ Item {
         id: find
         name: "find"; x: (parent.width - width) / 2; y: 8; width: Math.max(440, Math.min(560, p.width * .36)); gap: 8
         property int at: 0
-        readonly property var pages: [["Background and look", "look"], ["Dock", "dock"], ["Widgets", "widgets"], ["Sound", "sound"], ["Brightness", "screen"], ["Touchpad", "touch"], ["Power and performance", "power"], ["Wi-Fi", "wifi"], ["Lock and PIN", "lock"], ["Account and BMC+ sign-in", "account"], ["Keyboard shortcuts", "keys"], ["About this laptop", "about"]]
         readonly property var hits: {
             const q = query.text.trim().toLowerCase()
             const all = Shell.apps.map(a => ({ name: a.name, kind: "App", app: a.id, go: () => Shell.open(a.id) }))
-                .concat(find.pages.map(s => ({ name: s[0], kind: "Setting", app: "settings", go: () => Shell.open("settings", s[1]) })))
+                .concat(q ? Pref.find(q).slice(0, 5).map(s => ({ name: s.title, kind: s.whole ? "Settings" : "Settings, " + s.pageName, app: "settings", sure: true, go: () => Shell.openSetting(s.page, s.whole ? "" : s.title) })) : Shell.recent.slice(0, 3).map(f => ({ name: f.split("/").pop(), kind: "Opened lately", path: f, face: Files.kindAt(f), go: () => Shell.openFile(f, Files.kindAt(f)) })))
                 .concat(Files.items.map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", path: f.path, face: f.kind, go: () => Shell.openFile(f.path, f.kind) })))
                 .concat(q && seek.query ? seek.items.filter(f => !Files.items.some(d => d.path === f.path)).map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", path: f.path, face: f.kind, go: () => Shell.openFile(f.path, f.kind) })) : [])
                 .concat([{ name: "Edit the control center", kind: "Action", icon: "sliders", go: () => Shell.editControls() }, { name: "Lock", kind: "Action", icon: "lock", go: () => Shell.lock() }, { name: "Restart", kind: "Action", icon: "restart", go: () => Sys.restart() }, { name: "Shut down", kind: "Action", icon: "power", go: () => Sys.powerOff() }])
-            const hit = q ? all.filter(x => x.name.toLowerCase().includes(q)) : all.slice(0, 5)
+            const hit = q ? all.filter(x => x.sure || x.name.toLowerCase().includes(q)) : all.filter(x => x.kind === "Opened lately").concat(all.slice(0, 5))
             return hit.sort((a, b) => q ? (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) : 0).slice(0, 7)
         }
         Browser { id: seek }

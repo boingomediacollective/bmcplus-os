@@ -63,6 +63,23 @@ Parts {
             Shell.waiting = false
         }
     }
+    // Another screen was plugged in.
+    Connections {
+        target: Screens
+        function use(name, how) {
+            const m = Screens.list.find(x => x.main && x.name !== name) ?? Screens.list.find(x => x.name !== name)
+            if (!m) return
+            if (how === "mirror") Screens.mirror(name, m.name)
+            else if (how === "only") { Screens.setMain(name); Screens.setOn(m.name, false) }
+            else { Screens.mirror(name, ""); Screens.place(name, "right") }
+        }
+        function onArrived(name, title) {
+            if (Pref.newScreen !== "ask") { use(name, Pref.newScreen); return }
+            Shell.notify("desktop", title, "How do you want to use this screen?", [{ name: "More room", go: () => use(name, "extend") }, { name: "Same picture", go: () => use(name, "mirror") }, { name: "Only this one", go: () => use(name, "only") }], "", true)
+        }
+    }
+    Timer { interval: 1800000; running: Shell.inside && Pref.spaceWarn; repeat: true; triggeredOnStart: true; onTriggered: Store.room() }
+    Connections { target: Store; property bool told: false; function onLow(left) { if (!told) Shell.notify("disk", "Space is running low", left + " left. Settings can clean up.", [{ name: "Make room", go: () => Shell.open("settings", "storage") }]); told = true } }
     Connections { target: Tune; function onDaylight(day) { Shell.look = day ? "light" : "dark" } }
     Binding { target: Rest; property: "busy"; value: Shell.watching || (Pref.awakeBusy && (root.recording || Care.busy.length > 0)) }
     Connections {
@@ -107,7 +124,7 @@ Parts {
         Sys.ready()
         Desk.titleBars(Shell.look)
         Desk.windowMotion(Theme.pace)
-        Tune.start(); Rest.start(); Posts.start(); Store.sweepTrash()
+        Tune.start(); Rest.start(); Pref.index(Pages.all); Posts.start(); Store.sweepTrash()
         Mixer.start(Pref.mono, Pref.rate, Pref.buffer)
         if (Account.ready) Desk.lockOnStart(true)
         if (Shell.startSound && Shell.stage === "intro") sting.start()
@@ -118,12 +135,15 @@ Parts {
     Window {
         id: bar
         visible: Shell.inside; color: "transparent"; title: "Top bar"
-        width: Screen.width - 28; height: 46
+        width: Screen.width - (flat ? 0 : 28); height: 46
         LayerShell.Window.scope: "dock"
         LayerShell.Window.layer: LayerShell.Window.LayerTop
         LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
-        LayerShell.Window.margins.left: Shell.filled ? 0 : 14
-        LayerShell.Window.margins.right: Shell.filled ? 0 : 14
+        readonly property bool flat: Shell.filled || Pref.barShape === "full"
+        readonly property int up: !flat && Pref.barShape === "floating" ? 8 : 0
+        LayerShell.Window.margins.top: up
+        LayerShell.Window.margins.left: flat ? 0 : 14
+        LayerShell.Window.margins.right: flat ? 0 : 14
         LayerShell.Window.exclusionZone: 46
         LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
         Bar { anchors.fill: parent }

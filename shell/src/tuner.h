@@ -50,6 +50,7 @@ private:
     void effect(const QString &name, bool on);
     void invoke(const QString &shortcut);
     void night();
+    void terminal();
     void setSpaces(int n);
     void readSpaces();
     void reader(bool on);

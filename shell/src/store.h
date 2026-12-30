@@ -19,6 +19,7 @@ class Store : public QObject {
 public:
     explicit Store(Prefs *prefs, QObject *parent = nullptr);
     Q_INVOKABLE void look();
+    Q_INVOKABLE void room();                                           // ends in low() when little is left
     Q_INVOKABLE void clean(const QString &id);                         // "cache", "apps" or "trash"
     Q_INVOKABLE static QString size(double bytes);
     Q_INVOKABLE void sweepTrash();                                     // things older than Pref.trashDays
@@ -38,6 +39,7 @@ Q_SIGNALS:
     void changed();
     void fontsChanged();
     void wallsAdded(const QStringList &paths, const QString &problem);
+    void low(const QString &left);
     void swept(int count);
 
 private:

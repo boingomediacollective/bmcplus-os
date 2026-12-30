@@ -2,7 +2,7 @@ import QtQuick
 import BMC.System
 Column {
     id: p
-    readonly property var resets: ["night", "nightWarm", "nightFrom", "nightTo"]
+    readonly property var resets: ["newScreen", "night", "nightWarm", "nightFrom", "nightTo"]
     property string pick: Screens.list[0]?.name ?? ""
     property bool own: false
     readonly property var it: Screens.list.find(s => s.name === pick) ?? Screens.list[0] ?? null
@@ -55,6 +55,9 @@ Column {
             Field { id: cr; label: "Refresh rate"; hint: "60"; numbers: true; width: 70; height: 34; big: 14 }
             Btn { label: "Try it"; height: 34; main: true; enabled: parseInt(cw.text) >= 640 && parseInt(ch.text) >= 480; onClicked: Screens.addSize(p.it.name, parseInt(cw.text), parseInt(ch.text), parseInt(cr.text) || 60) }
         }
+    }
+    Card { title: "Another screen"
+        OptPick { title: "When you plug one in"; find: "monitor hdmi projector second"; key: "newScreen"; options: [{ id: "ask", name: "Ask me" }, { id: "extend", name: "Use it for more room" }, { id: "mirror", name: "Show the same picture" }, { id: "only", name: "Use only the new one" }] }
     }
     Card { title: "Light"
         OptSlide { visible: Sys.hasBrightness; title: "Brightness"; from: 1; to: 100; value: Math.round(Sys.brightness * 100); onMoved: v => Sys.brightness = v / 100 }

@@ -10,8 +10,11 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusReply>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QKeySequence>
+#include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTime>
@@ -215,6 +218,8 @@ void Tuner::apply(const QString &k)
         write(u"kcminputrc"_s, u"Keyboard"_s, u"RepeatRate"_s, num("keyRate"));
     } else if (k == u"numLock")
         write(u"kcminputrc"_s, u"Keyboard"_s, u"NumLock"_s, yes("numLock") ? 0 : 1);
+    else if (k == u"termSize" || k == u"termColors")
+        terminal();
     else if (k == u"cursorSize") {
         write(u"kcminputrc"_s, u"Mouse"_s, u"cursorSize"_s, num("cursorSize"));
         auto s = QDBusMessage::createSignal(u"/KGlobalSettings"_s, u"org.kde.KGlobalSettings"_s, u"notifyChange"_s);
@@ -361,6 +366,23 @@ void Tuner::setSpaces(int want)
             d.call(u"removeDesktop"_s, ids.takeLast());
     }
     readSpaces();
+}
+
+// New terminals open with this. A file someone wrote by hand is left alone.
+void Tuner::terminal()
+{
+    const QString file = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/foot/foot.ini"_s, first = u"# Written by bmcOS Settings"_s;
+    QFile old(file);
+    if (old.open(QIODevice::ReadOnly) && !old.readLine(200).startsWith(first.toUtf8()))
+        return;
+    static const QMap<QString, QStringList> looks{{u"bmc"_s, {u"10141f"_s, u"f1f4f9"_s}}, {u"black"_s, {u"000000"_s, u"e6e6e6"_s}}, {u"paper"_s, {u"f7f5ef"_s, u"1d2433"_s}}, {u"matrix"_s, {u"050a06"_s, u"5fe38a"_s}}};
+    const QStringList c = looks.value(word("termColors"), looks[u"bmc"_s]);
+    QDir().mkpath(QFileInfo(file).path());
+    QSaveFile out(file);
+    if (out.open(QIODevice::WriteOnly)) {
+        out.write(u"%1\ninclude=/etc/xdg/foot/foot.ini\nfont=Noto Sans Mono:size=%2\n[colors]\nbackground=%3\nforeground=%4\n"_s.arg(first).arg(num("termSize")).arg(c[0], c[1]).toUtf8());
+        out.commit();
+    }
 }
 
 void Tuner::refreshMice()

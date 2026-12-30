@@ -64,6 +64,14 @@ QString Store::size(double b)
     return QString::number(qint64(b)) + u" B"_s;
 }
 
+void Store::room()
+{
+    const QStorageInfo disk(QDir::homePath());
+    const qint64 left = disk.bytesAvailable();
+    if (disk.isValid() && left < qMin<qint64>(disk.bytesTotal() / 12, 5'000'000'000))
+        Q_EMIT low(size(double(left)));
+}
+
 void Store::look()
 {
     const QStorageInfo disk(QDir::homePath());

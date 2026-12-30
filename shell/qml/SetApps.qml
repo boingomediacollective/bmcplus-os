@@ -3,7 +3,7 @@ import BMC.System
 Column {
     id: p
     property string sure
-    readonly property var resets: ["startApps", "openers"]
+    readonly property var resets: ["startApps"]
     readonly property var startable: Shell.apps.filter(a => a.id !== "trash" && !Pref.startApps.includes(a.id))
     Component.onCompleted: { AppCare.refresh(); if (Toolbox.ready) Toolbox.refresh() }
     Card { title: "Open with"; info: "The app that opens each kind of file or link."; find: "default apps browser player"

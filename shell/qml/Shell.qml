@@ -150,6 +150,8 @@ QtObject {
     property ListModel openApps: ListModel {}
     property ListModel notices: ListModel {}
     property bool unseen: false
+    property int waitingNotes: 0        // the lock screen shows how many, when that is chosen
+    onUnseenChanged: if (!unseen) { waitingNotes = 0; Desk.save("waiting", 0) }
     property string settingsPage: "look"
 
     // Settings, opened on one page with one row pointed out.
@@ -211,6 +213,7 @@ QtObject {
     property Connections arrived: Connections { target: Programs; function onChanged() { if (shell.starting && Programs.open[shell.starting] > 0) shell.starting = "" } }
     function openFile(path, kind) {
         pane = ""
+        if (kind !== "folder") remember(path)
         const other = kind === "folder" ? "" : AppCare.opener(kind, path)      // chosen in Settings, Apps
         if (other && Programs.has(other)) { Programs.start(other, [path]); return }
         if (kind === "folder") openWith("files", path)
@@ -232,6 +235,12 @@ QtObject {
     function toggle(name) { if (inside) pane = pane === name ? "" : name }
     function flip(list, id) { return list.includes(id) ? list.filter(x => x !== id) : list.concat([id]) }
 
+    // A date the way Settings says: Dec 30, 2026 or in numbers. `brief` leaves the year out where that still reads well.
+    function day(when, brief) { return Qt.formatDate(when, ({ us: brief ? "M/d" : "M/d/yyyy", eu: brief ? "d/M" : "d/M/yyyy", iso: brief ? "MM-dd" : "yyyy-MM-dd" })[Pref.dateStyle] ?? (brief ? "MMM d" : "MMM d, yyyy")) }
+    property var recent: Desk.load("recent", [])          // files opened lately, for search
+    function remember(path, kind) { if (Pref.recents) { recent = [path].concat(recent.filter(p => p !== path)).slice(0, 12); Desk.save("recent", recent) } }
+    property Connections forgetting: Connections { target: Pref; function onRecentsChanged() { if (!Pref.recents) { shell.recent = []; Desk.save("recent", []) } } }
+
     // Quiet by hand, or by itself while recording, in full screen or at night.
     readonly property bool quietNow: quietTime || (Pref.quietRecording && Capture.recording) || (Pref.quietFull && filled) || (Pref.quietNight && nightHours)
     property bool nightHours: false
@@ -244,7 +253,7 @@ QtObject {
         if (level === "off") return
         notices.insert(0, { icon: icon, title: title, body: body, at: Date.now() })
         while (notices.count > 30) notices.remove(30)
-        if (pane !== "notes") unseen = true
+        if (pane !== "notes") { unseen = true; Desk.save("waiting", ++waitingNotes) }
         if (level === "list" || (quietNow && !urgent)) return
         if (level === "all" && Pref.noteSound) Audio.play("notify")
         if (Pref.flash) flash()

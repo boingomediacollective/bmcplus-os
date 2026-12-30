@@ -73,7 +73,6 @@ int main(int argc, char **argv)
     Audio audio;
     Desk desk(greeting);
     Files files;
-    Prefs prefs(greeting);
     Programs programs;
     if (!greeting)
         programs.connectWindows();

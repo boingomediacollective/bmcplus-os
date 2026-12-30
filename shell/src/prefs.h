@@ -1,5 +1,6 @@
 #pragma once
 #include <QQmlPropertyMap>
+#include <QDateTime>
 #include <QVariant>
 
 // Every choice in Settings that isn't one of Shell's own. QML reads and writes them by name (Pref.barShape), they save
@@ -18,6 +19,8 @@ public:
     static const QList<Rule> &rules();
     static const QList<Rule> &shellRules();                             // the older choices that live in Shell
     static bool fits(const Rule &rule, QVariant &value);                // also turns the value into the right type
+
+    static QString day(const QDateTime &when, bool full = false);       // a date and time the way Settings says
 
     explicit Prefs(bool readOnly = false, QObject *parent = nullptr);
 

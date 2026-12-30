@@ -1,4 +1,5 @@
 #include "browser.h"
+#include "prefs.h"
 #include "zip.h"
 #include <QClipboard>
 #include <QCoreApplication>
@@ -141,7 +142,7 @@ QVariantMap entry(const QFileInfo &f)
     const bool folder = f.isDir();
     return {{u"name"_s, f.fileName()}, {u"path"_s, f.absoluteFilePath()}, {u"folder"_s, folder},
             {u"kind"_s, Browser::kind(f.fileName(), folder)}, {u"size"_s, folder ? QString() : QLocale().formattedDataSize(f.size(), 1, QLocale::DataSizeTraditionalFormat)},
-            {u"changed"_s, QLocale().toString(f.lastModified(), u"MMM d, h:mm AP"_s)}};
+            {u"changed"_s, Prefs::day(f.lastModified())}};
 }
 }
 
@@ -644,7 +645,7 @@ void Browser::measure(const QStringList &paths)
         }
         const QFileInfo one(paths.first());
         const QVariantMap about{{u"size"_s, QLocale().formattedDataSize(bytes, 1, QLocale::DataSizeTraditionalFormat)}, {u"files"_s, files}, {u"folders"_s, folders},
-                                {u"changed"_s, QLocale().toString(one.lastModified(), u"MMMM d, yyyy, h:mm AP"_s)}, {u"made"_s, one.birthTime().isValid() ? QLocale().toString(one.birthTime(), u"MMMM d, yyyy, h:mm AP"_s) : QString()},
+                                {u"changed"_s, Prefs::day(one.lastModified(), true)}, {u"made"_s, one.birthTime().isValid() ? Prefs::day(one.birthTime(), true) : QString()},
                                 {u"locked"_s, !one.isWritable()}, {u"where"_s, one.path()}};
         QMetaObject::invokeMethod(qApp, [alive, paths, about] { if (alive) Q_EMIT alive->measured(paths, about); });
     });

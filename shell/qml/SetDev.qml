@@ -3,12 +3,12 @@ import BMC.System
 Column {
     id: p
     property string say
-    readonly property var resets: ["fps", "paint", "outlines", "slowMotion", "termSize", "termColors"]
+    readonly property var resets: ["fps", "paint", "slowMotion", "termSize", "termColors"]
     readonly property bool ssh: (Machine.set.ssh ?? "off") === "on"
     property var keys: Machine.keys()
     Component.onCompleted: Machine.refresh()
     Card { title: ""
-        OptSwitch { title: "Developer tools"; info: "Adds performance tuning, logs and services to Settings. Everything risky makes an undo point first."; on: Pref.dev; onFlipped: v => { Pref.dev = v; if (!v) { for (const k of ["fps", "paint", "outlines", "slowMotion"]) Pref[k] = false; if (p.ssh) Machine.choose("ssh", "off", "Developer tools off") } } }
+        OptSwitch { title: "Developer tools"; info: "Adds performance tuning, logs and services to Settings. Everything risky makes an undo point first."; on: Pref.dev; onFlipped: v => { Pref.dev = v; if (!v) { for (const k of ["fps", "paint", "slowMotion"]) Pref[k] = false; if (p.ssh) Machine.choose("ssh", "off", "Developer tools off") } } }
     }
     Card { visible: Pref.dev && (Machine.skipped || Machine.undos.length > 0); title: "Undo points"; find: "restore back"
         Tell { visible: Machine.skipped; color: Theme.error; text: "The last start didn’t reach the desktop, so your risky tuning was left out this time. Undo the change that caused it, then restart." }
@@ -17,7 +17,6 @@ Column {
     Card { visible: Pref.dev; title: "See how the desktop draws"
         OptSwitch { title: "Frames per second"; key: "fps" }
         OptSwitch { title: "Show what gets redrawn"; info: "Colors flash wherever the screen changes."; key: "paint" }
-        OptSwitch { title: "Outline every part"; info: "Edges of the buttons, rows and panels in bmcOS."; key: "outlines" }
         OptSwitch { title: "Slow animations"; info: "Five times slower."; key: "slowMotion" }
     }
     Card { visible: Pref.dev; title: "Terminal"
