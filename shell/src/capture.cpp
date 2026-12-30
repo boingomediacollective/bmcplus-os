@@ -1,6 +1,6 @@
 #include "capture.h"
+#include "cast.h"
 #include "reel.h"
-#include "qwayland-zkde-screencast-unstable-v1.h"
 #include <QClipboard>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -14,33 +14,12 @@
 #include <QScreen>
 #include <QtGui/qscreen_platform.h>
 #include <QThread>
-#include <QtWaylandClient/QWaylandClientExtension>
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
 #include <unistd.h>
 
 using namespace Qt::StringLiterals;
-
-class CastStream : public QObject, public QtWayland::zkde_screencast_stream_unstable_v1 {
-    Q_OBJECT
-public:
-    explicit CastStream(::zkde_screencast_stream_unstable_v1 *s) : QtWayland::zkde_screencast_stream_unstable_v1(s) {}
-    ~CastStream() override { close(); }
-Q_SIGNALS:
-    void ready(uint node);
-    void broke();
-protected:
-    void zkde_screencast_stream_unstable_v1_created(uint32_t node) override { Q_EMIT ready(node); }
-    void zkde_screencast_stream_unstable_v1_failed(const QString &why) override { qWarning("recording: %s", qPrintable(why)); Q_EMIT broke(); }
-    void zkde_screencast_stream_unstable_v1_closed() override { Q_EMIT broke(); }
-};
-
-class CastManager : public QWaylandClientExtensionTemplate<CastManager>, public QtWayland::zkde_screencast_unstable_v1 {
-    Q_OBJECT
-public:
-    CastManager() : QWaylandClientExtensionTemplate(1) { initialize(); }
-};
 
 Capture::Capture(QObject *parent) : QObject(parent)
 {
@@ -325,5 +304,3 @@ void Capture::finish()
     join->start(u"ffmpeg"_s, QStringList{u"-nostdin"_s, u"-loglevel"_s, u"error"_s, u"-y"_s} + in + map
                                  + QStringList{u"-c:v"_s, u"copy"_s, u"-c:a"_s, u"aac"_s, u"-b:a"_s, u"192k"_s, u"-movflags"_s, u"+faststart"_s, path});
 }
-
-#include "capture.moc"

@@ -17,8 +17,8 @@ QtObject {
     readonly property color fill: light ? Qt.rgba(.06, .22, .47, .07) : Qt.rgba(1, 1, 1, .055)
     readonly property color fill2: light ? Qt.rgba(.06, .22, .47, strong ? .26 : .13) : Qt.rgba(1, 1, 1, strong ? .24 : .11)
     readonly property color ring: strong ? (light ? "#0a1c3a" : "#c9d2e2") : light ? Qt.rgba(.06, .22, .47, .16) : Qt.rgba(1, 1, 1, .13)
-    readonly property color glass: light ? Qt.rgba(1, 1, 1, deep(full ? .62 : .9)) : Qt.rgba(.063, .086, .141, deep(full ? .56 : .9))
-    readonly property color panel: light ? Qt.rgba(.97, .98, 1, deep(full ? .84 : .97)) : Qt.rgba(.059, .075, .114, deep(full ? .82 : .96))
+    readonly property color glass: light ? Qt.rgba(1, 1, 1, deep(full ? .62 : .9)) : Qt.rgba(.063, .086, .141, deep(!full ? .9 : Shell.paleWall ? .86 : .56))
+    readonly property color panel: light ? Qt.rgba(.97, .98, 1, deep(full ? .84 : .97)) : Qt.rgba(.059, .075, .114, deep(!full ? .96 : Shell.paleWall ? .86 : .82))
     readonly property color solid: light ? (strong ? "#ffffff" : "#f7fafe") : strong ? "#05070c" : "#10141f"
     readonly property color sheen: light ? Qt.rgba(1, 1, 1, .5) : Qt.rgba(.51, .65, .94, full ? .05 : .09)
     readonly property color inputFill: light ? "#ffffff" : Qt.rgba(.012, .035, .11, .6)

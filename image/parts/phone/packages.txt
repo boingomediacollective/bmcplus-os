@@ -1,0 +1,5 @@
+# Unpacks a phone's video, in a box of its own
+ffmpeg
+bubblewrap
+# Copies a message from a phone
+wl-clipboard
