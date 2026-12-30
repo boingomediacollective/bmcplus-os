@@ -149,14 +149,21 @@ mod here {
     const NAME: PCWSTR = w!("BMC+ Share");
     /// Is it opened when this person signs in to Windows? With a value, sets that.
     pub fn at_start(set: Option<bool>) -> Result<bool> {
+        let exe = std::env::current_exe()?;
+        set.map_or_else(|| at_start_now(None), |on| at_start_now(Some((&exe, on))))
+    }
+    pub fn at_start_as(exe: &Path, on: bool) -> Result<bool> {
+        at_start_now(Some((exe, on)))
+    }
+    fn at_start_now(set: Option<(&Path, bool)>) -> Result<bool> {
         // SAFETY: strings end in zero, and the value's length is right.
         unsafe {
             match set {
-                Some(true) => {
-                    let line: Vec<u16> = [u16::from(b'"')].into_iter().chain(std::env::current_exe()?.as_os_str().encode_wide()).chain(wide("\" --quiet")).collect();
+                Some((exe, true)) => {
+                    let line: Vec<u16> = [u16::from(b'"')].into_iter().chain(exe.as_os_str().encode_wide()).chain(wide("\" --quiet")).collect();
                     RegSetKeyValueW(HKEY_CURRENT_USER, RUN, NAME, REG_SZ.0, Some(line.as_ptr().cast()), (line.len() * 2) as u32).ok().context("Windows didn’t allow it")?;
                 }
-                Some(false) => {
+                Some((_, false)) => {
                     let r = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, NAME);
                     if r != ERROR_FILE_NOT_FOUND {
                         r.ok().context("Windows didn’t allow it")?;

@@ -123,6 +123,7 @@ unsafe impl Send for Worker {}
 unsafe impl Sync for Worker {}
 
 impl Worker {
+    #[cfg(feature = "pretend")]
     pub fn wait(&self) -> bool {
         // SAFETY: the handle is ours until drop.
         unsafe { WaitForSingleObject(self.process, INFINITE) == WAIT_OBJECT_0 }

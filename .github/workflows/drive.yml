@@ -1,24 +1,84 @@
 name: Shared drive
-# Tests the shared drive's PC side on real Windows and builds BMC+ Share.
+# Tests the shared drive on real Windows and over the real internet, and builds BMC+ Share.
 on:
   push:
     paths: ["drive/**", ".github/workflows/drive.yml"]
 permissions:
   contents: read
+  actions: read
 defaults:
   run: { working-directory: drive }
+env: { GH_TOKEN: "${{ github.token }}", PYTHONIOENCODING: utf-8, PYTHONUTF8: 1 }
 jobs:
-  windows:
+  rules:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
-        with: { path: "~/.cargo/registry\ndrive/target", key: "win-${{ hashFiles('drive/Cargo.lock') }}" }
+        with: { path: "~/.cargo/registry\ndrive/target", key: "rules-${{ hashFiles('drive/Cargo.lock') }}" }
+      - run: cargo test --locked -p bmc-drive-core --features pretend
+  pc:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ndrive/target", key: "pc-${{ hashFiles('drive/Cargo.lock') }}" }
       - name: Build with test doors open
         run: cargo build --locked -p bmc-share --features pretend
-      - name: Sandbox
+      - name: What the sandbox can reach
         shell: pwsh
         run: tests/windows/sandbox.ps1 target/debug/bmc-share.exe
-      - name: Rules of the folder, links and backups
-        run: cargo test --locked -p bmc-drive-core --features pretend
+      - name: Share a drive
+        shell: pwsh
+        run: |
+          Start-Process python -ArgumentList "-u", "tests/windows/pc.py", "target/debug/bmc-share.exe" -RedirectStandardOutput pc.txt -RedirectStandardError pc-err.txt -NoNewWindow
+          for ($i = 0; $i -lt 60 -and !(Test-Path code.txt); $i++) { Start-Sleep 1 }
+          Get-Content pc.txt, pc-err.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: code, path: drive/code.txt, retention-days: 1 }
+      - name: Wait for the laptop, then pull the drive
+        shell: pwsh
+        run: |
+          $p = Get-CimInstance Win32_Process -Filter "name like 'python%'" | Where-Object CommandLine -like "*pc.py*" | Select-Object -First 1
+          if ($p) { Wait-Process -Id $p.ProcessId -Timeout 900 }
+          Get-Content pc.txt, pc-err.txt
+          if (!(Select-String "came back" pc.txt)) { exit 1 }
+  laptop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ndrive/target", key: "laptop-${{ hashFiles('drive/Cargo.lock') }}" }
+      - run: sudo apt-get install -y -qq fuse3 >/dev/null; cargo build --locked -p bmc-drive
+      - name: Wait for the code
+        run: |
+          for i in $(seq 200); do gh run download "$GITHUB_RUN_ID" -n code 2>/dev/null && break; sleep 6; done; test -s code.txt
+      - run: python3 -u tests/windows/laptop.py "$(cat code.txt)"
+      - uses: actions/upload-artifact@v4
+        with: { name: laptop-done, path: drive/done.txt, retention-days: 1 }
+      - run: sleep 60
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ndrive/target", key: "app-${{ hashFiles('drive/Cargo.lock') }}" }
+      - run: cargo build --release --locked -p bmc-share
+      - name: Install it, look at it, remove it
+        shell: pwsh
+        run: |
+          . tests/windows/disks.ps1
+          Drive X ntfs
+          tests/windows/window.ps1 (Resolve-Path target/release/bmc-share.exe) shots
+      - name: Keep the program and its pictures on a draft release, where the project can fetch them
+        if: always()
+        shell: bash
+        run: |
+          cp target/release/bmc-share.exe "BMC-Share.exe"; (cd shots && 7z a -tzip ../bmc-share-pictures.zip '*.png' >/dev/null) || true
+          gh release view bmc-share-build >/dev/null 2>&1 || gh release create bmc-share-build --draft --title "BMC+ Share test build" --notes "The newest test build of the Windows sharing app and pictures of it."
+          gh release upload bmc-share-build BMC-Share.exe bmc-share-pictures.zip --clobber

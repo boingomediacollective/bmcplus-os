@@ -2,14 +2,7 @@
 param($Exe)
 $ErrorActionPreference = "Stop"
 $secret = "$env:USERPROFILE\Documents\secret.txt"; New-Item -Force -ItemType Directory (Split-Path $secret) | Out-Null; "private" | Set-Content $secret
-$bad = 0
-function Drive($letter, $fs) {
-  $vhd = "$env:TEMP\$fs.vhdx"
-  "create vdisk file=`"$vhd`" maximum=3000 type=expandable`nselect vdisk file=`"$vhd`"`nattach vdisk`ncreate partition primary`nformat fs=$fs quick`nassign letter=$letter" | diskpart | Out-Null
-  New-Item -ItemType Directory "${letter}:\BMC+ Shared\Files", "${letter}:\Private" | Out-Null
-  "private" | Set-Content "${letter}:\Private\secret.txt"; "shared" | Set-Content "${letter}:\BMC+ Shared\Files\a.txt"
-}
-Drive X ntfs; Drive Y exfat
+. "$PSScriptRoot\disks.ps1"
 foreach ($d in "X", "Y") {
   "== $d"
   $s = "${d}:\BMC+ Shared\Files"

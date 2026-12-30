@@ -5,7 +5,11 @@ mod app;
 mod peek;
 mod platform;
 #[cfg(windows)]
+mod install;
+#[cfg(windows)]
 mod sandbox;
+#[cfg(windows)]
+mod window;
 mod worker;
 
 fn main() -> anyhow::Result<()> {
@@ -18,6 +22,9 @@ fn main() -> anyhow::Result<()> {
         Some("--try-sandbox") => peek::try_sandbox(args[1].as_ref(), &args[2..]),
         #[cfg(feature = "pretend")]
         Some("--headless") => headless(args[1].as_ref()),
+        #[cfg(windows)]
+        _ => window::main(&args),
+        #[cfg(not(windows))]
         _ => anyhow::bail!("the window is only for Windows"),
     }
 }
