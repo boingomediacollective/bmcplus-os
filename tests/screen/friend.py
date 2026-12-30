@@ -9,6 +9,15 @@ os.environ["NET"] = "pretend:" + net
 os.makedirs(net, exist_ok=True)
 import rig
 
+def picture(name, to):
+    import struct
+    from PIL import Image
+    b = (alex.folder / "run" / name).read_bytes(); n = struct.unpack("<Q", b[8:16])[0]; at = (n - 1) % 3
+    w, h = struct.unpack("<II", b[16 + at * 16:24 + at * 16]); y = 64 + at * 1920 * 1200 * 3 // 2; u = y + w * h; v = u + w * h // 4
+    part = lambda i, a, c: Image.frombytes("L", (a, c), b[i:i + a * c]).resize((w, h))
+    Image.merge("YCbCr", [part(y, w, h), part(u, w // 2, h // 2), part(v, w // 2, h // 2)]).convert("RGB").save(to)
+
+
 home = pathlib.Path(tempfile.mkdtemp())
 alex = rig.Laptop(home, "Alex Monroe")
 if os.environ.get("LINKED", "1") == "1":
@@ -45,6 +54,8 @@ print("connected" if alex.friend and alex.friend["on"] else "waiting", flush=Tru
 start = time.time()
 for at, what, more in sorted(json.loads(sys.argv[3]) if len(sys.argv) > 3 else [], key=lambda s: s[0]):
     time.sleep(max(0, start + at - time.time()))
-    if what == "code": print("CODE", flush=True)
-    alex.do(what, **more)
+    if what == "save":                  # what this laptop sees of the other: { name: them or screen, to: a picture file }
+        try: picture(more["name"], more["to"])
+        except OSError as e: print("nothing to save:", e, alex.call, flush=True)
+    else: alex.do(what, **more)
 time.sleep(20); print(alex.call, alex.friend, alex.heard("oops"), alex.heard("over"), flush=True); time.sleep(80)

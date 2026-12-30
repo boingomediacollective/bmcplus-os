@@ -350,9 +350,7 @@ void Talk::showScreen(int screen, bool sound)
 {
     QScreen *s = QGuiApplication::screens().value(screen, QGuiApplication::primaryScreen());
     auto *way = s->nativeInterface<QNativeInterface::QWaylandScreen>();
-    if (!m_casts)
-        m_casts = std::make_unique<CastManager>();
-    if (!way || !m_casts->isActive()) {
+    if (!way || !m_casts || !m_casts->isActive()) {
         m_yes = m_offer = false;
         Q_EMIT oops(tr("Screen sharing isn’t available right now."));
         return;
@@ -365,9 +363,7 @@ void Talk::showScreen(int screen, bool sound)
 
 void Talk::showWindow(const QString &id, const QString &name, int width, int height, bool sound)
 {
-    if (!m_casts)
-        m_casts = std::make_unique<CastManager>();
-    if (!m_casts->isActive()) {
+    if (!m_casts || !m_casts->isActive()) {
         Q_EMIT oops(tr("Screen sharing isn’t available right now."));
         return;
     }
@@ -447,6 +443,7 @@ void Talk::connectInput()
         m_hand->authenticate(u"bmcOS"_s, u"Helping from the other founder’s laptop"_s);
     });
     names->setup();
+    m_casts = std::make_unique<CastManager>();   // now, because it takes a moment before it can be used
 }
 
 void Talk::press(const QVariantMap &input)

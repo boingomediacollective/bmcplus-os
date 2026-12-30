@@ -13,6 +13,7 @@ Column {
     function list(l) { return [none].concat(l ?? []) }
     function keep() { const c = { mic: mic, speaker: speaker, camera: camera }; Desk.save("callGear", c); Talk.tell("choose", c) }
     onOnChanged: if (on) Talk.tell("devices")
+    Timer { interval: 3000; repeat: true; running: g.on; onTriggered: Talk.tell("devices") }   // a phone or headset may come along
     spacing: 16
     T { text: "Microphone and camera"; font.pixelSize: 18; font.weight: Font.DemiBold }
     HubPick { label: "Microphone"; options: g.list(Talk.devices.mics); value: g.mic; onPicked: id => { g.mic = id; g.keep() } }
