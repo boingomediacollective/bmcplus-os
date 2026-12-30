@@ -2,7 +2,7 @@ wait 20
 key down
 key down
 key ret
-# BMC+ Toolbox with the real app store: install, open, share the processor, remove. Wants 8192 MB of memory.
+# BMC+ Toolbox with the real app store: install, open, share the processor, run low on memory, check games. Wants 8192 MB of memory.
 wait 55
 click 1085 988
 wait 6
@@ -15,37 +15,42 @@ shot ask
 click 1094 645
 wait 8
 shot progress
-wait 40
-shot progress-later
-wait 60
+key ctrl-alt-t
+wait 4
+type clear; systemd-inhibit --list --no-pager; ip -br a; cat /run/bmcplus/space
+key ret
+wait 3
+shot awake
+type exit
+key ret
+wait 90
 shot got
 key ctrl-alt-t
 wait 4
-type cat /run/bmcplus/space; ls -ld /var/lib/bmcplus/space; sysctl kernel.apparmor_restrict_unprivileged_userns; df -h /var/lib/bmcplus/space; flatpak --user list; unshare -Ur true; echo user $?
+type clear; flatpak --user list; for a in com.obsproject.Studio org.kde.kdenlive org.gimp.GIMP com.valvesoftware.Steam; do /usr/lib/bmcplus/bmc-apps size $a; done; curl -sI https://flathub.org | head -1
 key ret
-wait 4
-type bmc() { /usr/lib/bmcplus/bmc-apps "$@"; }; bmc list; bmc size com.obsproject.Studio; bmc size org.kde.kdenlive; bmc size com.bitwarden.desktop
-key ret
-wait 20
+wait 40
 shot words
-key meta
+type exit
+key ret
+key meta-s
 wait 2
 type localsend
-wait 1
+wait 2
 shot search
 key ret
-wait 12
+wait 15
 shot localsend
-key meta
+key meta-s
 wait 2
 type brave
-wait 1
+wait 2
 key ret
-wait 10
-key meta
+wait 12
+key meta-s
 wait 2
 type toolbox
-wait 1
+wait 2
 key ret
 wait 2
 click 548 365
@@ -57,18 +62,30 @@ shot mixer-raised
 click 548 401
 wait 2
 shot motion
-key alt-tab
-wait 1
 key ctrl-alt-t
 wait 4
-type clear; cd /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice; grep . */cpu.weight; cat /run/bmcplus/power-mode; systemctl --failed --no-pager
+type clear; cd /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice; grep . */cpu.weight; cat /run/bmcplus/power-mode; systemctl --failed --no-pager; ls -l /sys/class/power_supply
 key ret
 wait 4
 shot weights
-key meta
+wait 60
+type clear; head -c 6400M /dev/urandom | tail -c 6400M | sleep 45; free -m; grep . */cgroup.freeze */memory.current
+key ret
+wait 40
+shot low
+wait 25
+shot low-words
+key meta-s
+wait 2
+type localsend
+wait 2
+key ret
+wait 3
+shot awake-again
+key meta-s
 wait 2
 type toolbox
-wait 1
+wait 2
 key ret
 wait 2
 click 548 329
@@ -86,3 +103,16 @@ click 1270 304
 type audacity
 wait 5
 shot store-search
+click 1394 304
+wait 1
+move 1100 700
+scroll 25
+wait 1
+shot get-end
+click 1391 858
+wait 8
+shot games
+move 1100 700
+scroll 25
+wait 1
+shot games-end

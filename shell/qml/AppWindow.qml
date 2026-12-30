@@ -11,7 +11,7 @@ Window {
     readonly property bool fills: (visibility === Window.Maximized || visibility === Window.FullScreen)
     title: body.item?.title || app.name
     color: Theme.solid
-    readonly property var sizes: ({ settings: [900, 590, 700], files: [940, 600, 620], text: [760, 560, 420], photos: [900, 620, 480], player: [860, 560, 480], calc: [320, 480, 280] })
+    readonly property var sizes: ({ settings: [1040, 700, 760], files: [940, 600, 620], text: [760, 560, 420], photos: [900, 620, 480], player: [860, 560, 480], calc: [320, 480, 280] })
     readonly property var room: app.size ?? sizes[appId] ?? [560, 380, 420]
     width: Math.min(room[0], Screen.width - 40); height: Math.min(room[1], Screen.height - 90)
     minimumWidth: room[2]; minimumHeight: 320

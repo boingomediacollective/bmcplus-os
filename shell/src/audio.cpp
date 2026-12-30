@@ -45,7 +45,7 @@ void Audio::refresh()
 
 void Audio::setVolume(double v)
 {
-    m_volume = qBound(0., v, 1.);
+    m_volume = qBound(0., v, m_top);
     m_muted = false;
     QProcess::startDetached(u"wpctl"_s, {u"set-volume"_s, kSink, QString::number(m_volume, 'f', 2)});
     QProcess::startDetached(u"wpctl"_s, {u"set-mute"_s, kSink, u"0"_s});
@@ -62,6 +62,9 @@ void Audio::setMuted(bool m)
 void Audio::play(const QString &name)
 {
     const QString file = qEnvironmentVariable("BMC_BRAND", u"/usr/share/bmcplus"_s) + u"/sounds/"_s + name + u".flac"_s;
-    if (m_effects && QFile::exists(file))
-        QProcess::startDetached(u"pw-play"_s, {file});
+    if (!m_effects || (name == u"click" && !m_clicks) || !QFile::exists(file))
+        return;
+    const double loud = name == u"startup" ? 1 : m_level;
+    if (loud > 0)
+        QProcess::startDetached(u"pw-play"_s, {u"--volume"_s, QString::number(loud, 'f', 2), file});
 }

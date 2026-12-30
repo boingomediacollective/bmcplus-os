@@ -9,6 +9,9 @@ class Audio : public QObject {
     Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY changed)
     Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY changed)
     Q_PROPERTY(bool effects MEMBER m_effects NOTIFY changed)
+    Q_PROPERTY(double level MEMBER m_level)      // of our own small sounds
+    Q_PROPERTY(bool clicks MEMBER m_clicks)
+    Q_PROPERTY(double top MEMBER m_top)          // 1, or more when louder than full is allowed
 public:
     explicit Audio(QObject *parent = nullptr);
     bool available() const { return m_available; }
@@ -25,6 +28,8 @@ Q_SIGNALS:
     void changed();
 
 private:
+    double m_level = 1, m_top = 1;
+    bool m_clicks = true;
     bool m_available = false, m_muted = false, m_effects = true;
     double m_volume = .5;
 };
