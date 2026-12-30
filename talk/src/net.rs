@@ -4,7 +4,7 @@ use iroh::{
     Endpoint, EndpointAddr, EndpointId, RelayMode, SecretKey,
     endpoint::{QuicTransportConfig, presets},
 };
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 /// Bytes of sound and picture that may wait to be sent.
 pub const LATE: usize = 128 << 10;
@@ -16,7 +16,7 @@ pub enum Net {
     Anywhere,
     /// The same with our own relay.
     Relay(String),
-    /// Tests: only on this computer, addresses in a folder.
+    /// Tests: no internet, addresses in a folder.
     Pretend(PathBuf),
 }
 
@@ -45,6 +45,8 @@ impl Net {
             .send_window(8 << 20)
             // What waits here is late already: a call would rather lose it.
             .datagram_send_buffer_size(LATE)
+            // Goes by how fast the network really is. The usual way slows to a crawl when Wi-Fi drops pieces.
+            .congestion_controller_factory(Arc::new(noq_proto::congestion::Bbr3Config::default()))
             .build();
         let b = match self {
             Net::Anywhere => Endpoint::builder(presets::N0),
@@ -55,7 +57,8 @@ impl Net {
         if let Net::Pretend(book) = self {
             std::fs::create_dir_all(book)?;
             let port = ep.bound_sockets().iter().find(|a| a.is_ipv4()).context("no socket")?.port();
-            let addr = EndpointAddr::new(ep.id()).with_ip_addr(([127, 0, 0, 1], port).into());
+            let host: std::net::IpAddr = std::env::var("BMC_TALK_HOST").ok().and_then(|h| h.parse().ok()).unwrap_or([127, 0, 0, 1].into());
+            let addr = EndpointAddr::new(ep.id()).with_ip_addr((host, port).into());
             std::fs::write(book.join(ep.id().to_string()), serde_json::to_vec(&addr)?)?;
         }
         Ok(ep)

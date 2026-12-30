@@ -6,15 +6,15 @@ PRETEND = dict(mic="pretend", speaker="pretend", camera="pretend")
 
 
 class Laptop:
-    def __init__(self, folder, name):
-        self.folder, self.name = pathlib.Path(folder) / name, name
+    def __init__(self, folder, name, before=(), **env):
+        self.folder, self.name, self.before, self.env = pathlib.Path(folder) / name, name, list(before), env
         self.folder.mkdir(parents=True, exist_ok=True)
         self.start()
 
     def start(self):
         self.said, self.q, self.items, self.files, self.friend, self.call, self.marks, self.frames = [], queue.Queue(), {}, {}, None, None, {}, {}
-        env = dict(os.environ, BMC_TALK_NET=os.environ.get("NET") or f"pretend:{self.folder.parent}/net")
-        self.p = subprocess.Popen([BIN, "--dir", self.folder / "keep", "--run", self.folder / "run", "--downloads", self.folder / "down", "--name", self.name],
+        env = dict(os.environ, BMC_TALK_NET=os.environ.get("NET") or f"pretend:{self.folder.parent}/net", **self.env)
+        self.p = subprocess.Popen([*self.before, BIN, "--dir", self.folder / "keep", "--run", self.folder / "run", "--downloads", self.folder / "down", "--name", self.name],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(self.folder / "log", "a"), env=env, text=True)
         threading.Thread(target=self.read, args=(self.p,), daemon=True).start()
         self.do("choose", **PRETEND)
@@ -61,7 +61,7 @@ def until(check, seconds=12, why=""):
 
 
 def link(a, b):
-    a.do("code"); code = until(lambda: a.heard("code"))[-1]
+    n = len(a.heard("code")); a.do("code"); code = until(lambda: a.heard("code")[n:])[-1]
     b.do("link", code=code.lower())
     until(lambda: a.friend and b.friend and a.friend["on"] and b.friend["on"], why="they didn't connect")
 

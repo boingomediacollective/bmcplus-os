@@ -273,8 +273,16 @@ async fn listen(conn: Connection, line: Arc<Line>, ev: UnboundedSender<Ev>) {
         anyhow::Ok(())
     };
     let pieces = async {
-        while let Ok(b) = conn.read_datagram().await {
-            line.arrived(b);
+        let mut soon = tokio::time::interval(Duration::from_millis(10));
+        soon.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            tokio::select! {
+                b = conn.read_datagram() => match b {
+                    Ok(b) => line.arrived(b),
+                    Err(_) => return,
+                },
+                _ = soon.tick(), if line.busy() => line.chase(),
+            }
         }
     };
     let files = async {
@@ -309,7 +317,10 @@ async fn listen(conn: Connection, line: Arc<Line>, ev: UnboundedSender<Ev>) {
         }
     };
     tokio::select! {
-        r = words => if let Err(e) = r { log::info!("the other laptop: {e:#}"); conn.close(2u32.into(), b"unclear"); },
+        r = words => if let Err(e) = r {
+            log::info!("the other laptop: {e:#}");
+            if conn.close_reason().is_none() { conn.close(2u32.into(), b"unclear") }
+        },
         _ = pieces => {}
         _ = files => {}
     }
@@ -396,7 +407,14 @@ async fn show_code(net: Net, m: Meeting, me: EndpointId, name: String) -> Result
 /// This laptop types it.
 async fn type_code(ep: Endpoint, net: Net, m: Meeting, name: String) -> Result<(EndpointId, String)> {
     let me = ep.id();
-    let conn = ep.connect(net.find(m.key.public()), wire::LINK_ALPN).await?;
+    // The laptop that shows the code needs a moment to be found.
+    let conn = loop {
+        match timeout(Duration::from_secs(15), ep.connect(net.find(m.key.public()), wire::LINK_ALPN)).await {
+            Ok(Ok(c)) => break c,
+            r => log::debug!("not there yet: {r:?}"),
+        }
+        sleep(Duration::from_millis(700)).await;
+    };
     let (mut to, mut from) = conn.open_bi().await?;
     wire::put(&mut to, &(name.clone(), m.prove("types", &m.key.public(), &me, &name).to_vec())).await?;
     to.finish()?;
@@ -1105,7 +1123,9 @@ impl Core {
             Happened::Level(mine, l) => self.tell(json!({"level": {"mine": mine, "at": (l * 100.).round() / 100.}})),
             Happened::Broke { mine, kind, why } => {
                 let Some(m) = &mut self.media else { return };
-                block_in_place(|| m.stop(mine, kind));
+                if !block_in_place(|| m.stop(mine, kind)) {
+                    return;
+                }
                 log::warn!("stopped: {mine} {kind} {why}");
                 let words = match (mine, kind) {
                     (true, media::VOICE) => {
@@ -1126,8 +1146,7 @@ impl Core {
                     }
                     (false, media::VOICE) => "No speaker works right now.",
                     (false, _) => {
-                        self.show_theirs(); // try again
-                        return;
+                        return; // the clock tries again
                     }
                 };
                 self.tell(json!({"oops": words}));
@@ -1160,6 +1179,7 @@ impl Core {
                 if was != (c.poor >= 4) {
                     self.tell_call();
                 }
+                self.show_theirs();
             }
             _ => {}
         }

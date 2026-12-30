@@ -6,6 +6,7 @@ mod frames;
 mod link;
 mod media;
 mod net;
+mod patch;
 mod wire;
 
 use anyhow::{Context, Result};

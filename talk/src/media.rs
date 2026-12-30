@@ -1,6 +1,6 @@
 //! Sound and picture. Every kind has a pipeline of its own, so a camera that breaks never takes the sound
 //! along. Packets travel as single datagrams: one byte for the kind, one for the call, then RTP.
-use crate::{frames, net};
+use crate::{frames, net, patch};
 use anyhow::{Context, Result, anyhow};
 use bytes::{BufMut, Bytes, BytesMut};
 use gst::prelude::*;
@@ -8,7 +8,9 @@ use gst_video::prelude::*;
 use iroh::endpoint::Connection;
 use std::{
     collections::VecDeque,
+    os::fd::{AsRawFd, OwnedFd},
     path::PathBuf,
+    process::{Child, Command, Stdio},
     sync::{
         Arc, Mutex, OnceLock, RwLock,
         atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering::Relaxed},
@@ -28,6 +30,10 @@ const REPORT: u8 = 12;
 /// Fits every network, with room for the encryption around it.
 const PIECE: i32 = 1120;
 const KEPT: usize = 1500;
+/// A picture is shown this much later than it could be, so lost pieces can still arrive.
+const PATIENCE: u32 = 120;
+const MORE_PATIENCE: u32 = 260;
+const GIVE_UP: Duration = Duration::from_millis(MORE_PATIENCE as u64);
 
 #[derive(Debug)]
 pub enum Happened {
@@ -47,12 +53,60 @@ pub struct Line {
     kept: [Mutex<VecDeque<(u16, Bytes)>>; KINDS],
     into: [Mutex<Option<gst_app::AppSrc>>; KINDS],
     whole: [Mutex<Option<gst::Element>>; KINDS],
+    holes: [Mutex<Holes>; KINDS],
     got: AtomicU32,
     missed: AtomicU32,
+    rough: AtomicU32, // pieces lost on the way here, of 1000, over the last seconds
     heard: AtomicU64, // milliseconds since `start`, when something last came in
     sent: AtomicU64,
     /// What the other side says about my packets: got, missed.
     theirs: Mutex<Option<(u32, u32)>>,
+}
+
+/// Pieces of a picture that should be here by now.
+#[derive(Default)]
+struct Holes {
+    top: Option<u16>,
+    open: Vec<Hole>,
+}
+struct Hole {
+    seq: u16,
+    since: Instant,
+    asked: Option<Instant>,
+}
+
+impl Holes {
+    /// Notes what came in. Gives how many pieces before it are missing.
+    fn got(&mut self, seq: u16, now: Instant) -> u32 {
+        let Some(top) = self.top else {
+            self.top = Some(seq);
+            return 0;
+        };
+        let ahead = seq.wrapping_sub(top) as i16;
+        if ahead <= 0 {
+            self.open.retain(|h| h.seq != seq);
+            return 0;
+        }
+        self.top = Some(seq);
+        // A very large step is a new beginning, not a loss.
+        if ahead > 400 {
+            self.open.clear();
+            return 0;
+        }
+        let new = (1..ahead as u16).map(|n| Hole { seq: top.wrapping_add(n), since: now, asked: None });
+        self.open.extend(new);
+        ahead as u32 - 1
+    }
+    /// What to ask for now: after a moment, because pieces may only have changed places, and again when
+    /// the answer had time to come.
+    fn ask(&mut self, now: Instant, rtt: Duration) -> Vec<u16> {
+        self.open.retain(|h| now - h.since < GIVE_UP);
+        let ms = Duration::from_millis;
+        self.open.iter_mut().filter(|h| match h.asked {
+            None => now - h.since >= ms(8),
+            Some(t) => now - t >= rtt + ms(15),
+        }).take(60).map(|h| { h.asked = Some(now); h.seq }).collect()
+    }
 }
 
 fn start() -> Instant {
@@ -68,7 +122,11 @@ impl Line {
         self.call.store(call as u8, Relaxed);
         self.heard.store(start().elapsed().as_millis() as u64, Relaxed);
         self.kept.iter().for_each(|k| k.lock().unwrap().clear());
+        self.holes.iter().for_each(|h| *h.lock().unwrap() = Holes::default());
         *self.theirs.lock().unwrap() = None;
+    }
+    pub fn busy(&self) -> bool {
+        self.into[CAMERA as usize].lock().unwrap().is_some() || self.into[SCREEN as usize].lock().unwrap().is_some()
     }
     /// How long nothing came in.
     pub fn silence(&self) -> Duration {
@@ -119,6 +177,10 @@ impl Line {
                     return;
                 }
                 self.got.fetch_add(1, Relaxed);
+                if kind == CAMERA || kind == SCREEN {
+                    let missing = self.holes[kind as usize].lock().unwrap().got(u16::from_be_bytes([rest[2], rest[3]]), Instant::now());
+                    self.missed.fetch_add(missing, Relaxed);
+                }
                 if let Some(src) = &*self.into[kind as usize].lock().unwrap() {
                     let _ = src.push_buffer(gst::Buffer::from_slice(b.slice(2..)));
                 }
@@ -150,10 +212,28 @@ impl Line {
         }
     }
 
+    /// Called every few milliseconds: asks again for pieces that got lost.
+    pub fn chase(&self) {
+        let rtt = self.conn.read().unwrap().as_ref().and_then(rtt).unwrap_or(Duration::from_millis(100));
+        for kind in [CAMERA, SCREEN] {
+            let want = self.holes[kind as usize].lock().unwrap().ask(Instant::now(), rtt);
+            if !want.is_empty() {
+                self.word(AGAIN, &[kind].into_iter().chain(want.iter().flat_map(|s| s.to_be_bytes())).collect::<Vec<u8>>());
+            }
+        }
+    }
+
     fn report(&self) {
         let (got, missed) = (self.got.swap(0, Relaxed), self.missed.swap(0, Relaxed));
+        if got + missed > 5 {
+            self.rough.store((self.rough.load(Relaxed) * 7 + missed * 1000 / (got + missed)) / 8, Relaxed);
+        }
         self.word(REPORT, &[got.to_be_bytes(), missed.to_be_bytes()].concat());
     }
+}
+
+fn rtt(c: &Connection) -> Option<Duration> {
+    c.paths().iter().find(|p| p.is_selected()).map(|p| p.rtt())
 }
 
 fn whole_picture(encoder: &gst::Element) {
@@ -168,10 +248,16 @@ pub struct Pipe {
 }
 impl Drop for Pipe {
     fn drop(&mut self) {
-        let _ = self.line.set_state(gst::State::Null);
         if let Some(b) = self.line.bus() {
             b.unset_sync_handler();
         }
+        // A device has to be let go before it can be opened again, but a stuck one is not waited for.
+        let (line, (done, wait)) = (self.line.clone(), std::sync::mpsc::channel());
+        std::thread::spawn(move || {
+            let _ = line.set_state(gst::State::Null);
+            let _ = done.send(());
+        });
+        let _ = wait.recv_timeout(Duration::from_millis(1500));
     }
 }
 
@@ -191,7 +277,7 @@ impl Pipe {
         self.get(name)?.downcast().map_err(|_| anyhow!("{name} isn't a sink"))
     }
     fn run(&self, tell: &Tell, mine: bool, kind: u8) -> Result<()> {
-        let tell = tell.clone();
+        let (tell, late) = (tell.clone(), tell.clone());
         self.line.bus().context("no bus")?.set_sync_handler(move |_, m| {
             match m.view() {
                 gst::MessageView::Error(e) => {
@@ -211,8 +297,13 @@ impl Pipe {
             }
             gst::BusSyncReply::Drop
         });
-        // Not finished yet for a live source, and errors come over the bus.
-        self.line.set_state(gst::State::Playing)?;
+        // Starting can take long when a device or the window manager doesn't answer, and nothing else may wait for it.
+        let (line, tell) = (self.line.clone(), late);
+        std::thread::spawn(move || {
+            if line.set_state(gst::State::Playing).is_err() {
+                let _ = tell.send(Happened::Broke { mine, kind, why: "it didn't start".into() });
+            }
+        });
         Ok(())
     }
 }
@@ -236,8 +327,9 @@ fn to_line(sink: gst_app::AppSink, line: Arc<Line>, kind: u8) {
     );
 }
 
-fn to_board(sink: gst_app::AppSink, file: PathBuf, name: &'static str, tell: Tell) -> Result<()> {
-    let mut board = frames::Board::new(&file)?;
+fn to_board(sink: gst_app::AppSink, file: PathBuf, name: &'static str, tell: Tell) {
+    let _ = std::fs::remove_file(&file);
+    let mut board: Option<frames::Board> = None; // made with the first picture
     sink.set_callbacks(
         gst_app::AppSinkCallbacks::builder()
             .new_sample(move |s| {
@@ -246,6 +338,10 @@ fn to_board(sink: gst_app::AppSink, file: PathBuf, name: &'static str, tell: Tel
                 let frame = sample.buffer().and_then(|b| gst_video::VideoFrameRef::from_buffer_ref_readable(b, &info).ok()).ok_or(gst::FlowError::Error)?;
                 let plane = |i: u32| frame.plane_data(i).map(|d| (d, frame.plane_stride()[i as usize] as usize)).map_err(|_| gst::FlowError::Error);
                 // A size that doesn't fit is skipped, not a reason to stop.
+                if board.is_none() {
+                    board = frames::Board::new(&file).map_err(|e| log::warn!("{name}: {e}")).ok();
+                }
+                let Some(board) = &mut board else { return Err(gst::FlowError::Error) };
                 match board.put(info.width() as usize, info.height() as usize, [plane(0)?, plane(1)?, plane(2)?]) {
                     Ok(()) => drop(tell.send(Happened::Frame(name))),
                     Err(e) => log::warn!("{name}: {e}"),
@@ -254,7 +350,6 @@ fn to_board(sink: gst_app::AppSink, file: PathBuf, name: &'static str, tell: Tel
             })
             .build(),
     );
-    Ok(())
 }
 
 /// Pictures that a picture sink may take: even sizes that fit the board.
@@ -299,6 +394,8 @@ pub struct Media {
     camera: Option<Picture>,
     screen: Option<Picture>,
     sound: Option<Pipe>,
+    joining: Option<tokio::task::JoinHandle<()>>,
+    recorder: Option<(Child, OwnedFd)>,
     seen: [Option<Pipe>; KINDS],
     rate: Rate,
     muted: bool,
@@ -307,7 +404,7 @@ pub struct Media {
 impl Media {
     pub fn new(line: Arc<Line>, tell: Tell, folder: PathBuf, choice: Choice, modest: bool) -> Result<Media> {
         gst::init()?;
-        Ok(Media { line, tell, folder, choice, modest, ears: None, mouth: None, camera: None, screen: None, sound: None, seen: Default::default(), rate: Rate::new(modest), muted: false })
+        Ok(Media { line, tell, folder, choice, modest, ears: None, mouth: None, camera: None, screen: None, sound: None, joining: None, recorder: None, seen: Default::default(), rate: Rate::new(modest), muted: false })
     }
 
     /// Starts talking and listening. A missing microphone is told about, and listening still works.
@@ -319,16 +416,16 @@ impl Media {
             self.broke(true, VOICE, e);
         }
     }
+    /// The parts of a pipeline are all in the image, so this is a mistake of ours, not a missing device.
     fn broke(&self, mine: bool, kind: u8, e: anyhow::Error) {
-        log::warn!("{kind}: {e:#}");
-        let _ = self.tell.send(Happened::Broke { mine, kind, why: e.to_string() });
+        log::error!("{mine} {kind}: {e:#}");
     }
 
     fn listen(&mut self) -> Result<()> {
         self.ears = None;
         let out = match self.choice.speaker.as_str() {
             "pretend" => "fakesink sync=true".to_string(),
-            d => format!("pulsesink buffer-time=60000 latency-time=10000 client-name=bmcOS {}", if d.is_empty() { String::new() } else { format!("device={}", quoted(d)) }),
+            d => format!("pulsesink buffer-time=60000 latency-time=10000 client-name=\"bmcOS call\" {}", if d.is_empty() { String::new() } else { format!("device={}", quoted(d)) }),
         };
         let p = Pipe::new(&format!(
             "appsrc name=in is-live=true do-timestamp=true format=time caps=\"application/x-rtp,media=audio,clock-rate=48000,encoding-name=OPUS,payload=97\" \
@@ -345,7 +442,7 @@ impl Media {
         self.mouth = None;
         let from = match self.choice.mic.as_str() {
             "pretend" => "audiotestsrc is-live=true freq=440 volume=0.3".to_string(),
-            d => format!("pulsesrc buffer-time=60000 latency-time=10000 client-name=bmcOS {}", if d.is_empty() { String::new() } else { format!("device={}", quoted(d)) }),
+            d => format!("pulsesrc buffer-time=60000 latency-time=10000 client-name=\"bmcOS call\" {}", if d.is_empty() { String::new() } else { format!("device={}", quoted(d)) }),
         };
         let probe = if self.ears.is_some() { "echo-cancel=true probe=echo" } else { "echo-cancel=false" };
         let p = Pipe::new(&format!(
@@ -384,7 +481,7 @@ impl Media {
         let kbps = self.rate.camera(self.screen.is_some());
         // Cameras give raw or JPEG pictures, whichever suits the size; decodebin takes both.
         let p = Pipe::new(&format!(
-            "{} ! queue max-size-buffers=2 max-size-time=0 max-size-bytes=0 leaky=downstream ! videoconvert ! aspectratiocrop aspect-ratio=16/9 ! videorate drop-only=true ! videoscale ! capsfilter name=size caps=\"{}\" \
+            "{} ! queue max-size-buffers=2 max-size-time=0 max-size-bytes=0 leaky=downstream ! videoconvert ! aspectratiocrop aspect-ratio=16/9 ! videorate skip-to-first=true ! videoscale ! capsfilter name=size caps=\"{}\" \
              ! tee name=t  t. ! queue max-size-buffers=1 leaky=downstream ! {} ! rtph264pay pt=96 mtu={PIECE} config-interval=-1 aggregate-mode=zero-latency ! appsink name=out sync=false buffer-list=false \
              t. ! queue max-size-buffers=1 leaky=downstream ! videoscale ! video/x-raw,format=I420,width=640,height=360 ! appsink name=self sync=false max-buffers=1 drop=true",
             self.eye()?,
@@ -397,7 +494,7 @@ impl Media {
 
     fn eye(&self) -> Result<String> {
         Ok(match self.choice.camera.as_str() {
-            "pretend" => "videotestsrc is-live=true pattern=ball ! video/x-raw,width=1280,height=720,framerate=30/1".into(),
+            "pretend" => "videotestsrc is-live=true pattern=ball motion=sweep horizontal-speed=7 ! video/x-raw,width=1280,height=720,framerate=30/1".into(),
             wanted => {
                 let all = cameras();
                 let c = all.iter().find(|c| c.id == wanted).or(all.first()).context("no camera")?;
@@ -411,7 +508,7 @@ impl Media {
         let encoder = p.get("enc")?;
         to_line(p.sink("out")?, self.line.clone(), kind);
         if let Some(name) = own {
-            to_board(p.sink("self")?, self.folder.join(name), name, self.tell.clone())?;
+            to_board(p.sink("self")?, self.folder.join(name), name, self.tell.clone());
         }
         p.run(&self.tell, true, kind)?;
         *self.line.whole[kind as usize].lock().unwrap() = Some(encoder.clone());
@@ -432,7 +529,7 @@ impl Media {
             format!("pipewiresrc path={} always-copy=true do-timestamp=true keepalive-time=500 ! video/x-raw,format=(string){{BGRx,BGRA,RGBx,RGBA}}", s.node)
         };
         let p = Pipe::new(&format!(
-            "{from} ! queue max-size-buffers=1 max-size-time=0 max-size-bytes=0 leaky=downstream ! videorate drop-only=true max-rate={fps} ! videoconvertscale add-borders=true \
+            "{from} ! queue max-size-buffers=1 max-size-time=0 max-size-bytes=0 leaky=downstream ! videorate skip-to-first=true ! video/x-raw,framerate={fps}/1 ! videoconvertscale add-borders=true \
              ! video/x-raw,format=I420,width={w},height={h},pixel-aspect-ratio=1/1 ! {} ! rtph264pay pt=96 mtu={PIECE} config-interval=-1 aggregate-mode=zero-latency ! appsink name=out sync=false buffer-list=false",
             encoder(self.rate.screen(), true)
         ))?;
@@ -440,16 +537,37 @@ impl Media {
         Ok(())
     }
 
-    /// The computer's own sound, taken from a stream the desktop set up without this call in it.
-    pub fn sound(&mut self, on: bool) -> Result<()> {
+    fn quiet(&mut self) {
         self.sound = None;
+        if let Some(j) = self.joining.take() {
+            j.abort();
+        }
+        if let Some((mut c, _)) = self.recorder.take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
+    /// The computer's own sound, without this call in it.
+    pub fn sound(&mut self, on: bool) -> Result<()> {
+        self.quiet();
         if !on {
             return Ok(());
         }
         let from = if self.choice.mic == "pretend" {
-            "audiotestsrc is-live=true wave=ticks"
+            "audiotestsrc is-live=true wave=ticks".to_string()
         } else {
-            "pipewiresrc autoconnect=false client-name=bmcos-share do-timestamp=true stream-properties=\"props,node.name=bmcos-share,media.class=Stream/Input/Audio,node.always-process=true\""
+            // Joined to nothing at first; `patch` joins the apps to it.
+            let mut c = Command::new("pw-record")
+                .args(["--target", "0", "--raw", "--rate", "48000", "--channels", "2", "--format", "s16", "--latency", "20ms", "-P"])
+                .arg(format!("{{ node.name = {} }}", patch::SHARE))
+                .arg("-")
+                .stdout(Stdio::piped())
+                .spawn()
+                .context("pw-record")?;
+            let out: OwnedFd = c.stdout.take().context("no sound")?.into();
+            let from = format!("fdsrc fd={} do-timestamp=true blocksize=3840 ! rawaudioparse use-sink-caps=false format=pcm pcm-format=s16le sample-rate=48000 num-channels=2", out.as_raw_fd());
+            self.recorder = Some((c, out));
+            from
         };
         let p = Pipe::new(&format!(
             "{from} ! audio/x-raw,channels=2 ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2 ! opusenc bitrate=128000 frame-size=20 audio-type=generic ! rtpopuspay pt=97 ! appsink name=out sync=false buffer-list=false"
@@ -457,6 +575,9 @@ impl Media {
         to_line(p.sink("out")?, self.line.clone(), SOUND);
         p.run(&self.tell, true, SOUND)?;
         self.sound = Some(p);
+        if self.choice.mic != "pretend" {
+            self.joining = Some(tokio::spawn(patch::keep()));
+        }
         Ok(())
     }
 
@@ -474,7 +595,7 @@ impl Media {
         if kind == SOUND {
             let out = match self.choice.speaker.as_str() {
                 "pretend" => "fakesink sync=true".to_string(),
-                d => format!("pulsesink client-name=bmcOS {}", if d.is_empty() { String::new() } else { format!("device={}", quoted(d)) }),
+                d => format!("pulsesink client-name=\"bmcOS call\" {}", if d.is_empty() { String::new() } else { format!("device={}", quoted(d)) }),
             };
             let p = Pipe::new(&format!(
                 "appsrc name=in is-live=true do-timestamp=true format=time caps=\"application/x-rtp,media=audio,clock-rate=48000,encoding-name=OPUS,payload=97\" \
@@ -488,29 +609,23 @@ impl Media {
         let name = if kind == CAMERA { "them" } else { "screen" };
         let p = Pipe::new(&format!(
             "appsrc name=in is-live=true do-timestamp=true format=time caps=\"application/x-rtp,media=video,clock-rate=90000,encoding-name=H264,payload=96\" \
-             ! rtpjitterbuffer latency=150 do-lost=true do-retransmission=true ! rtph264depay wait-for-keyframe=true request-keyframe=true ! h264parse ! avdec_h264 max-threads=2 \
+             ! rtpjitterbuffer name=wait latency={PATIENCE} do-lost=true ! rtph264depay request-keyframe={} ! h264parse ! avdec_h264 max-threads=2 thread-type=slice \
              ! videoconvertscale ! {} ! appsink name=self sync=false max-buffers=1 drop=true",
+            kind == SCREEN, // the camera's picture mends itself
             fits()
         ))?;
-        to_board(p.sink("self")?, self.folder.join(name), name, self.tell.clone())?;
-        // The pipeline asks its source for missing pieces and for complete pictures; pass that on.
+        to_board(p.sink("self")?, self.folder.join(name), name, self.tell.clone());
+        // The pipeline asks its source for a complete picture when it has none; pass that on.
         let line = self.line.clone();
         p.get("in")?.static_pad("src").context("no pad")?.add_probe(gst::PadProbeType::EVENT_UPSTREAM, {
             let asked = Mutex::new(None::<Instant>);
             move |_, info| {
                 let Some(gst::PadProbeData::Event(e)) = &info.data else { return gst::PadProbeReturn::Ok };
-                if let Some(s) = e.structure() {
-                    if s.name() == "GstRTPRetransmissionRequest" {
-                        if let Ok(seq) = s.get::<u32>("seqnum") {
-                            line.missed.fetch_add(1, Relaxed);
-                            line.word(AGAIN, &[&[kind][..], &(seq as u16).to_be_bytes()].concat());
-                        }
-                    } else if gst_video::UpstreamForceKeyUnitEvent::parse(e).is_ok() {
-                        let mut a = asked.lock().unwrap();
-                        if a.is_none_or(|t| t.elapsed() > Duration::from_millis(400)) {
-                            *a = Some(Instant::now());
-                            line.word(WHOLE, &[kind]);
-                        }
+                if gst_video::UpstreamForceKeyUnitEvent::parse(e).is_ok() {
+                    let mut a = asked.lock().unwrap();
+                    if a.is_none_or(|t| t.elapsed() > Duration::from_millis(1500)) {
+                        *a = Some(Instant::now());
+                        line.word(WHOLE, &[kind]);
                     }
                 }
                 gst::PadProbeReturn::Ok
@@ -518,6 +633,7 @@ impl Media {
         });
         self.enter(&p, kind)?;
         p.run(&self.tell, false, kind)?;
+        *self.line.holes[k].lock().unwrap() = Holes::default();
         self.line.word(WHOLE, &[kind]);
         self.seen[k] = Some(p);
         Ok(())
@@ -527,10 +643,16 @@ impl Media {
     /// Gives true when the connection is having a hard time.
     pub fn tick(&mut self) -> bool {
         self.line.report();
+        for kind in [CAMERA, SCREEN] {
+            // The first picture has to be a complete one. Asking for it can get lost too.
+            if self.seen[kind as usize].is_some() && !self.folder.join(if kind == CAMERA { "them" } else { "screen" }).exists() {
+                self.line.word(WHOLE, &[kind]);
+            }
+        }
         let theirs = self.line.theirs.lock().unwrap().take();
         let sent = self.line.sent.swap(0, Relaxed);
         let (rtt, room) = match &*self.line.conn.read().unwrap() {
-            Some(c) => (c.paths().iter().find(|p| p.is_selected()).map(|p| p.rtt()), c.datagram_send_buffer_space()),
+            Some(c) => (rtt(c), c.datagram_send_buffer_space()),
             None => (None, 0),
         };
         let poor = self.rate.learn(theirs, rtt, room, sent, self.camera.is_some() || self.screen.is_some());
@@ -547,6 +669,15 @@ impl Media {
                     s.set_property("caps", caps);
                     self.camera.as_mut().unwrap().step = step;
                 }
+            }
+        }
+        // On a bad connection pictures come a little later, but whole.
+        let wait = if self.line.rough.load(Relaxed) > 20 { MORE_PATIENCE } else { PATIENCE };
+        for p in self.seen.iter().flatten() {
+            if let Ok(w) = p.get("wait")
+                && w.property::<u32>("latency") != wait
+            {
+                w.set_property("latency", wait);
             }
         }
         if let Some(o) = self.mouth.as_ref().and_then(|p| p.get("opus").ok()) {
@@ -579,16 +710,25 @@ impl Media {
         }
     }
 
-    /// Lets go of what broke, so its light goes off.
-    pub fn stop(&mut self, mine: bool, kind: u8) {
+    /// Lets go of what broke, so its light goes off. False when it was gone already.
+    pub fn stop(&mut self, mine: bool, kind: u8) -> bool {
+        let there = match (mine, kind) {
+            (true, VOICE) => self.mouth.is_some(),
+            (true, CAMERA) => self.camera.is_some(),
+            (true, SCREEN) => self.screen.is_some(),
+            (true, _) => self.sound.is_some(),
+            (false, VOICE) => self.ears.is_some(),
+            (false, k) => self.seen[k as usize].is_some(),
+        };
         match (mine, kind) {
             (true, VOICE) => self.mouth = None,
             (true, CAMERA) => self.camera = None,
             (true, SCREEN) => self.screen = None,
-            (true, _) => self.sound = None,
+            (true, _) => self.quiet(),
             (false, VOICE) => self.ears = None,
             (false, k) => self.seen[k as usize] = None,
         }
+        there
     }
 
     #[cfg(feature = "pretend")]
@@ -600,6 +740,7 @@ impl Media {
 
 impl Drop for Media {
     fn drop(&mut self) {
+        self.quiet();
         self.line.into.iter().for_each(|i| *i.lock().unwrap() = None);
         self.line.whole.iter().for_each(|i| *i.lock().unwrap() = None);
         for f in ["me", "them", "screen"] {
@@ -609,13 +750,15 @@ impl Drop for Media {
 }
 
 fn size(w: i32, h: i32, fps: i32) -> String {
-    format!("video/x-raw,format=I420,width={w},height={h},pixel-aspect-ratio=1/1,framerate=(fraction)[1/1,{fps}/1]")
+    format!("video/x-raw,format=I420,width={w},height={h},pixel-aspect-ratio=1/1,framerate={fps}/1")
 }
 
 fn encoder(kbps: u32, text: bool) -> String {
     // Letters on a shared screen need a little more care than faces.
     let preset = if text { "superfast" } else { "ultrafast" };
-    format!("x264enc name=enc tune=zerolatency speed-preset={preset} bitrate={kbps} vbv-buf-capacity=400 key-int-max=600 bframes=0 aud=false ! video/x-h264,profile=constrained-baseline,stream-format=byte-stream")
+    // A camera picture mends itself bit by bit every few seconds, without one large picture that gets lost again.
+    let (keys, mend) = if text { (600, false) } else { (75, true) };
+    format!("x264enc name=enc tune=zerolatency speed-preset={preset} bitrate={kbps} vbv-buf-capacity=400 key-int-max={} intra-refresh={} bframes=0 aud=false ! video/x-h264,profile=constrained-baseline,stream-format=byte-stream", keys, mend)
 }
 
 /// The size a screen is sent in: whole, unless it is larger than the board.
@@ -655,7 +798,8 @@ impl Rate {
         self.held = self.held.saturating_sub(1);
         if self.loss > 0.12 || slow || full {
             if self.held == 0 {
-                self.total = (self.total * 7 / 10).max(150);
+                // Losses alone aren't cured by sending next to nothing.
+                self.total = (self.total * 7 / 10).max(if slow || full { 150 } else { 300.min(self.total) });
                 self.held = 2;
             }
         } else if self.held == 0 && self.loss < 0.04 && busy && sent * 16 / 1000 > self.total as u64 / 3 {
@@ -727,7 +871,8 @@ pub fn sounds() -> (Vec<Device>, Vec<Device>) {
         for d in m.devices() {
             let id = d.properties().and_then(|p| p.get::<String>("node.name").ok()).unwrap_or_default();
             // "Monitor" is what the speakers play, not a microphone.
-            if id.is_empty() || id.ends_with(".monitor") || out.iter().any(|o| o.id == id) {
+            let watching = d.properties().and_then(|p| p.get::<String>("device.class").ok()).is_some_and(|c| c == "monitor") || (class == "Audio/Source" && d.display_name().starts_with("Monitor of "));
+            if id.is_empty() || watching || id.ends_with(".monitor") || out.iter().any(|o| o.id == id) {
                 continue;
             }
             out.push(Device { id, name: d.display_name().to_string(), source: String::new() });
@@ -776,6 +921,19 @@ mod tests {
         }
         assert_eq!(r.total, 150);
         assert!(Rate::new(true).step(true, true) >= 1);
+    }
+
+    #[test]
+    fn missing_pieces_are_asked_for() {
+        let ms = Duration::from_millis;
+        let (mut h, t) = (Holes::default(), Instant::now());
+        assert_eq!([65533, 65534, 1, 0].map(|s| h.got(s, t)), [0, 0, 2, 0]);
+        assert!(h.ask(t + ms(2), ms(30)).is_empty(), "they may only have changed places");
+        assert_eq!(h.ask(t + ms(9), ms(30)), [65535]);
+        assert!(h.ask(t + ms(20), ms(30)).is_empty());
+        assert_eq!(h.ask(t + ms(60), ms(30)), [65535]);
+        assert!(h.ask(t + GIVE_UP, ms(30)).is_empty());
+        assert_eq!(h.got(20000, t), 0, "a new beginning");
     }
 
     #[test]
