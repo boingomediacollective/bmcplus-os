@@ -20,6 +20,8 @@ const QHash<QString, QString> &shapes()
         {u"sliders"_s, u"M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"_s},
         {u"grid"_s, u"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"_s},
         {u"lock"_s, u"M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"_s},
+        {u"shield"_s, u"M12 3.5l7 2.6v5.4c0 4.3-2.9 7.4-7 9-4.1-1.6-7-4.7-7-9V6.1zM9 12l2.2 2.2L15.3 10"_s},
+        {u"shield-ask"_s, u"M12 3.5l7 2.6v5.4c0 4.3-2.9 7.4-7 9-4.1-1.6-7-4.7-7-9V6.1zM12 8.2v4.6M12 15.8h.01"_s},
         {u"back"_s, u"M15 5l-7 7 7 7"_s},
         {u"next"_s, u"M9 5l7 7-7 7"_s},
         {u"restart"_s, u"M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4"_s},

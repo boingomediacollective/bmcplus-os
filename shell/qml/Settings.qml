@@ -4,7 +4,7 @@ import BMC.System
 Item {
     id: s
     readonly property var pages: [["account", "Account", "person"], ["look", "Appearance", "paint"], ["dock", "Dock", "dock"], ["widgets", "Widgets", "grid"], ["sound", "Sound", "sound"], ["screen", "Screen and clock", "sun"],
-        ["touch", "Touchpad", "touchpad"], ["wifi", "Wi-Fi", "wifi"], ["power", "Power and performance", "power"], ["lock", "Lock and PIN", "lock"], ["keys", "Keyboard shortcuts", "keyboard"], ["about", "About", "info"]]
+        ["touch", "Touchpad", "touchpad"], ["wifi", "Wi-Fi", "wifi"], ["power", "Power and performance", "power"], ["lock", "Lock and PIN", "lock"], ["security", "Firewall and defender", "shield"], ["keys", "Keyboard shortcuts", "keyboard"], ["about", "About", "info"]]
     Rectangle { id: side; width: 218; height: parent.height; color: Theme.fill; Rectangle { width: 1; height: parent.height; anchors.right: parent.right; color: Theme.fill2 } }
     Column {
         x: 10; y: 12; width: side.width - 20; spacing: 2
@@ -31,7 +31,7 @@ Item {
             id: page
             x: 28; y: 22; width: Math.min(parent.width - 56, 640)
             T { text: s.pages.find(p => p[0] === Shell.settingsPage)[1]; font.pixelSize: 24; font.weight: Font.DemiBold; font.letterSpacing: -.5; bottomPadding: 14 }
-            Loader { width: parent.width; sourceComponent: ({ account: account, look: look, dock: dock, widgets: widgets, sound: sound, screen: screen, touch: touch, wifi: wifi, power: power, lock: lock, keys: keys, about: about })[Shell.settingsPage] }
+            Loader { width: parent.width; sourceComponent: ({ account: account, look: look, dock: dock, widgets: widgets, sound: sound, screen: screen, touch: touch, wifi: wifi, power: power, lock: lock, security: security, keys: keys, about: about })[Shell.settingsPage] }
         }
     }
     component Toggle: Line { id: tg; property bool on; signal flipped(bool on); Switch { label: tg.title; on: tg.on; onFlipped: v => tg.flipped(v) } }
@@ -91,6 +91,7 @@ Item {
                 Btn { visible: Account.usesPin && !Account.trial; label: "Use only my password"; enabled: !Account.busy && oldPin.text; onClicked: { ch.asked = true; ch.say = ""; Account.passwordOnly(oldPin.text) } } }
             T { visible: ch.say; text: ch.say; color: ch.fine ? Theme.good : Theme.error; font.weight: Font.Medium; width: parent.width; wrapMode: Text.WordWrap }
         } } }
+    Component { id: security; SetSecurity {} }
     Component { id: keys; Column { Repeater {
         model: [["Windows key", "BMC+ menu"], ["Windows key + S", "Search"], ["Windows key + L", "Lock"], ["Windows key + I", "Settings"], ["Windows key + N", "Notifications"], ["Windows key + E", "Files"], ["Print Screen, or Windows key + Shift + S", "Screenshot of a part"], ["Windows key + Print Screen", "Screenshot of everything"], ["Windows key + Alt + R", "Start or stop recording"], ["Ctrl + Alt + T", "Terminal"], ["Windows key + D", "Show the desktop"], ["Windows key + Tab", "Show all windows"], ["Windows key + left or right arrow", "Snap a window to a side"], ["Windows key + up arrow", "Fill the screen, or go back"], ["Windows key + down arrow", "Minimize a window"], ["Alt + Tab", "Switch apps"], ["Alt + F4", "Close a window"]]
         Line { required property var modelData; required property int index; first: index === 0; title: modelData[1]; T { text: parent.parent.modelData[0]; quiet: true } } } } }

@@ -221,6 +221,7 @@ pub struct Worker { used: Instant, child: Option<(Child, OwnedFd)>, list: String
 impl Worker {
     pub fn new(list: &str, model: &str, gentle: bool, user: u32) -> Worker { Worker { used: Instant::now(), child: None, list: list.into(), model: model.into(), gentle, user } }
 
+    pub fn use_list(&mut self, path: &str) { if self.list != path { self.stop(); self.list = path.into(); } }
     pub fn rest(&mut self, after: Duration) { if self.used.elapsed() > after { self.stop(); } }
     pub fn stop(&mut self) {
         if let Some((mut c, _)) = self.child.take() {

@@ -29,6 +29,8 @@ impl Places {
         if self.on_stick() { "/var/lib/bmcplus/space/guard-list/list".into() } else { self.dir.with_file_name("guard-list").join("list") }
     }
     fn live(&self) -> bool { self.run.join("live").exists() }
+    /// From the USB with nothing saved, a list would only fill the memory.
+    fn no_room(&self) -> bool { self.live() && !self.on_stick() && !self.run.join("kept").exists() }
     fn on_stick(&self) -> bool { self.live() && fs::read_to_string(self.run.join("space")).map_or(false, |s| s.trim() == "stick") }
 }
 
@@ -83,7 +85,7 @@ impl Core {
         let s = self.s.lock().unwrap();
         let list = match s.list {
             Some((n, t)) => json!({"state": "ready", "count": n, "time": t}),
-            None if self.places.live() && !self.places.on_stick() => json!({"state": "usb"}),
+            None if self.places.no_room() => json!({"state": "usb"}),
             None => json!({"state": if s.getting { "getting" } else { "waiting" }}),
         };
         let mut list = list;
@@ -139,7 +141,7 @@ impl Core {
         }
         let why = why(&v, &name);
         // Taking a file out of an installed Windows program can break it, so a guess is only reported there.
-        let guess_inside = v.word == "looks" && path.to_string_lossy().contains("/.local/share/bmcplus/windows/");
+        let guess_inside = v.word == "looks" && ["/.local/share/bmcplus/windows/", "/var/lib/bmcplus/space/windows/"].iter().any(|p| path.to_string_lossy().contains(p));
         if !guess_inside {
             match self.jail.take(f, json!({"what": v.what, "word": v.word, "score": v.score, "sha": v.sha})) {
                 Ok(_) => {
@@ -227,21 +229,16 @@ impl Core {
     fn network(&self) {
         if !self.places.fire { return; }
         let nets = fire::networks();
-        let (changed, new) = {
-            let mut s = self.s.lock().unwrap();
-            let new = nets.iter().find(|n| !n.open && !s.home.contains(&n.id) && !s.asked.contains(&n.id)).cloned();
-            let changed = s.nets != nets;
-            s.nets = nets;
-            (changed, new)
-        };
+        let changed = { let mut s = self.s.lock().unwrap(); let c = s.nets != nets; s.nets = nets; c };
         if changed { self.fire(); self.tell(); }
-        if let (true, Some(n)) = (changed, new) { self.push(json!({"note": {"kind": "network", "id": n.id, "title": format!("Is {} your home network?", n.name), "body": "At home, other devices can find this laptop and send it files. Everywhere else it stays hidden."}})); }
     }
 
     /// Every minute, and when something says so.
     fn tick(self: &Arc<Self>, last_try: &mut Option<Instant>) {
         self.network();
+        // Where it is can change in the first seconds, when a stick's folders appear.
         let path = self.places.list();
+        for w in [&self.quick, &self.slow] { w.lock().unwrap().use_list(&path.to_string_lossy()); }
         let list = List::open(&path).ok().and_then(|l| Some((l.len(), fs::metadata(&path).ok()?.mtime() as u64)));
         let state = Command::new("/usr/bin/systemctl").args(["is-active", LIST_JOB]).output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
         let getting = state == "activating" || state == "active";
@@ -260,8 +257,7 @@ impl Core {
         }
         if changed { self.tell(); }
         let old = list.map_or(true, |l| now().saturating_sub(l.1) > 20 * 3600);
-        let usb = self.places.live() && !self.places.on_stick();
-        if old && online && !getting && !usb && self.on() && last_try.map_or(true, |t| t.elapsed() > Duration::from_secs(1800)) {
+        if old && online && !getting && !self.places.no_room() && self.on() && last_try.map_or(true, |t| t.elapsed() > Duration::from_secs(1800)) {
             *last_try = Some(Instant::now());
             let _ = Command::new("/usr/bin/systemctl").args(["start", "--no-block", LIST_JOB]).status();
         }
@@ -417,7 +413,7 @@ pub fn serve() -> io::Result<()> {
     let (worker, _) = uid("bmcjudge")?;
     let env = |k: &str, d: &str| PathBuf::from(std::env::var(k).unwrap_or_else(|_| d.into())); // only systemd and the tests can set these
     let p = Places {
-        uid: who, worker, roots: vec![home.clone()], media: vec!["/run/media/founder".into(), "/media/founder".into()], watched: vec![home.clone(), "/tmp".into(), "/var/tmp".into(), "/dev/shm".into()], home,
+        uid: who, worker, roots: vec![home.clone(), "/var/lib/bmcplus/space/windows".into()], media: vec!["/run/media/founder".into(), "/media/founder".into()], watched: vec![home.clone(), "/var/lib/bmcplus/space".into(), "/tmp".into(), "/var/tmp".into(), "/dev/shm".into()], home,
         dir: env("BMC_GUARD_DIR", "/var/lib/bmcplus/guard"), run: env("BMC_GUARD_RUN", "/run/bmcplus"), model: env("BMC_GUARD_MODEL", "/usr/share/bmcplus/guard/model.txt"), socket: env("BMC_GUARD_SOCKET", SOCKET),
         lock: env("BMC_LOCK_SOCKET", "/run/bmcplus/lock.sock"), fire: std::env::var("BMC_GUARD_FIREWALL").map_or(true, |v| v != "0"),
     };

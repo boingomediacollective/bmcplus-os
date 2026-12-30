@@ -204,6 +204,33 @@ Parts {
         function onFailed(why) { Shell.notify("info", "Capture", why) }
     }
     Connections {
+        id: asks
+        target: Guard
+        function onSaid(kind, title, body, more) {
+            const see = { name: "See", go: () => Shell.open("settings", "security") }
+            const acts = kind === "paused" ? [{ name: "Stop it", go: () => Guard.ask({ do: "end-paused" }) }, see] : [see]
+            if (Shell.inside) Shell.notify("shield", title, body, acts)
+        }
+        // A network nobody has answered for yet. It counts as a stranger's until someone says so.
+        property string offered
+        function onChanged() {
+            const n = Guard.network
+            if (!Shell.inside || !n.id || n.id === offered || n.asked || n.home || n.open) return
+            offer.restart()   // after the welcome and "Connected"
+        }
+    }
+    Timer {
+        id: offer
+        interval: 9000; running: Shell.inside
+        onTriggered: {
+            const n = Guard.network
+            if (!Shell.inside || !n.id || n.asked || n.home || n.open) return
+            asks.offered = n.id
+            Shell.notify("wifi", "Is " + n.name + " your home network?", "At home, other devices can find this laptop and send it files. Everywhere else it stays hidden.",
+                [{ name: "Yes, home", go: () => Guard.setHome(true) }, { name: "No", go: () => Guard.setHome(false) }])
+        }
+    }
+    Connections {
         target: Drives
         function onPluggedIn(id, name) {
             Audio.play("plugged")

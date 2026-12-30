@@ -1,4 +1,5 @@
 #include "programs.h"
+#include "guard.h"
 #include <KWayland/Client/connection_thread.h>
 #include <KWayland/Client/plasmawindowmanagement.h>
 #include <KWayland/Client/registry.h>
@@ -180,7 +181,14 @@ void Programs::start(const QString &id, const QStringList &extra)
     if (!has(id))
         return;
     const InstalledApp *mine = added(id);
-    const QStringList run = mine ? mine->run : QStringList{known()[id].file} + known()[id].words;
+    QStringList run = mine ? mine->run : QStringList{known()[id].file} + known()[id].words;
+    // Cut off from the internet in Settings. A Windows program is cut off by its own starter.
+    if (Guard::offline().contains(id)) {
+        if (mine && !mine->flatpak.isEmpty())
+            run.insert(run.indexOf(u"run"_s) + 1, u"--unshare=network"_s);
+        else if (!mine || mine->windows.isEmpty())
+            run = QStringList{u"bwrap"_s, u"--dev-bind"_s, u"/"_s, u"/"_s, u"--unshare-net"_s, u"--"_s} + run;
+    }
     // Each program runs in its own group, so one that misbehaves can't take the desktop with it.
     QProcess::startDetached(u"systemd-run"_s, QStringList{u"--user"_s, u"--scope"_s, u"--quiet"_s, u"--collect"_s, u"--"_s} + run + extra);
 }

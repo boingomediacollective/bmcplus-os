@@ -1,0 +1,3 @@
+#!/bin/sh
+# Tells the firewall that the laptop joined or left a network, so home rules follow the network.
+case "$2" in up|down|connectivity-change) exec /usr/bin/bmc-guard ask '{"do":"network"}' >/dev/null 2>&1 ;; esac
