@@ -17,7 +17,7 @@ Column {
             T { quiet: true; width: parent.width; elide: Text.ElideRight; text: !Net.available ? "No Wi-Fi adapter found on this laptop." : !Net.on ? "Off" : Net.current ? "Connected to " + Net.current : Net.wired ? "Not in use. This laptop is connected by cable." : "Not connected" } }
         Switch { visible: Net.available; label: "Wi-Fi"; on: Net.on; onFlipped: v => { Net.setOn(v); Links.refresh() } anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } }
     }
-    component Net_: Line { id: n; property var net; title: net.name; info: net.now ? "Connected" : ""
+    component Net_: Line { id: n; property var net; title: net.name ?? ""; info: net.now ? "Connected" : ""
         Row { spacing: 8; Btn { label: p.opened === n.net.id ? "Close" : "Details"; Accessible.name: label + " for " + n.net.name; onClicked: p.show(n.net.id) } } }
     Card { visible: Net.on && !!p.now; title: "This network"
         Net_ { visible: !!p.now; net: p.now ?? ({}) }

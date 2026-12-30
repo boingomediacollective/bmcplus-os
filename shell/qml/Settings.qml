@@ -41,13 +41,14 @@ Item {
             { id: "access", name: "Accessibility", icon: "access", file: "SetAccess.qml", find: "zoom contrast screen reader text size sticky keys color blind" },
             { id: "time", name: "Time and region", icon: "clock", file: "SetTime.qml", find: "date clock zone week" },
             { id: "health", name: "Health and reports", icon: "info", file: "SetHealth.qml", find: "crash report" },
-            { id: "laptop", name: "Installed bmcOS", icon: "laptop", file: "LaptopPage.qml", find: "encryption recovery code laptop password previous version" },
-            { id: "about", name: "About and updates", icon: "info", file: "SetAbout.qml", find: "version edition processor memory update" }] },
+            { id: "updates", name: "Updates", icon: "undo", file: "UpdatePage.qml", find: "new version what's new github" },
+            { id: "laptop", name: typeof Laptop !== "undefined" && Laptop.mode === "stick" ? "This USB" : "This laptop", icon: "laptop", file: "LaptopPage.qml", find: "encryption recovery code laptop password previous version" },
+            { id: "about", name: "About", icon: "info", file: "SetAbout.qml", find: "version edition processor memory update" }] },
         { name: "Developer", pages: [{ id: "dev", name: "Developer tools", icon: "code", file: "SetDev.qml", find: "terminal root advanced overlay ssh" }].concat(!Pref.dev ? [] : [
             { id: "tuning", name: "Performance tuning", icon: "chip", file: "SetTuning.qml", find: "swap scheduler kernel" },
             { id: "logs", name: "Logs", icon: "list", file: "SetLogs.qml", find: "journal errors" },
             { id: "startup", name: "Startup and services", icon: "rocket", file: "SetStartup.qml", find: "boot systemd" }]) }]
-    readonly property var pages: [].concat(...groups.map(g => g.pages)).filter(p => Desk.hasPage(p.file) && (p.id !== "laptop" || (typeof Laptop !== "undefined" && Laptop.mode === "desk")))
+    readonly property var pages: [].concat(...groups.map(g => g.pages)).filter(p => Desk.hasPage(p.file) && (!["laptop", "updates"].includes(p.id) || (typeof Laptop !== "undefined" && (p.id === "updates" ? Laptop.kept : ["desk", "stick"].includes(Laptop.mode)))))
     readonly property var page: pages.find(p => p.id === Shell.settingsPage) ?? pages[0]
     property var found: []
     property var past: []
@@ -77,7 +78,7 @@ Item {
     Rectangle { id: side; width: 236; height: parent.height; color: Theme.fill; Rectangle { width: 1; height: parent.height; anchors.right: parent.right; color: Theme.fill2 } }
     Field {
         id: search
-        x: 12; y: 12; width: side.width - 24; height: 34; big: 14; label: "Search settings"; hint: "Search settings"; input.anchors.leftMargin: 36
+        x: 12; y: 12; width: side.width - 24; height: 34; big: 14; label: "Search settings"; hint: "Search settings"; room: 36
         onTextChanged: { s.found = Pref.find(text); hits.currentIndex = 0 }
         Keys.onDownPressed: hits.currentIndex = Math.min(hits.count - 1, hits.currentIndex + 1)
         Keys.onUpPressed: hits.currentIndex = Math.max(0, hits.currentIndex - 1)
@@ -106,6 +107,7 @@ Item {
         id: list
         visible: !hits.visible; x: 10; y: 56; width: side.width - 20; height: parent.height - y; contentHeight: names.implicitHeight + 16; clip: true; boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { contentItem: Rectangle { implicitWidth: 4; radius: 2; color: Theme.fill2 } }
+        function follow(o) { const y = o.mapToItem(names, 0, 0).y; if (y < contentY) contentY = Math.max(0, y - 40); else if (y + o.height > contentY + height - 12) contentY = Math.min(Math.max(0, contentHeight - height), y + o.height - height + 60) }
         Column {
             id: names
             width: parent.width; spacing: 2
@@ -123,6 +125,8 @@ Item {
                             id: n
                             required property var modelData
                             readonly property bool on: s.page.id === modelData.id
+                            onOnChanged: if (on) Qt.callLater(list.follow, n)
+                            Component.onCompleted: if (on) Qt.callLater(list.follow, n)
                             width: parent.width; height: modelData.id === "account" ? 54 : 33; label: modelData.name; ringInside: true
                             Accessible.role: Accessible.PageTab; Accessible.selected: on
                             onClicked: Shell.settingsPage = modelData.id

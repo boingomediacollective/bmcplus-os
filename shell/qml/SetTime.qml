@@ -14,7 +14,7 @@ Column {
         Line { visible: !p.auto_; title: "Set it by hand"; Row { spacing: 8
             Field { id: dt; label: "Date and time"; hint: "2026-12-31 18:30"; width: 180; height: 34; big: 14; Component.onCompleted: text = Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm") }
             Btn { label: "Set"; height: 34; enabled: /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(dt.text); onClicked: Machine.setClock(dt.text) } } }
-        OptPick { title: "Time zone"; options: Machine.zones.map(z => ({ id: z, name: z.replace(/_/g, " ").replace("/", ", ") })); value: Machine.zone; onPicked: id => p.say = Machine.choose("zone", id) }
+        OptPick { title: "Time zone"; options: (Machine.zones.includes(Machine.zone) || !Machine.zone ? Machine.zones : [Machine.zone].concat(Machine.zones)).map(z => ({ id: z, name: z.replace(/_/g, " ").replace("/", ", ") })); value: Machine.zone; onPicked: id => p.say = Machine.choose("zone", id) }
         Tell { visible: p.say !== ""; text: p.say; color: Theme.error }
         OptSwitch { title: "24-hour clock"; on: Shell.clock24; onFlipped: v => Shell.clock24 = v }
     }

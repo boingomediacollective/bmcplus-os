@@ -7,7 +7,7 @@ Column {
     readonly property var startable: Shell.apps.filter(a => a.id !== "trash" && !Pref.startApps.includes(a.id))
     Component.onCompleted: { AppCare.refresh(); if (Toolbox.ready) Toolbox.refresh() }
     Card { title: "Open with"; info: "The app that opens each kind of file or link."; find: "default apps browser player"
-        Repeater { model: AppCare.openers; OptPick { required property var modelData; title: modelData.name; options: modelData.choices; value: modelData.now; onPicked: id => AppCare.setOpener(modelData.id, id) } }
+        Repeater { model: AppCare.openers; OptPick { required property var modelData; title: modelData.name; hint: "Not chosen"; info: modelData.choices.length ? "" : "No app for these yet. The Toolbox has some."; options: modelData.choices; value: modelData.now; onPicked: id => AppCare.setOpener(modelData.id, id) } }
     }
     Card { title: "Open when bmcOS starts"; find: "startup autostart login"
         Tell { visible: Pref.startApps.length === 0; text: "Nothing opens by itself." }

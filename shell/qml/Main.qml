@@ -256,6 +256,7 @@ Parts {
             else if (name === "shot-part") Shell.capture("part")
             else if (name === "shot-screen") Shell.capture("screen")
             else if (name === "record") Shell.capture("record")
+            else if (name.startsWith("settings/")) Shell.open("settings", name.slice(9))
             else if (name === "settings" || name === "files" || name === "terminal") Shell.open(name)
         }
     }

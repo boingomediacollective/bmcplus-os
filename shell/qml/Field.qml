@@ -8,6 +8,7 @@ FocusScope {
     property bool secret: false
     property bool numbers: false
     property int big: 17
+    property real room: 15           // before the words, for an icon
     signal accepted()
     implicitHeight: 48
     Rectangle {
@@ -17,7 +18,7 @@ FocusScope {
     }
     TextInput {
         id: input
-        anchors { fill: parent; leftMargin: 15; rightMargin: 15 }
+        anchors { fill: parent; leftMargin: f.room; rightMargin: 15 }
         verticalAlignment: TextInput.AlignVCenter
         focus: true; activeFocusOnTab: true; clip: true; selectByMouse: true
         color: Theme.ink; font.family: Theme.font; font.pixelSize: Math.round(f.big * Theme.text)
@@ -30,5 +31,5 @@ FocusScope {
         Accessible.name: f.label
         Accessible.passwordEdit: f.secret
     }
-    T { visible: !input.text && f.hint; text: f.hint; quiet: true; font.pixelSize: f.big; x: 15; anchors.verticalCenter: parent.verticalCenter }
+    T { visible: !input.text && f.hint; text: f.hint; quiet: true; font.pixelSize: f.big; x: f.room; anchors.verticalCenter: parent.verticalCenter }
 }

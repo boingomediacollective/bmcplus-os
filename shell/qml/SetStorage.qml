@@ -5,15 +5,15 @@ Column {
     readonly property var resets: ["trashDays", "spaceWarn", "usb"]
     readonly property var tones: ["#2168eb", "#6ea8ff", "#c9d1de", "#8d97a8", "#5fd0a5", "#e0b96a", "#c98adf", "#e58a7a"]
     readonly property real trash: Store.parts.find(x => x.id === "trash")?.bytes ?? 0
-    readonly property var show: Store.parts.filter(x => x.bytes > 0)
+    readonly property var show: { const l = Store.parts.filter(x => x.bytes > 0), rest = Store.total - Store.left - l.reduce((a, x) => a + x.bytes, 0); return rest > 0 && !Store.busy ? l.concat([{ name: "bmcOS and the rest", bytes: rest, rest: true }]) : l }
     Component.onCompleted: Store.look()
     Rectangle {
         width: parent.width; height: bar.y + 34 + legend.implicitHeight + 24; radius: Theme.r(12); color: Theme.fill
         T { x: 18; y: 16; font.pixelSize: 17; font.weight: Font.DemiBold; text: Store.total > 0 ? Store.size(Store.left) + " free of " + Store.size(Store.total) : "Looking…" }
         Rectangle { id: bar; x: 18; y: 50; width: parent.width - 36; height: 18; radius: 9; color: Theme.fill2; clip: true
-            Row { Repeater { model: p.show; Rectangle { required property var modelData; required property int index; height: 18; width: Math.max(2, bar.width * modelData.bytes / Math.max(1, Store.total)); color: p.tones[index % 8] } } } }
+            Row { Repeater { model: p.show; Rectangle { required property var modelData; required property int index; height: 18; width: Math.max(2, bar.width * modelData.bytes / Math.max(1, Store.total)); color: modelData.rest ? Theme.quiet : p.tones[index % 8] } } } }
         Flow { id: legend; x: 18; y: bar.y + 32; width: parent.width - 36; spacing: 16
-            Repeater { model: p.show; Row { id: leg; required property var modelData; required property int index; spacing: 7; Rectangle { width: 10; height: 10; radius: 5; color: p.tones[leg.index % 8]; anchors.verticalCenter: parent.verticalCenter } T { text: leg.modelData.name + " " + Store.size(leg.modelData.bytes); font.pixelSize: 13; quiet: true } } }
+            Repeater { model: p.show; Row { id: leg; required property var modelData; required property int index; spacing: 7; Rectangle { width: 10; height: 10; radius: 5; color: leg.modelData.rest ? Theme.quiet : p.tones[leg.index % 8]; anchors.verticalCenter: parent.verticalCenter } T { text: leg.modelData.name + " " + Store.size(leg.modelData.bytes); font.pixelSize: 13; quiet: true } } }
             T { visible: Store.busy; text: "Adding up…"; quiet: true; font.pixelSize: 13 } }
     }
     Card { title: "Make room"

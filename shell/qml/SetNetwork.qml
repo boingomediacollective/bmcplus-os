@@ -8,7 +8,7 @@ Column {
     Card { title: "Connections"
         Tell { visible: Links.wires.length === 0; text: "No network card found." }
         Repeater { model: Links.wires; Fact { required property var modelData; title: modelData.kind === "wifi" ? "Wi-Fi" : "Cable"; info: modelData.name; value: modelData.on ? "Connected" + (modelData.label ? " to " + modelData.label : "") : modelData.state === "unavailable" ? (modelData.kind === "wifi" ? "Off" : "No cable") : "Not connected"; tone: modelData.on ? Theme.good : Theme.quiet } }
-        OptSwitch { title: "Flight mode"; info: "Turns off Wi-Fi and every other radio NetworkManager runs. Bluetooth has its own switch."; find: "airplane radio"; on: Links.flight; onFlipped: v => { Links.setFlight(v); Net.refresh() } }
+        OptSwitch { title: "Flight mode"; info: "Turns off Wi-Fi and mobile internet. Bluetooth has its own switch."; find: "airplane radio"; on: Links.flight; onFlipped: v => { Links.setFlight(v); Net.refresh() } }
         Line { title: "Wi-Fi networks"; Btn { label: "Open Wi-Fi"; onClicked: Shell.settingsPage = "wifi" } }
     }
     Card { title: "Share this connection"

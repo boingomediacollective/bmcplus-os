@@ -10,7 +10,7 @@ class Posts : public QObject, protected QDBusContext {
     Q_CLASSINFO("D-Bus Interface", "org.freedesktop.Notifications")
 public:
     explicit Posts(QObject *parent = nullptr);
-    bool start();                                        // false when something else already does this
+    Q_INVOKABLE bool start();                                        // false when something else already does this
     Q_INVOKABLE void chosen(uint id, const QString &action);
     Q_INVOKABLE void closed(uint id);
     static QString plain(const QString &body);           // apps may send a little markup; only the words are shown

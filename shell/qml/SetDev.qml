@@ -7,7 +7,7 @@ Column {
     readonly property bool ssh: (Machine.set.ssh ?? "off") === "on"
     property var keys: Machine.keys()
     Component.onCompleted: Machine.refresh()
-    Card { title: "Developer tools"
+    Card { title: ""
         OptSwitch { title: "Developer tools"; info: "Adds performance tuning, logs and services to Settings. Everything risky makes an undo point first."; on: Pref.dev; onFlipped: v => { Pref.dev = v; if (!v) { for (const k of ["fps", "paint", "outlines", "slowMotion"]) Pref[k] = false; if (p.ssh) Machine.choose("ssh", "off", "Developer tools off") } } }
     }
     Card { visible: Pref.dev && (Machine.skipped || Machine.undos.length > 0); title: "Undo points"; find: "restore back"
