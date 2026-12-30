@@ -7,6 +7,7 @@ QtObject {
     id: shell
 
     // Setup: intro, check, signin, user, pin, look, dock, ready. Then desk. The lock screen is a program of its own.
+    property bool choosing: false              // a file chooser is open, and shows a drive itself
     property string stage: Account.ready ? "desk" : "intro"
     readonly property bool inside: stage === "desk"
     property string pane: ""          // menu, power, find, widgets, notes, wifi or nothing

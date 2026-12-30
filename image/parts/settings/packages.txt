@@ -1,0 +1,21 @@
+# Screens, sound and cursors
+libkscreen-bin
+pulseaudio-utils
+libkf6configcore6
+# Bluetooth, also for headphones
+bluez
+libspa-0.2-bluetooth
+# Printing without drivers: printers on Wi-Fi and USB made in the last ten years or so
+cups
+cups-client
+cups-filters
+ipp-usb
+avahi-daemon
+# Reading the screen aloud, and a keyboard on the screen
+orca
+speech-dispatcher
+speech-dispatcher-espeak-ng
+at-spi2-core
+plasma-keyboard
+# Developer tools: signing in from another computer. Off until it's turned on, and only with keys.
+openssh-server

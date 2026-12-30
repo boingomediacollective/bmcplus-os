@@ -198,7 +198,7 @@ void Machine::setClock(const QString &iso)
 const QStringList &Machine::helpers()
 {
     // Nothing here that the lock, the desktop or the drive's safety depends on. The list is in the polkit rule as well.
-    static const QStringList all{u"bluetooth.service"_s, u"cups.service"_s, u"avahi-daemon.service"_s, u"systemd-timesyncd.service"_s, u"NetworkManager.service"_s, u"ssh.service"_s, u"udisks2.service"_s};
+    static const QStringList all{u"bluetooth.service"_s, u"cups.service"_s, u"avahi-daemon.service"_s, u"systemd-timesyncd.service"_s, u"NetworkManager.service"_s, u"udisks2.service"_s};
     return all;
 }
 

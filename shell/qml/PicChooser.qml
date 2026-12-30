@@ -17,6 +17,9 @@ Rectangle {
     function done() { const c = chosen; shown = false; picked(c) }
     function tap(f) { if (f.kind === "folder") { b.go(f.path); return } if (many) chosen = Shell.flip(chosen, f.path); else { chosen = [f.path] } }
     Keys.onEscapePressed: shown = false
+    onShownChanged: Shell.choosing = shown
+    Component.onDestruction: if (shown) Shell.choosing = false
+    Connections { target: Drives; enabled: p.shown; function onOpened(path) { b.go(path) } }
     MouseArea { anchors.fill: parent; hoverEnabled: true; onWheel: w => w.accepted = true }
     Browser { id: b }
     Glass {
@@ -27,6 +30,7 @@ Rectangle {
             x: 22; y: 52; spacing: 6; width: parent.width - 44
             Btn { label: "Up"; icon: "up"; enabled: b.canUp; onClicked: b.up() }
             Repeater { model: ["Pictures", "Downloads", "Desktop", "Documents"]; Btn { required property string modelData; label: modelData; onClicked: b.go(Desk.home + "/" + modelData) } }
+            Repeater { model: Drives.list; Btn { required property var modelData; label: modelData.name; icon: "usb"; width: Math.min(implicitWidth, 170); onClicked: modelData.at ? b.go(modelData.at) : Drives.open(modelData.id) } }
         }
         T { id: where; x: 22; y: 92; width: parent.width - 44; text: b.path.replace(Desk.home, "Home"); quiet: true; font.pixelSize: 13; elide: Text.ElideMiddle }
         GridView {

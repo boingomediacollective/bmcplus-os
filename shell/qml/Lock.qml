@@ -45,9 +45,10 @@ Item {
         id: foot
         property date now: new Date()
         property int waiting: 0
+        readonly property int tall: ({ thin: 76, big: 104 })[Pref.lockClock] ?? 44
         Timer { interval: 1000; running: true; repeat: true; triggeredOnStart: true; onTriggered: { foot.now = new Date(); if (Pref.noteLocked) foot.waiting = Desk.load("waiting", 0) } }
         T { visible: Pref.noteLocked && foot.waiting > 0; text: foot.waiting === 1 ? "1 notification" : foot.waiting + " notifications"; font.pixelSize: 16; color: "#c4cddd"; bottomPadding: 10 }
-        T { text: Qt.formatTime(parent.now, Shell.clock24 ? "HH:mm" : "h:mm AP"); visible: Pref.lockClock !== "none"; font.pixelSize: ({ small: 44, thin: 76, big: 104 })[Pref.lockClock] ?? 44; font.weight: Pref.lockClock === "thin" ? Font.Normal : Font.DemiBold; font.letterSpacing: -font.pixelSize * .032; color: "#f6f8fc" }
+        T { text: Qt.formatTime(parent.now, Shell.clock24 ? "HH:mm" : "h:mm AP"); visible: Pref.lockClock !== "none"; font.pixelSize: foot.tall; font.weight: Pref.lockClock === "thin" ? Font.Normal : Font.DemiBold; font.letterSpacing: -foot.tall * .032; color: "#f6f8fc" }
         T { visible: Pref.lockClock !== "none"; text: Qt.formatDate(parent.now, "dddd, MMMM d"); font.pixelSize: 18; color: "#c4cddd" }
     }
 

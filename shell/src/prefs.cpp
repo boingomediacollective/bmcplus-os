@@ -292,7 +292,7 @@ void Prefs::saveLook(const QString &raw)
     for (const QString &k : kLook)
         if (every.contains(k))
             keep[k] = every[k];
-    for (const char *k : {"accent", "accentOwn", "glassDark", "round", "font", "iconStyle", "iconTile", "iconRound", "folderColor", "ownWall", "plainColor", "wallDim", "wallBlur",
+    for (const char *k : {"accent", "glassDark", "round", "font", "iconStyle", "iconTile", "iconRound", "folderColor", "ownWall", "plainColor", "wallDim", "wallBlur",
                           "wallColor", "wallFit", "dockGlass", "dockGap", "dockGrow", "barShape"})
         keep[QString::fromLatin1(k)] = every[QString::fromLatin1(k)];
     QSettings().setValue(u"looks/"_s + QString::fromLatin1(name.toUtf8().toHex()), keep);
