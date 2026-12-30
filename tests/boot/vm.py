@@ -8,10 +8,12 @@ checksum must be the same afterwards. So must the part of the stick that the USB
 Commands: wait S | shot NAME | click X Y [right] | move X Y | drag X Y X2 Y2 | scroll N | type TEXT | key [meta-]NAME | hold NAME S | until-change S
           | listen S (the system inside asks for pictures at 10.0.2.2:8765 with "shot NAME", "say WORDS" or "done")
           | plug MB (one more USB stick, empty) | words TEXT (anywhere: more words for the start line, such as modules_load=vivid for a pretend camera)
+          | phone send|camera|end (a pretend phone: offers files, scans the square code on the screen and is the camera, leaves; see phone.py)
 --files puts a folder on a second USB stick, called PROGRAMS, that is plugged in from the start.
 Coordinates are screen pixels.
 """
 import argparse, hashlib, json, os, pathlib, shutil, socket, subprocess, sys, time
+import phone
 
 ap = argparse.ArgumentParser()
 ap.add_argument("image"); ap.add_argument("out")
@@ -93,7 +95,7 @@ cmd = ["qemu-system-x86_64", "-machine", "q35" + (",smm=on" if a.secure else "")
        "-device", "usb-tablet,bus=x.0", "-device", "usb-kbd,bus=x.0",
        "-vga", "none", "-device", f"virtio-vga,xres={W},yres={H}", "-display", "none",
        "-audiodev", "none,id=n", "-device", "intel-hda", "-device", "hda-duplex,audiodev=n",
-       "-nic", "user,model=virtio-net-pci", "-qmp", f"unix:{sock},server,nowait", "-serial", f"file:{out / 'serial.txt'}", *programs_on]
+       "-nic", "user,model=virtio-net-pci" + ("," + phone.PORTS if any(l.startswith("phone ") for l in todo) else ""), "-qmp", f"unix:{sock},server,nowait", "-serial", f"file:{out / 'serial.txt'}", *programs_on]
 if a.secure:
     cmd += ["-global", "driver=cfi.pflash01,property=secure,value=on"]
 vm = subprocess.Popen(cmd)
@@ -167,6 +169,7 @@ def listen(seconds):
         door.close()
 
 
+pretend = phone.Phone(out)
 for line in todo:
     w = line.split()
     if not w or w[0].startswith("#"):
@@ -199,6 +202,7 @@ for line in todo:
             if d != last: last, since = d, time.time()
             time.sleep(.5)
         print(f"{time.time() - start:6.1f}s  still", flush=True)
+    elif c == "phone": pretend.do(w[1], shot)
     elif c == "listen": listen(float(w[1]))
     elif c == "plug":
         extra = out / "plugged-stick.img"; extra.write_bytes(b""); os.truncate(extra, int(w[1]) << 20)

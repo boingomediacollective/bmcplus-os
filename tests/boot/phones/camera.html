@@ -1,0 +1,3 @@
+<!doctype html><title>Camera in Brave</title><body style="background:#123;color:#fff;font:20px sans-serif"><p id=t>Asking for a camera</p><video id=v autoplay muted width=960></video><script>
+navigator.mediaDevices.getUserMedia({video:true}).then(s=>{v.srcObject=s;const k=s.getVideoTracks()[0],g=k.getSettings();setInterval(()=>t.textContent=k.label+", "+g.width+" by "+g.height+", "+v.getVideoPlaybackQuality().totalVideoFrames+" pictures so far",500)}).catch(e=>t.textContent="No camera: "+e)
+</script>

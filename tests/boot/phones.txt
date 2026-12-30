@@ -1,0 +1,62 @@
+# Files from a phone, and a phone as the camera in the Camera app, OBS and Brave, with Secure Boot on. The phone is tests/boot/phone.py.
+# The start menu waits. Third choice: a fresh start.
+wait 20
+key down
+key down
+key ret
+wait 50
+click 1049 953
+wait 7
+key meta-s
+wait 2
+type phones
+wait 2
+key ret
+wait 5
+shot away-from-home
+click 1290 332
+wait 4
+shot home
+phone send
+wait 3
+shot question
+click 1092 194
+wait 4
+shot arrived
+click 623 336
+wait 2
+click 1341 314
+wait 6
+phone camera
+wait 14
+shot live
+key ctrl-alt-t
+wait 5
+type udisksctl mount -b /dev/disk/by-label/PROGRAMS; P=$(ls -d /run/media/*/PROGRAMS /media/*/PROGRAMS 2>/dev/null | head -1); sh $P/look.sh
+key ret
+wait 7
+shot words
+type clear; brave-browser --no-first-run --use-fake-ui-for-media-stream file://$P/camera.html >/dev/null 2>&1 &
+key ret
+wait 16
+shot brave
+key alt-f4
+wait 2
+type clear; sh $P/obs.sh >~/obs.log 2>&1 &
+key ret
+wait 18
+shot obs
+key alt-f4
+wait 4
+key meta-s
+wait 2
+type camera
+wait 2
+key ret
+wait 8
+shot camera-app
+key alt-f4
+wait 1
+phone end
+wait 3
+shot after

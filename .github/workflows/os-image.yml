@@ -43,7 +43,8 @@ jobs:
         env: { TOUR: "${{ inputs.tour || 'tour.txt' }}", MEMORY: "${{ inputs.memory || '4096' }}" }
         run: |
           sudo chown -R "$USER" out
-          case $TOUR in windows*) sudo apt-get install -y -qq libx11-dev >/dev/null; tests/windows/fetch.sh programs; set -- --files programs ;; *) set -- ;; esac
+          case $TOUR in windows*) sudo apt-get install -y -qq libx11-dev >/dev/null; tests/windows/fetch.sh programs; set -- --files programs ;;
+            phones*) sudo apt-get install -y -qq zbar-tools >/dev/null; npm i --silent --prefix tests/boot playwright-core@1.56.0; set -- --files tests/boot/phones ;; *) set -- ;; esac
           python3 tests/boot/vm.py out/*.img shots --secure --memory "$MEMORY" "$@" < "tests/boot/$(basename "$TOUR")"
       - uses: actions/upload-artifact@v4
         if: always()
