@@ -339,7 +339,7 @@ QVariantList Talk::screens()
 {
     QVariantList out;
     for (const QScreen *s : QGuiApplication::screens()) {
-        const QString maker = (s->manufacturer() + u' ' + s->model()).simplified();
+        QString maker = (s->manufacturer() + u' ' + s->model()).remove(u"unknown"_s, Qt::CaseInsensitive).simplified();
         const QSize size = s->size() * s->devicePixelRatio();
         out << QVariantMap{{u"name"_s, s->name().startsWith(u"eDP"_s) ? tr("This laptop’s screen") : maker.isEmpty() ? tr("Screen %1").arg(out.size() + 1) : maker}, {u"width"_s, size.width()}, {u"height"_s, size.height()}};
     }
