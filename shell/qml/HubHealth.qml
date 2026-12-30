@@ -41,7 +41,7 @@ Column {
             model: h.open === "reports" ? h.shown : []
             CrashRow {
                 required property var modelData
-                row: modelData; laptop: h.laptop.name; when: Words.low(Words.ago(modelData.last_at, HubData.now)) + (modelData.done_at ? ", sorted" : "")
+                row: modelData; laptop: h.laptop.name; when: Words.ago(modelData.last_at, HubData.now) + (modelData.done_at ? ", sorted" : "")
                 Btn { label: modelData.done_at ? "Not sorted yet" : "Mark as sorted"; onClicked: h.done(modelData, !modelData.done_at) }
             }
         }

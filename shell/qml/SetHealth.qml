@@ -30,7 +30,7 @@ Column {
     Card { visible: Health.answering; title: "What went wrong lately"; find: "crash report error freeze"
         Tell { visible: p.reports.length === 0; text: "Nothing. No program has crashed." }
         Repeater { model: p.reports.slice(0, 20)
-            CrashRow { required property var modelData; row: modelData; when: Hubs.low(Hubs.when(modelData.last * 1000, Date.now(), Shell.clock24)) } } }
+            CrashRow { required property var modelData; row: modelData; when: Hubs.when(modelData.last * 1000, Date.now(), Shell.clock24) } } }
     Card { visible: Health.answering; title: "Sent to the founders"
         info: !p.sends.reports && !p.sends.health ? "Nothing is sent." : !p.now.known ? "Nothing is sent yet, because BMC+ doesn’t have this laptop on its list. That starts by itself." : "BMC Hub shows it on the Laptops page. " + (p.now.sent ? "Last sent " + Hubs.low(Hubs.when(p.now.sent * 1000, Date.now(), Shell.clock24)) + "." : "")
         OptSwitch { title: "Crash reports"; info: "Everything in a report is shown above when you open it. Never your files, what you typed, or what was on screen."; find: "send founders"; on: p.sends.reports; onFlipped: v => Health.setSends("reports", v) }
