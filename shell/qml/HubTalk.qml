@@ -73,7 +73,7 @@ Item {
         anchors { fill: parent; rightMargin: p.side && !p.app?.narrow ? 280 : 0 }
         Item {
             id: head
-            x: 24; width: parent.width - 48; height: 66
+            x: 24; width: parent.width - 48; height: 66; z: 3   // the names of its buttons reach over the messages
             TalkFace { id: face; name: Talk.other.name ?? ""; size: 40; on: Talk.other.on ? 1 : 0; anchors.verticalCenter: parent.verticalCenter }
             Column {
                 x: 54; width: parent.width - buttons.width - 66; anchors.verticalCenter: parent.verticalCenter
@@ -83,7 +83,7 @@ Item {
             Row {
                 id: buttons
                 spacing: 8; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                component Tool: Btn { height: 38; Accessible.name: tipText; property string tipText; ToolTip.visible: hovered; ToolTip.text: tipText; ToolTip.delay: 500 }
+                component Tool: Btn { height: 38; Accessible.name: tipText; property string tipText; z: hovered ? 1 : 0; Tip { text: parent.tipText } }
                 Tool { label: ""; icon: "search"; tipText: "Search messages"; onClicked: { p.looking = !p.looking; if (p.looking) q.box.forceActiveFocus(); else p.query = "" } }
                 Tool { label: ""; icon: "files"; tipText: "Everything you shared"; onClicked: p.side = !p.side }
                 Tool { label: ""; icon: "more"; tipText: "More"; onClicked: menu.show([
@@ -225,7 +225,7 @@ Item {
                     required property var modelData
                     readonly property bool on: marks.item.mark === modelData.id
                     solid: true; width: 38; height: 38; radius: 19; label: modelData.name; ringInside: true; Accessible.checked: on
-                    ToolTip.visible: hovered; ToolTip.text: label; ToolTip.delay: 400
+                    z: hovered ? 1 : 0; Tip { text: m.label; y: -30 }
                     onClicked: { Talk.tell("mark", { id: marks.item.id, mark: on ? "" : modelData.id }); marks.close() }
                     Rectangle { anchors.fill: parent; anchors.margins: 2; radius: 17; color: m.on ? Theme.on : m.hovered ? Theme.fill2 : "transparent" }
                     Glyph { name: m.modelData.icon; size: 18; color: m.on ? Theme.pickInk : Theme.ink; anchors.centerIn: parent }
