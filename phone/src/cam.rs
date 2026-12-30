@@ -13,7 +13,7 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const PAGE: &str = include_str!("phone.html");
-const MOST: usize = 6 << 20;
+const MOST: usize = 2 << 20;
 
 struct Phone { id: String, who: String, ip: IpAddr, next: u64, held: BTreeMap<u64, Bytes>, gap: Option<Instant>, last: Instant, key: bool, to: mpsc::SyncSender<Bytes> }
 struct On { key: String, address: String, square: Vec<String>, ip: String, screen: Screen, phone: Option<Phone>, fps: f32, door: tokio::task::JoinHandle<()> }

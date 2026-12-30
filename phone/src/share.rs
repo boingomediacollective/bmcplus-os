@@ -35,6 +35,7 @@ struct LotInner { want: HashMap<String, Want>, tops: HashMap<String, PathBuf>, s
 pub struct Share {
     id: Identity, port: u16, group_port: u16, tell: fn(Value), pub me: Mutex<Me>, near: Mutex<HashMap<String, Near>>, looking: Mutex<Option<Instant>>,
     ask: Mutex<Option<Ask>>, lot: Mutex<Option<Arc<Lot>>>, going: Mutex<HashMap<String, watch::Sender<bool>>>, open: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    offers: tokio::sync::Semaphore, spoke: Mutex<Option<Instant>>,
 }
 
 fn moving(tell: fn(Value), id: &str, out: bool, who: &str, name: &str, done: u64, total: u64, count: usize, state: &str, more: Value) {
@@ -45,7 +46,7 @@ fn moving(tell: fn(Value), id: &str, out: bool, who: &str, name: &str, done: u64
 
 impl Share {
     pub fn new(id: Identity, port: u16, group_port: u16, tell: fn(Value)) -> Arc<Share> {
-        Arc::new(Share { id, port, group_port, tell, me: Mutex::new(Me { name: "bmcOS".into(), folder: "/nonexistent".into(), on: false, locked: false }), near: Mutex::default(), looking: Mutex::default(), ask: Mutex::default(), lot: Mutex::default(), going: Mutex::default(), open: Mutex::default() })
+        Arc::new(Share { id, port, group_port, tell, me: Mutex::new(Me { name: "bmcOS".into(), folder: "/nonexistent".into(), on: false, locked: false }), near: Mutex::default(), looking: Mutex::default(), ask: Mutex::default(), lot: Mutex::default(), going: Mutex::default(), open: Mutex::default(), offers: tokio::sync::Semaphore::new(2), spoke: Mutex::default() })
     }
     fn about(&self, announce: Option<bool>) -> Value {
         let mut v = json!({"alias": self.me.lock().unwrap().name, "version": "2.1", "deviceModel": "bmcOS", "deviceType": "desktop", "fingerprint": self.id.print, "port": self.port, "protocol": "https", "download": false});
@@ -228,13 +229,17 @@ impl Share {
         let (on, locked, folder) = { let m = self.me.lock().unwrap(); (m.on || self.looking.lock().unwrap().is_some(), m.locked, m.folder.clone()) };
         if !on || locked { return code(403); }
         if self.busy() { return code(409); }
-        let Some(v) = net::read(r.into_body(), 8 << 20).await.and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { return code(400) };
+        // Nobody has said yes to this device yet, so it gets little room, and few get it at once.
+        let Ok(seat) = self.offers.try_acquire() else { return code(429) };
+        let Some(v) = net::read(r.into_body(), 4 << 20).await.and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { return code(400) };
         let Some(files) = v["files"].as_object().filter(|f| !f.is_empty() && f.len() <= MOST_FILES) else { return code(400) };
         let who = Some(names::shown(v["info"]["alias"].as_str().unwrap_or(""), 40)).filter(|n| !n.is_empty()).unwrap_or("A phone".into());
 
         // A message is a text "file" that is already here.
         if let (1, Some(f)) = (files.len(), files.values().next()) {
             if let (Some(t), true) = (f["preview"].as_str(), f["fileType"].as_str().is_some_and(|t| t.starts_with("text/"))) {
+                // Messages come without a question, so not more often than somebody types them.
+                { let mut l = self.spoke.lock().unwrap(); if l.is_some_and(|l| l.elapsed() < Duration::from_secs(2)) { return code(429); } *l = Some(Instant::now()); }
                 let t: String = t.chars().filter(|c| !c.is_control() || *c == '\n' || *c == '\t').take(20000).collect();
                 (self.tell)(json!({"text": {"who": who, "text": t}}));
                 return json(204, Value::Null);
@@ -251,6 +256,7 @@ impl Share {
             (self.tell)(json!({"full": {"who": who, "size": total}}));
             return code(500);
         }
+        drop((v, seat));
         let mut list: Vec<String> = want.values().map(|w| w.name.join("/")).collect();
         list.sort();
         list.truncate(4);

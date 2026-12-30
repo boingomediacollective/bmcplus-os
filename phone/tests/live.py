@@ -79,6 +79,8 @@ try:
     a.do(do="send", id="s3", to=to, paths=[str(src / "clip.bin")]); q = b.hear("ask"); a.do(do="stop", id="s3")
     check("the question goes when the sender stops", b.hear("gone") == q["id"])
     a.do(do="send", id="s4", to=to, text="https://watch.bmcplus.tv\nhi"); m = b.hear("text"); check("a message", m and m["text"].endswith("\nhi"), m)
+    say = lambda: ask(b.port, API + "/prepare-upload", {"info": {"alias": "Loud"}, "files": {"0": {"id": "0", "fileName": "m.txt", "size": 2, "fileType": "text/plain", "preview": "hi"}}})[0]
+    time.sleep(2.1); check("messages can't flood the screen", (say(), say()) == (204, 429))
     check("which counts as sent", (a.hear("moving", lambda m: m["id"] == "s4" and m["state"] == "done")))
     a.do(do="send", id="s5", to="0" * 64, paths=[str(src / "clip.bin")]); m = a.hear("moving", lambda m: m["id"] == "s5"); check("someone who left", m and m.get("why") == "gone", m)
 
