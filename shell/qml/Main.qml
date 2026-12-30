@@ -236,7 +236,6 @@ Parts {
             if (Shell.inside && !greeted) { greeted = true; Desk.lockAfter(Shell.lockAfter); if (Sys.fromUsb && !Laptop.kept) hello.start(); if (Laptop.kept) Laptop.ask("look") }
         }
     }
-<<<<<<< HEAD
     // What happened while this laptop was starting.
     Connections {
         target: Laptop
@@ -272,7 +271,4 @@ Parts {
     }
     Timer { id: newsWatch; interval: 5000; onTriggered: Laptop.ask("news") }
     Timer { id: hello; interval: 1600; onTriggered: Shell.notify("usb", "Running from your USB", "This is a fresh start: nothing is saved, and your laptop’s own drive isn’t touched.") }
-=======
-    Timer { id: hello; interval: 1600; onTriggered: Shell.notify("usb", "Running from your USB", (Sys.keeps ? "What you save stays on this USB." : "Try anything. Nothing is saved.") + " Your laptop’s own drive isn’t touched.") }
->>>>>>> origin/claude/project-thread-tibw8w
 }
