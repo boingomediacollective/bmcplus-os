@@ -22,7 +22,11 @@ Window {
     function settle() { if (active || (Shell.ownFilled && fillsLast)) { fillsLast = active && fills; Shell.ownFilled = fillsLast } }
     property bool fillsLast: false
     Component.onCompleted: { Desk.windowIcon(w, Theme.pic("icons/" + appId + ".png")); }
-    Component.onDestruction: { if (fillsLast) Shell.ownFilled = false; if (Shell.ownFront === app?.name && !Shell.openApps.count) Shell.ownFront = "bmcOS" }
+    // How a saved layout knows this window again.
+    readonly property string holds: body.item?.path ?? body.item?.folder ?? w.file
+    onTitleChanged: Layouts.own[key] = { app: appId, title: title, file: holds }
+    onHoldsChanged: Layouts.own[key] = { app: appId, title: title, file: holds }
+    Component.onDestruction: { delete Layouts.own[key]; if (fillsLast) Shell.ownFilled = false; if (Shell.ownFront === app?.name && !Shell.openApps.count) Shell.ownFront = "bmcOS" }
     Connections {
         target: Shell
         function onRaise(id, file) {
@@ -36,9 +40,9 @@ Window {
     }
     Shortcut { sequence: "Ctrl+W"; onActivated: w.close() }
     Spot {
-        enabled: ["photos", "player", "text"].includes(w.appId); radius: 0; quietly: true
+        enabled: ["photos", "player", "text", "pdf", "calendar"].includes(w.appId); radius: 0; quietly: true
         act: files => {
-            const fits = { photos: ["picture"], player: ["video", "sound"], text: ["text"] }[w.appId], p = Files.locals(files).find(f => fits.includes(Files.kindAt(f)))
+            const fits = { photos: ["picture"], player: ["video", "sound"], text: ["text"], pdf: ["pdf"], calendar: ["calendar"] }[w.appId], p = Files.locals(files).find(f => fits.includes(Files.kindAt(f)))
             if (p) Shell.openWith(w.appId, p)
             else Shell.notify("info", w.app.name, "This app can’t open that kind of file.")
         }

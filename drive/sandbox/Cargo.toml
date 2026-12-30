@@ -1,0 +1,23 @@
+[package]
+name = "bmc-sandbox"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[features]
+# Tests: ask for a web page, and use a folder, the way the worker does.
+web = ["dep:cap-std", "dep:winx", "dep:reqwest"]
+
+[dependencies]
+cap-std = { version = "3.4", optional = true }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "blocking"], optional = true }
+
+[target.'cfg(windows)'.dependencies]
+winx = { version = "0.36", optional = true }
+anyhow.workspace = true
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Isolation", "Win32_Storage_FileSystem",
+    "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_SystemServices", "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }

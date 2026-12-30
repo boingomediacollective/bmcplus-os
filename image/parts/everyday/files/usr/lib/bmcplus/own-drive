@@ -1,0 +1,22 @@
+#!/bin/sh
+# own-drive NAME: succeeds when that disk or partition is on a drive bmcOS itself is using, such as the USB it started
+# from. udev asks this about every drive, and the Disks app then can't erase it.
+SYS=${SYS:-/sys}; MOUNTS=${MOUNTS:-/proc/self/mountinfo}
+disk_of() { # the whole disk under a partition
+	d=$(readlink -f "$SYS/class/block/$1") || return
+	[ -e "$d/partition" ] && d=${d%/*}
+	echo "${d##*/}"
+}
+under() { # every disk a device sits on, through encryption
+	for s in "$SYS/class/block/$1/slaves"/*; do [ -e "$s" ] && under "${s##*/}"; done
+	disk_of "$1"
+}
+me=$(disk_of "$1"); [ -n "$me" ] || exit 1
+while read -r _ _ _ _ at rest; do
+	case $at in /media/*|/run/media/*) continue ;; esac
+	src=${rest#* - }; src=${src#* }; src=${src%% *}
+	case $src in /dev/*) ;; *) continue ;; esac
+	src=$(readlink -f "$src")
+	for d in $(under "${src##*/}"); do [ "$d" = "$me" ] && exit 0; done
+done < "$MOUNTS"
+exit 1

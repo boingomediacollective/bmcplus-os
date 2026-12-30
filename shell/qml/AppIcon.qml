@@ -13,8 +13,8 @@ Item {
     property string pic: Shell.app(app)?.icon ?? ""     // an added app's own icon
     readonly property string mine: bare ? "" : Pref.appPics[app] ?? ""
     readonly property bool ours: app in marks
-    readonly property var marks: ({ hub: "plus", files: "files", toolbox: "sliders", settings: "gear", shared: "people", trash: "trash", text: "lines", photos: "picture", player: "play", calc: "calc", terminal: "code", recorder: "record", fonts: "text", disks: "disk", tasks: "chip" })
-    readonly property var tones: ({ hub: "#2168eb", files: "#1f7ae0", toolbox: "#5b6b86", settings: "#667387", shared: "#1c8f7a", trash: "#6d7788", text: "#c98a16", photos: "#c0447a", player: "#d1344b", calc: "#e0702a", terminal: "#14181f", recorder: "#c4283d", fonts: "#7a55c7", disks: "#4d6a8c", tasks: "#2f8f5b" })
+    readonly property var marks: ({ hub: "plus", files: "files", toolbox: "sliders", settings: "gear", shared: "people", trash: "trash", text: "lines", photos: "picture", player: "play", calc: "calc", terminal: "code", recorder: "record", fonts: "font", disks: "drive", tasks: "pulse", mail: "mail", calendar: "calendar", notes: "edit", clock: "clock", camera: "camera", voice: "mic", pdf: "lines", help: "help" })
+    readonly property var tones: ({ hub: "#2168eb", files: "#1f7ae0", toolbox: "#5b6b86", settings: "#667387", shared: "#1c8f7a", trash: "#6d7788", text: "#c98a16", photos: "#c0447a", player: "#d1344b", calc: "#e0702a", terminal: "#14181f", recorder: "#c4283d", fonts: "#7a55c7", disks: "#4d6a8c", tasks: "#2f8f5b", mail: "#2b6fd6", calendar: "#c9473a", notes: "#c79a1e", clock: "#2a2f3a", camera: "#5b6675", voice: "#b83a62", pdf: "#c8342f", help: "#2f7fae" })
     readonly property string style: bare ? "platinum" : Pref.iconStyle
     readonly property bool tile: ours && !bare && !mine && (style === "color" || Pref.iconTile !== "none")
     readonly property color under: style === "color" ? tones[app] ?? "#2168eb" : ({ dark: "#08090d", light: "#eef2f8", accent: "" + Theme.on })[Pref.iconTile] ?? "#08090d"

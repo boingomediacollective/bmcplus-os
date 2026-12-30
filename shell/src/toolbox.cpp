@@ -101,7 +101,15 @@ double Toolbox::room() const
 
 void Toolbox::check(const QString &id) { queue(u"check"_s, id); }
 void Toolbox::install(const QString &id) { queue(u"install"_s, id); }
-void Toolbox::remove(const QString &id) { queue(u"remove"_s, id); }
+void Toolbox::remove(const QString &id)
+{
+    // An app that is still open would go on running without its files.
+    if (m_programs)
+        for (const QVariant &v : m_programs->installed())
+            if (const QVariantMap a = v.toMap(); a.value(u"flatpak"_s) == id)
+                m_programs->closeAll(a.value(u"id"_s).toString());
+    queue(u"remove"_s, id);
+}
 void Toolbox::update() { queue(kUpdate, kUpdate); }
 
 void Toolbox::refresh()
@@ -252,7 +260,7 @@ void Toolbox::setSearch(const QString &text)
 
 QVariantList Toolbox::readFound(const QByteArray &answer)
 {
-    static const QRegularExpression name(u"^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+){2,}$"_s);
+    static const QRegularExpression name(u"^[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+){2,}\\z"_s);
     QVariantList out;
     const QJsonArray hits = QJsonDocument::fromJson(answer).object().value("hits"_L1).toArray();
     for (const QJsonValue &v : hits) {

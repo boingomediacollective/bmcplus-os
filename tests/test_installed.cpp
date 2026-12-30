@@ -32,7 +32,7 @@ private Q_SLOTS:
         put(own + u"/bmcwin-adobe-photoshop.desktop"_s, "[Desktop Entry]\nType=Application\nName=Adobe Photoshop 2023\nExec=bmc-windows run adobe\nIcon=/none.png\nStartupWMClass=Photoshop.exe\nX-BMC-Windows=adobe\n");
         put(pak + u"/com.obsproject.Studio.desktop"_s, "[Desktop Entry]\nType=Application\nName=OBS Studio\nExec=flatpak run com.obsproject.Studio\nIcon=com.obsproject.Studio\nX-Flatpak=com.obsproject.Studio\n[Desktop Action new]\nName=Wrong\n");
         put(t.filePath(u"flatpak/exports/share/icons/hicolor/128x128/apps/com.obsproject.Studio.png"_s), "x");
-        put(pak + u"/org.office.writer.desktop"_s, "[Desktop Entry]\nType=Application\nName=Writer\nExec=flatpak run org.office\nX-Flatpak=org.office\n");
+        put(pak + u"/org.office.writer.desktop"_s, "[Desktop Entry]\nType=Application\nName=Writer\nExec=flatpak run org.office\nStartupWMClass=photoshop.exe\nX-Flatpak=org.office\n");
         put(own + u"/hidden.desktop"_s, "[Desktop Entry]\nType=Application\nName=H\nExec=h\nNoDisplay=true\n");
         put(own + u"/broken.desktop"_s, "\xff\xfe nonsense");
         put(own + u"/link.desktop"_s, "[Desktop Entry]\nType=Link\nName=L\nURL=https://x\n");
@@ -47,6 +47,8 @@ private Q_SLOTS:
         QVERIFY(all[1].icon.endsWith(u"com.obsproject.Studio.png"_s));
         QVERIFY(all[1].main);
         QVERIFY(!all[2].main);
+        // Without the real one there, an app from the store still can't pass itself off as it.
+        QCOMPARE(Installed::read({pak}).last().id, u"org.office.writer"_s);
     }
     void newAppsAreNoticed()
     {

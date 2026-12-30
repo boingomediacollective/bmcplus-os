@@ -7,7 +7,11 @@ QtObject {
     id: shell
 
     // Setup: intro, check, signin, user, pin, look, dock, ready. Then desk. The lock screen is a program of its own.
-    property string stage: Account.ready ? "desk" : "intro"
+    property bool choosing: false              // a file chooser is open, and shows a drive itself
+    // "laptop" is the installer or the recovery screen; from there nothing else can be reached.
+    property string stage: Laptop.mode === "install" || Laptop.mode === "recovery" || Laptop.mode === "stick" && !Laptop.kept && !Laptop.fresh ? "laptop" : Account.ready ? "desk" : "intro"
+    property bool readingNews: false      // the Updates page is open, so it needs no pop-up
+    property bool saveAsked: false        // the "save on this USB" step was opened from Settings
     readonly property bool inside: stage === "desk"
     property string pane: ""          // menu, power, find, widgets, notes, wifi or nothing
     property string ownFront: "bmcOS"
@@ -77,17 +81,28 @@ QtObject {
     // `page` is the app's own file, such as "HubApp.qml", and `size` its window: [width, height, least width].
     // `later` says plainly what a not-yet-built app will do and when it comes.
     readonly property var ownApps: [
-        { id: "hub", name: "BMC Hub", group: 0, later: "Runs bmcplus.tv from your desktop: uploads, lives, scripts and shows.", when: "Arrives in stage 4" },
+        { id: "hub", name: "BMC Hub", group: 0, page: "HubApp.qml", size: [1120, 700, 780] },
         { id: "files", name: "Files", group: 0 },
         { id: "toolbox", name: "BMC+ Toolbox", group: 0, page: "ToolboxApp.qml", size: [960, 640, 700] },
         { id: "settings", name: "Settings", group: 0 },
-        { id: "brave", name: "Brave", group: 1, later: "Your web browser. It isn’t in this version.", when: "Arrives in the next version" },
-        { id: "obs", name: "OBS Studio", group: 1, later: "Records and goes live, linked to BMC Hub.", when: "Arrives with stage 4" },
-        { id: "photoshop", name: "Photoshop", group: 1, later: "Your Photoshop 2023 gets tested first when Windows apps start working.", when: "Tested in stage 2" },
+        { id: "brave", name: "Brave", group: 1, later: "Your web browser isn’t in this copy of bmcOS.", when: "Get it from the Toolbox" },
+        { id: "obs", name: "OBS Studio", group: 1, later: "Records and goes live, linked to BMC Hub.", when: "Get it from the Toolbox" },
+        { id: "photoshop", name: "Photoshop", group: 1, later: "Open your Photoshop 2023 installer from Files. It hasn’t been tested on bmcOS yet, and a laptop with 4 GB of memory may be too small for it.", when: "Not installed" },
         { id: "res", name: "DaVinci Resolve", group: 1, hint: "Stronger laptops", later: "Resolve asks for 32 GB of memory and a separate graphics chip.", when: "Comes with a stronger laptop" },
         { id: "text", name: "Text Editor", group: 2 }, { id: "photos", name: "Photos", group: 2 }, { id: "player", name: "Player", group: 2 },
-        { id: "calc", name: "Calculator", group: 2 }, { id: "recorder", name: "Recorder", group: 2 }, { id: "terminal", name: "Terminal", group: 2, later: "The command line.", when: "It isn’t in this version" },
-        { id: "shared", name: "BMC Shared", group: 3, later: "The folder you both share, on the drive at home.", when: "Arrives in stage 3" },
+        { id: "calc", name: "Calculator", group: 2 }, { id: "recorder", name: "Recorder", group: 2 }, { id: "terminal", name: "Terminal", group: 2, later: "The command line.", when: "Get it from the Toolbox" },
+        { id: "mail", name: "Mail", group: 2, page: "MailApp.qml", size: [1060, 660, 640] },
+        { id: "calendar", name: "Calendar", group: 2, page: "CalendarApp.qml", size: [1040, 660, 560] },
+        { id: "notes", name: "Notes", group: 2, page: "NotesApp.qml", size: [860, 580, 520] },
+        { id: "clock", name: "Clock", group: 2, page: "ClockApp.qml", size: [560, 600, 480] },
+        { id: "camera", name: "Camera", group: 2, page: "CameraApp.qml", size: [820, 620, 620] },
+        { id: "voice", name: "Voice Recorder", group: 2, page: "VoiceApp.qml", size: [620, 600, 440] },
+        { id: "pdf", name: "PDF Reader", group: 2, page: "PdfApp.qml", size: [980, 680, 560] },
+        { id: "fonts", name: "Fonts", group: 2, page: "FontsApp.qml", size: [900, 600, 620] },
+        { id: "disks", name: "Disks", group: 2, page: "DisksApp.qml", size: [760, 540, 600] },
+        { id: "tasks", name: "Task Manager", group: 2, page: "TasksApp.qml", size: [860, 580, 640] },
+        { id: "help", name: "Help", group: 2, page: "HelpApp.qml", size: [820, 580, 600] },
+        { id: "shared", name: "BMC Shared", group: 3 },
         { id: "trash", name: "Trash", group: 9 }]
     // Apps people add keep their own icon. One that already has a place, like Photoshop, takes it.
     readonly property var apps: ownApps.filter(a => a.group < 2)
@@ -142,6 +157,8 @@ QtObject {
     property Browser mover: Browser { onProblemChanged: if (problem) shell.notify("info", "Files", problem) }
     function land(files, to, ours) { mover.bring(files, to, Desk.ctrl(), ours) }
     function bin(paths) {
+        const far = paths.filter(p => Shared.has(p))   // the shared drive has its own trash
+        if (far.length) { Shared.bin(far); paths = paths.filter(p => !far.includes(p)); if (!paths.length) return }
         const done = paths.filter(p => Files.moveToTrash(p)).length
         if (done) Audio.play("trash")
         if (done < paths.length) notify("info", "Files", "Something couldn’t be moved to the trash.")
@@ -185,7 +202,9 @@ QtObject {
         if (!app(id)) return
         pane = ""
         if (id === "recorder") { capture("record"); return }
+        if (id === "shared") { openWith("files", Shared.at); return }
         if (Programs.has(id)) { if (!isOpen(id)) launch(id); Programs.show(id); return }
+        if (id === "mail") { openWith(id, page ?? ""); return }     // a page is an address to write to
         if (page) id === "toolbox" ? toolboxPage = page : settingsPage = page
         openWith(id, "")
     }
@@ -221,8 +240,10 @@ QtObject {
         else if (kind === "picture") openWith("photos", path)
         else if (kind === "video" || kind === "sound") openWith("player", path)
         else if (kind === "text") openWith("text", path)
-        else if (kind === "pdf" && Programs.has("brave")) Programs.start("brave", [Desk.fileUrl(path)])
-        else notify("info", path.split("/").pop(), kind === "program" ? "Windows programs start working in the next stage." : "No app here opens this kind of file yet.")
+        else if (kind === "pdf" || kind === "calendar") openWith(kind, path)
+        else if (kind === "font") openWith("fonts", path)
+        else if (kind === "program") Windows.run(path)
+        else notify("info", path.split("/").pop(), "No app here opens this kind of file yet.")
     }
     property Browser unzipper: Browser {
         onProblemChanged: if (problem) shell.notify("info", "ZIP", problem)
@@ -260,6 +281,15 @@ QtObject {
         toast(icon, title, body, acts ?? [])
     }
     signal flash()
+    // A screen that was just plugged in: more room, the same picture, or only the new one.
+    property var newScreen: null
+    function useScreen(how) {
+        const it = Screens.list.find(s => s.name === newScreen?.name), others = Screens.list.filter(s => s.name !== it?.name)
+        if (!it || !others.length) return
+        const main = others.find(s => s.built) ?? others.find(s => s.main) ?? others[0]
+        if (how === "mirror") { Screens.setOn(it.name, true); Screens.mirror(it.name, main.name) }
+        else { Screens.mirror(it.name, ""); Screens.setOn(it.name, true); if (how === "only") for (const o of others) Screens.setOn(o.name, false); else Screens.place(it.name, "right") }
+    }
     property rect dockPlace           // where the dock sits, for the look around
     function lookAround() { pane = "tour" }
     function lock() { if (inside) { pane = ""; Desk.lock() } }

@@ -1,0 +1,13 @@
+# Folders that stay after a restart on an installed laptop. One on each line. Everything else in the system is
+# read-only underneath and starts fresh each time, which is what makes updates and going back safe.
+# A part that needs its own folder adds its own file here in keep.d.
+/home
+/var/lib/bmcplus
+/var/lib/NetworkManager
+/var/lib/bluetooth
+/var/lib/flatpak
+/var/lib/systemd
+/var/log
+/var/tmp
+/etc/NetworkManager/system-connections
+/etc/bmcplus

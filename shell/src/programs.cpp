@@ -24,6 +24,7 @@ const QHash<QString, Program> &known()
     static const QHash<QString, Program> k{
         {u"brave"_s, {u"brave-browser"_s, {u"--ozone-platform=wayland"_s, u"--password-store=basic"_s, u"--no-first-run"_s, u"--no-default-browser-check"_s}}},
         {u"terminal"_s, {u"foot"_s, {}}},
+        {u"obs"_s, {u"obs"_s, {}}},
     };
     return k;
 }
@@ -124,6 +125,8 @@ QString Programs::idOf(const QString &appId) const
             return i.id;
     if (a.startsWith(u"brave"))
         return u"brave"_s;
+    if (a == u"obs" || a == u"com.obsproject.studio")
+        return u"obs"_s;
     if (a == u"foot")
         return u"terminal"_s;
     return a;

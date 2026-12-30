@@ -1,0 +1,10 @@
+# Drives nobody may erase from the desktop: everything built in, and the USB bmcOS started from. Memory cards are fine.
+ACTION=="remove", GOTO="bmc_own_end"
+SUBSYSTEM!="block", GOTO="bmc_own_end"
+KERNEL!="sd*|nvme*|mmcblk*|vd*|hd*", GOTO="bmc_own_end"
+DEVPATH!="*/usb[0-9]*/*", KERNEL=="mmcblk*", ATTRS{type}=="SD", GOTO="bmc_own_ask"
+DEVPATH!="*/usb[0-9]*/*", ENV{UDISKS_SYSTEM}="1", GOTO="bmc_own_end"
+LABEL="bmc_own_ask"
+ENV{ID_FS_LABEL}=="BMCPLUS", ENV{UDISKS_SYSTEM}="1"
+PROGRAM=="/usr/lib/bmcplus/own-drive %k", ENV{UDISKS_SYSTEM}="1"
+LABEL="bmc_own_end"

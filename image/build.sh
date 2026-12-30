@@ -6,6 +6,15 @@ cd "$(dirname "$0")/.."
 OUT=$(realpath -m "$1"); VERSION=${2:-0.1.0}; LEVEL=${LEVEL:-17}
 WORK=$(mktemp -d "${TMPDIR:-/var/tmp}/bmc-image.XXXX"); trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$OUT"
+# Windows programs: a finished layer from windows/build.sh, or the matching one from this repo's releases.
+# WINDOWS=0 leaves them out.
+LAYER=image/parts/windows/windows-layer.tar.zst; NAME=windows-layer-${WINDOWS_ID:-$(windows/id)}.tar.zst
+rm -f "$LAYER"
+if [ "${WINDOWS:-1}" = 1 ]; then
+  [ -e "windows/out/$NAME" ] || gh release download windows-layer --pattern "$NAME" --dir windows/out ||
+    { echo "No $NAME yet. Run the \"Windows layer\" workflow or windows/build.sh windows/out, or use WINDOWS=0." >&2; exit 1; }
+  ln "windows/out/$NAME" "$LAYER" 2>/dev/null || cp "windows/out/$NAME" "$LAYER"
+fi
 docker build --progress=plain -f image/Dockerfile --build-arg BMC_VERSION="$VERSION" --build-arg BRAVE="${BRAVE:-1}" --build-arg AI="${AI:-1}" --target system -t bmc-system . >/dev/null
 C=$(docker create bmc-system true)
 docker cp -q "$C:/start" "$WORK/start"
@@ -25,8 +34,12 @@ cp start/bootx64.efi usb/EFI/BOOT/BOOTX64.EFI
 cp start/grubx64.efi start/mmx64.efi usb/EFI/BOOT/
 cp start/vmlinuz start/initrd.img usb/bmcplus/
 mv system.img usb/bmcplus/
-cp start/*.pf2 grub/*.png usb/boot/grub/
-cp "$HERE/image/theme.txt" "$HERE/image/menu.cfg" usb/boot/grub/
+# The installer checks these before it erases anything, and again after copying.
+(cd usb/bmcplus; set -- $(sha256sum system.img vmlinuz initrd.img | cut -d' ' -f1)
+ printf '{"version":"%s","sha256":{"system.img":"%s","vmlinuz":"%s","initrd.img":"%s"}}\n' "$VERSION" "$1" "$2" "$3" > about.json)
+[ "$(stat -c %s usb/bmcplus/system.img)" -lt 4294967295 ] || { echo "The system is over 4 GB, which the USB can't hold." >&2; exit 1; }
+cp -r grub/*.png grub/icons usb/boot/grub/
+cp "$HERE/image/theme.txt" usb/boot/grub/
 sed "s/@ID@/$UUID/g" "$HERE/image/grub.cfg" > usb/boot/grub/grub.cfg
 printf 'search --no-floppy --set=root --fs-uuid %s\nset prefix=($root)/boot/grub\nconfigfile /boot/grub/grub.cfg\n' "$UUID" > usb/EFI/ubuntu/grub.cfg
 echo "bmcOS $VERSION. Start your laptop from this USB. Don't change the files on it." > "usb/READ ME.txt"

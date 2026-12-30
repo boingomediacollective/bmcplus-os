@@ -1,0 +1,5 @@
+# Locking and erasing a lost laptop
+python3
+cryptsetup-bin
+dmsetup
+ca-certificates

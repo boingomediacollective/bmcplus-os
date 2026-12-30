@@ -21,6 +21,8 @@ Column {
     }
     Card { title: "On this laptop"
         OptSwitch { title: "Remember recent files"; info: "Search shows them first."; find: "history"; key: "recents" }
+        OptSwitch { title: "Remember what you copy"; info: "Windows key and V shows it. It’s forgotten when the laptop turns off, unless you pin it."; find: "clipboard history"; key: "clips" }
+        OptSwitch { visible: Pref.clips; title: "Paste what you pick"; info: "Puts it straight into the app in front."; key: "clipPaste" }
         Fact { title: "bmcOS itself"; value: "Has no ads and doesn’t track you" }
     }
 }

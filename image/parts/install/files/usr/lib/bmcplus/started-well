@@ -1,0 +1,19 @@
+#!/usr/bin/python3 -I
+"""Runs once the desktop has been up for a moment: this copy of bmcOS works, so it becomes the one to fall back to."""
+import importlib.machinery, importlib.util
+loader = importlib.machinery.SourceFileLoader("disk", "/usr/lib/bmcplus/disk")
+disk = importlib.util.module_from_spec(importlib.util.spec_from_loader("disk", loader))
+loader.exec_module(disk)
+
+words = disk.start_words()
+slot = words.get("bmcplus.slot")
+mode = disk.mode_from(words)
+if mode in ("desk", "stick") and slot in ("a", "b"):
+    w = disk.Work(mode, words)
+    with w.boot(w.own()) as b:
+        e = disk.unpack_env((b / "bmcplus/bootenv").read_text())
+        # Trying the previous version once from the boot screen doesn't make it the usual one.
+        if e.get("slot") == slot:
+            disk.write_env(b, good=slot, tries="")
+        else:
+            disk.write_env(b, tries="")

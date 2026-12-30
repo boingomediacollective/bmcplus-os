@@ -1,0 +1,8 @@
+#!/bin/sh
+# Asked by the guard rule: may this built-in drive be written to?   may-write DEVPATH
+# Yes on an installed laptop, and for the one drive the installer is working on. No in every other case.
+[ -e /run/bmcplus/installed ] && exit 0
+read -r open 2>/dev/null < /run/bmcplus/writable || exit 1
+[ -n "$open" ] || exit 1
+case $1 in "$open"|"$open"/*) exit 0 ;; esac
+exit 1

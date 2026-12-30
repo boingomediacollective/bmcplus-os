@@ -1,0 +1,4 @@
+c6d1e5aacbf69aa18df4caf1346fd69638491a5ad0085729bae91c662d1c62bb npp.8.8.5.Installer.x64.exe https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.8.5/npp.8.8.5.Installer.x64.exe
+e7eb0b7ed5efa4e087b7b17f191797f7af5b7f442d1290c66f3a21777005ef57 7z2501-x64.msi https://github.com/ip7z/7zip/releases/download/25.01/7z2501-x64.msi
+b96831eec5928384f0543d6b57c1f802952a0f2668e662882c0a785a2b52fb3b 7z2501.exe https://github.com/ip7z/7zip/releases/download/25.01/7z2501.exe
+6fa6c3a240a988447151bda939035f55bb97e937b3d9f1f7d46a807154c64e4c keepass.zip https://sourceforge.net/projects/keepass/files/KeePass%202.x/2.57/KeePass-2.57.zip/download

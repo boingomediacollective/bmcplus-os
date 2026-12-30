@@ -1,5 +1,6 @@
 import QtQuick
 import BMC.System
+import "hub.js" as Words
 // Widgets, the files on the desktop, and the trash bin.
 Item {
     id: d
@@ -110,10 +111,12 @@ Item {
 
     readonly property var stack: {
         let y = 78, out = {}
-        const tall = { perf: Sys.hasGpu ? 160 : 122, export: 72, cal: 318, clock: 92, notes: 150 }
+        const tall = { perf: Sys.hasGpu ? 160 : 122, export: 72 + (Cards.busy ? 26 : 0) + (Shell.mover.busy ? (Cards.busy ? 44 : 18) : 0), cal: 296 + (d.soon.length ? d.soon.length * 42 - 10 : 22), clock: 92, notes: 150 }
         for (const k of ["perf", "export", "cal", "clock", "notes"]) if (Shell.widgets.includes(k)) { out[k] = y; y += tall[k] * Pref.widgetSize / 100 + 14 }
         return out
     }
+    readonly property var soon: Session.signedIn ? HubData.coming.slice(0, 3) : []
+    Timer { interval: 1800000; running: Session.signedIn && Shell.widgets.includes("cal"); repeat: true; onTriggered: HubData.load() }
     component Head: T { font.weight: Font.DemiBold }
 
     Widget {
@@ -133,7 +136,17 @@ Item {
     Widget {
         key: "export"; visible: Shell.widgets.includes(key); homeX: d.side; homeY: d.stack.export ?? 262; gap: 6
         Head { text: "Exports" }
-        T { quiet: true; text: "Nothing is exporting."; font.pixelSize: 13 }
+        component Job: Item {
+            property string name; property string file; property real part: -1; property var stop
+            width: parent.width; height: part >= 0 ? 44 : 36
+            T { text: parent.name; font.pixelSize: 13; font.weight: Font.Medium }
+            T { y: 17; text: parent.file; quiet: true; font.pixelSize: 12; width: parent.width - 50; elide: Text.ElideMiddle }
+            Press { label: "Stop"; anchors.right: parent.right; width: sw.implicitWidth; height: 18; onClicked: parent.stop(); T { id: sw; text: "Stop"; font.pixelSize: 13; font.underline: parent.hovered } }
+            Rectangle { visible: parent.part >= 0; y: 38; width: parent.width; height: 4; radius: 2; color: Theme.fill2; Rectangle { height: 4; radius: 2; color: Theme.on; width: parent.width * Math.max(0, Math.min(1, parent.parent.part)) } }
+        }
+        Job { visible: Cards.busy; name: "Copying a camera card"; file: Cards.doing; part: Cards.part; stop: () => Cards.stop() }
+        Job { visible: Shell.mover.busy; name: "Copying files"; file: Shell.mover.doing; stop: () => Shell.mover.stop() }
+        T { quiet: true; text: "Nothing is exporting."; font.pixelSize: 13; visible: !Cards.busy && !Shell.mover.busy }
     }
     Widget {
         id: cal
@@ -152,12 +165,23 @@ Item {
                     readonly property bool today: day === d.now.getDate()
                     width: 33; height: 26
                     Rectangle { visible: parent.today; anchors.fill: parent; anchors.leftMargin: 1; anchors.rightMargin: 1; radius: 7; color: Theme.on }
+                    Rectangle { visible: parent.day > 0 && !parent.today && d.soon.some(c => { const t = new Date(c.at); return c.at && t.getDate() === parent.day && t.getMonth() === d.now.getMonth() }); width: 4; height: 4; radius: 2; color: Theme.on; y: 22; anchors.horizontalCenter: parent.horizontalCenter }
                     T { anchors.centerIn: parent; text: parent.day > 0 ? parent.day : ""; font.pixelSize: 13; font.weight: parent.today ? Font.DemiBold : Font.Normal; color: parent.today ? Theme.pickInk : Theme.ink }
                 }
             }
         }
         Rectangle { width: parent.width; height: 1; color: Theme.fill2 }
-        T { quiet: true; font.pixelSize: 13; width: parent.width; wrapMode: Text.WordWrap; text: "Premieres, lives and shoots show here once BMC Hub is on." }
+        T { visible: d.soon.length === 0; quiet: true; font.pixelSize: 13; width: parent.width; wrapMode: Text.WordWrap; text: !Session.signedIn ? "Sign in to BMC+ to see premieres and lives here." : !HubData.ready ? "Looking for premieres and lives…" : "No premieres or lives are planned." }
+        Repeater {
+            model: d.soon
+            Press {
+                required property var modelData
+                width: cal.width - 32; height: 32; radius: 7; label: modelData.kind + ", " + modelData.name; onClicked: Shell.open("hub")
+                Rectangle { width: 3; height: 26; radius: 2; y: 3; color: modelData.on ? "#ff3448" : Theme.on }
+                T { x: 11; text: modelData.name; font.pixelSize: 13; font.weight: Font.Medium; width: parent.width - 12; elide: Text.ElideRight }
+                T { x: 11; y: 16; quiet: true; font.pixelSize: 12; text: modelData.kind + ", " + (modelData.on ? "on now" : modelData.at ? Words.when(modelData.at, d.now.getTime(), Shell.clock24) : "no time yet"); width: parent.width - 12; elide: Text.ElideRight }
+            }
+        }
     }
     Widget {
         key: "clock"; visible: Shell.widgets.includes(key); homeX: d.side; homeY: d.stack.clock ?? 690; gap: 2

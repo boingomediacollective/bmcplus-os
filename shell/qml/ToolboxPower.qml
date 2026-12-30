@@ -32,7 +32,7 @@ Column {
         Column {
             visible: Share.apps.length === 0; anchors.centerIn: parent; spacing: 6; width: Math.min(380, parent.width - 40)
             T { text: "No apps open"; font.pixelSize: 16; font.weight: Font.DemiBold; anchors.horizontalCenter: parent.horizontalCenter }
-            T { quiet: true; width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter; text: "Open Brave or an app you installed and it gets its own fader here." }
+            T { quiet: true; width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter; text: "Open Brave or an app you installed to see its fader." }
         }
         Flickable {
             anchors { fill: parent; leftMargin: 8; rightMargin: 8 } contentWidth: strips.width; boundsBehavior: Flickable.StopAtBounds; flickableDirection: Flickable.HorizontalFlick

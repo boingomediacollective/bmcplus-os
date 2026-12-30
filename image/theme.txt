@@ -8,12 +8,16 @@ terminal-box: "terminal_*.png"
   top = 30%
   width = 42%
   height = 64%
-  item_font = "Geisttitle Medium 26"
+  # The lines are pictures (icons/), and the words themselves sit out of sight to the right: with Secure Boot on,
+  # GRUB refuses our font and would draw them in its own.
+  icon_width = 560
+  icon_height = 48
+  item_icon_space = 3000
   item_color = "#f1f4f9"
-  selected_item_color = "#07101f"
-  item_height = 52
-  item_padding = 26
-  item_spacing = 34
+  selected_item_color = "#f1f4f9"
+  item_height = 48
+  item_padding = 22
+  item_spacing = 14
   scrollbar = false
   item_pixmap_style = "item_*.png"
   selected_item_pixmap_style = "select_*.png"

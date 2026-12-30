@@ -2,3 +2,5 @@ build/
 out/
 *.img
 __pycache__/
+windows/out/
+image/parts/windows/windows-layer.tar.zst

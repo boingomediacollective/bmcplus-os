@@ -9,16 +9,22 @@ on:
       quick: { description: "Test only: larger file, made faster", type: boolean, default: false }
       tour: { description: "What to do in the virtual laptop: a file in tests/boot", default: tour.txt }
       memory: { description: "Its memory in MB", default: "4096" }
+      windows: { description: "Test only: the id of an older Windows layer to put in", default: "" }
+      reuse: { description: "Test only: the number of an earlier run whose image to use again", default: "" }
 permissions:
   contents: read
 jobs:
   image:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
+      - name: Has a what's new text before anything is shared
+        if: startsWith(github.ref, 'refs/tags/os-') || inputs.publish
+        run: image/notes.sh "$(cat VERSION)"
       - name: Tools and room
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
@@ -26,23 +32,34 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends mtools dosfstools squashfs-tools qemu-system-x86 ovmf python3-pil
           sudo chmod 666 /dev/kvm || true
       - name: Make the image
-        run: sudo LEVEL=${{ inputs.quick && !inputs.publish && 3 || 17 }} image/build.sh out "$(cat VERSION)"
+        env: { GH_TOKEN: "${{ github.token }}", WINDOWS_ID: "${{ !inputs.publish && inputs.windows || '' }}", REUSE: "${{ !inputs.publish && inputs.reuse || '' }}" }
+        run: |
+          if [ -n "$REUSE" ]; then gh run download "$REUSE" -n quick-image -D out; exit; fi
+          sudo --preserve-env=GH_TOKEN,WINDOWS_ID LEVEL=${{ inputs.quick && !inputs.publish && 3 || 17 }} image/build.sh out "$(cat VERSION)"
+      - uses: actions/upload-artifact@v4
+        if: inputs.quick && !inputs.publish && !inputs.reuse
+        with: { name: quick-image, path: "out/*", retention-days: 1, compression-level: 0 }
       - name: Start it in a virtual laptop, with Secure Boot on
         env: { TOUR: "${{ inputs.tour || 'tour.txt' }}", MEMORY: "${{ inputs.memory || '4096' }}" }
         run: |
           sudo chown -R "$USER" out
-          python3 tests/boot/vm.py out/*.img shots --secure --memory "$MEMORY" < "tests/boot/$(basename "$TOUR")"
+          case $TOUR in windows*) sudo apt-get install -y -qq libx11-dev >/dev/null; tests/windows/fetch.sh programs; set -- --files programs ;; *) set -- ;; esac
+          python3 tests/boot/vm.py out/*.img shots --secure --memory "$MEMORY" "$@" < "tests/boot/$(basename "$TOUR")"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: "shots/*.png" }
       - name: Keep the pictures on a draft release too, where the project can fetch them
         if: always()
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env: { GH_TOKEN: "${{ github.token }}", TOUR: "${{ inputs.tour }}" }
         run: |
-          (cd shots && zip -q "../pictures-${GITHUB_REF_NAME##*/}.zip" *.png *.txt) || true
+          case $TOUR in ''|tour.txt) NAME=pictures-${GITHUB_REF_NAME##*/}.zip ;; *) NAME=pictures-${GITHUB_REF_NAME##*/}-$(basename "$TOUR" .txt).zip ;; esac
+          (cd shots && zip -q "../$NAME" *.png *.txt) || true
           gh release view test-pictures >/dev/null 2>&1 || gh release create test-pictures --draft --title "Test pictures" --notes "Screens from the last start in a virtual laptop. Not a version of bmcOS."
-          gh release upload test-pictures "pictures-${GITHUB_REF_NAME##*/}.zip" --clobber
+          gh release upload test-pictures "$NAME" --clobber
       - name: Share it
         if: startsWith(github.ref, 'refs/tags/os-') || inputs.publish
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "os-$(cat VERSION)" out/*.img out/*.json --title "bmcOS $(cat VERSION)" --notes "USB image for the BMC+ USB maker app."
+        # A pre-release reaches Malakai's laptop only. Untick "Set as a pre-release" on GitHub to share it with everyone.
+        run: |
+          image/notes.sh "$(cat VERSION)" > notes.txt
+          gh release create "os-$(cat VERSION)" out/*.img out/*.json --prerelease --title "bmcOS $(cat VERSION)" --notes-file notes.txt

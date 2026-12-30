@@ -24,6 +24,22 @@ private Q_SLOTS:
         }
         QVERIFY(!Relay::plain({}).isValid());
     }
+    void keepsTheLastPicture()
+    {
+        Relay r;
+        QVideoSink out;
+        r.setProperty("to", QVariant::fromValue(&out));
+        auto *in = r.property("sink").value<QVideoSink *>();
+        QVERIFY(in);
+        QVideoFrame a(QVideoFrameFormat(QSize(64, 32), QVideoFrameFormat::Format_BGRA8888));
+        in->setVideoFrame(a);
+        QTRY_VERIFY(out.videoFrame().isValid());
+        in->setVideoFrame({});      // what the player sends when a video ends
+        QTest::qWait(30);
+        QVERIFY(out.videoFrame().isValid());
+        r.wipe();
+        QVERIFY(!out.videoFrame().isValid());
+    }
 };
 QTEST_GUILESS_MAIN(TestRelay)
 #include "test_relay.moc"
