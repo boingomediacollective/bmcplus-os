@@ -1,0 +1,29 @@
+[Unit]
+Description=Notice crashes and look after this laptop's health
+After=bmcplus-lost.service systemd-journald.service dbus.socket
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/lib/bmcplus/health
+Restart=on-failure
+RestartSec=60
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bmcplus /run/bmcplus
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectClock=yes
+NoNewPrivileges=yes
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_READ_SEARCH
+[Install]
+WantedBy=graphical.target

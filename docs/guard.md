@@ -10,7 +10,7 @@ runs, it stays closed. Then `bmc-guard` puts its own rules in place (`guard/src/
 | Where | What gets in |
 | --- | --- |
 | Everywhere | Replies to what the laptop asked for, and what a network needs to work (address, router) |
-| Networks marked as home | Also device discovery (mDNS 5353) and LocalSend (53317), and SSH (22) while "Sign in from another computer" is on |
+| Networks marked as home | Also device discovery (mDNS 5353), LocalSend (53317), the phone camera's page (53318, only answers while it is on), and SSH (22) while "Sign in from another computer" is on |
 | Ports opened by hand | On every network |
 | "Block everything" on | Only the first row |
 
@@ -49,6 +49,9 @@ Measured on GitHub ("Defender check") with 1,223 programs and parts from 26 well
 and Krita. None was set aside (limit 0.999). One, AutoHotkey, would be held back with a question (limit 0.95). A 100 MB
 program took 0.9 s and 113 MB of memory on GitHub's machine; the Gateway will be slower. The other EMBER2024 models
 weren't better: the .NET one was wrong 52 times.
+
+The list, built by the real service from ClamAV's files that day, held 3.2 million fingerprints, took 29 MB (plus 113 MB for
+ClamAV's own files) and called none of the 1,223 harmful.
 
 ### What it can't do
 

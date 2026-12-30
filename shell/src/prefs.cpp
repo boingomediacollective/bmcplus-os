@@ -40,7 +40,7 @@ const QList<Rule> &Prefs::rules()
         text("ownWall"), list("ownWalls"), text("plainColor", "#0a1222"), number("wallDim", 0, 0, 80), number("wallBlur", 0, 0, 40), number("wallColor", 100, 0, 160),
         word("wallFit", "fill", "fill fit center"), word("wallTurn", "off", "off hour day start"),
         // Desktop and widgets
-        yes("deskFiles", true), yes("deskTrash", true), number("deskIcon", 100, 80, 150), number("widgetSize", 100, 80, 140), yes("widgetLock", false),
+        yes("deskFiles", true), yes("deskTrash", true), yes("deskApps", true), number("deskIcon", 100, 80, 150), number("widgetSize", 100, 80, 140), yes("widgetLock", false),
         word("widgetGrid", "0", "0 10 20 40"), yes("weekMonday", false),
         // Dock
         yes("dockTips", true), yes("dockDots", true), number("dockGrow", 116, 100, 180), yes("dockGlass", true), yes("dockAlone", false), number("dockGap", 4, 0, 16),
@@ -78,6 +78,8 @@ const QList<Rule> &Prefs::rules()
         // Apps, storage, time, privacy
         list("startApps"), here(number("trashDays", 30, 0, 90)), yes("spaceWarn", true), word("dateStyle", "words", "words us iso eu"), yes("recents", true),
         word("usb", "ask", "ask open nothing"), yes("clips", true), yes("clipPaste", true), yes("cameraCards", true),
+        // Phones
+        yes("phoneReceive", true), text("phoneName"), word("phoneFolder", "Downloads", "Downloads Desktop Pictures Videos Documents"),
         // Developer tools
         here(yes("dev", false)), here(yes("fps", false)), here(yes("paint", false)), here(yes("slowMotion", false)), number("termSize", 11, 7, 24),
         word("termColors", "bmc", "bmc black paper matrix"), here(list("undo")),
@@ -88,7 +90,7 @@ const QList<Rule> &Prefs::rules()
 const QList<Rule> &Prefs::shellRules()
 {
     static const QList<Rule> all{
-        word("look", "dark", "dark light"), here(word("effects", "", "light full")), word("wall", "dark", "dark crystal black mid ice own plain"),
+        word("look", "dark", "dark light"), here(word("effects", "", "light full")), word("wall", "dark", "dark crystal monolith silk eclipse deep formation pearl ice own plain"),
         word("highlight", "blue", "blue platinum sky red gold own"), yes("moving", true), {"motion", QString(), {QString(), u"off"_s, u"quick"_s, u"smooth"_s}},
         yes("dockGrows", true), yes("dockLeft", false), number("dockSize", 100, 70, 140), yes("dockHides", true), yes("clock24", false), number("lockAfter", 10, 0, 240),
         yes("sounds", true), yes("startSound", true), list("widgets", {u"perf"_s, u"export"_s, u"cal"_s}), yes("recSound", true),

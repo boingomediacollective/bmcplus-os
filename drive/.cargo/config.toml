@@ -1,3 +1,5 @@
 # One file that runs on any PC, and in the sandbox, without Microsoft's C library beside it.
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+# The link flag: Windows' own libraries come from System32 only, never from beside the program, such as a
+# file someone left in Downloads.
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/DEPENDENTLOADFLAG:0x800"]

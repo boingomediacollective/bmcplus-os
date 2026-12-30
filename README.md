@@ -22,15 +22,16 @@ bmcOS is the operating system of Boingo Media Collective, made for its two found
 | BMC+ sign-in | Built. Tested against a pretend BMC+, not the live one yet | same |
 | USB maker for Mac | Works. Tested on a virtual disk | `claude/project-thread-63mami` |
 | Windows programs (EXE) | In progress. Photoshop 2023 is the first target and hasn't been proven | `claude/windows-programs` |
-| Shared drive | In progress | `claude/project-thread-759moe` |
+| Shared drive | Built. Tested on real Windows and over the internet with pretend accounts, not on the home PC yet | `claude/project-thread-759moe` |
 | BMC Hub | In progress | `claude/project-thread-9zumhk` |
+| Messages, calls, screen sharing and helping, in BMC Hub | Built. Tested between two computers over the internet, not on real laptops with a camera yet | `claude/project-thread-73drob` |
 | BMC+ Toolbox | In progress | `claude/project-thread-llfgmj` |
 | Installing over Windows | Written, not tested | `claude/project-thread-jvwxo8` |
 | Deep Settings, firewall and defender | Started, nothing pushed yet | |
 
 **Known problems**
 
-- Screen recordings can come out black. A new recorder is being written.
+- Screen recordings came out black because the window manager leaves out the windows of the program that asks. That is fixed in the code, not yet tried on a real laptop.
 - The dock hides only when a window fills the screen, so it can cover other windows. It will slide away whenever a window needs the space.
 - Wi-Fi, sound, touchpad, brightness, sleep and speed can only be judged on a real laptop. The automatic tests use a virtual one.
 - The Gateway laptops (Pentium Silver N5030, 4 GB of memory) are fine for building and testing bmcOS. They are too weak for DaVinci Resolve and for most Photoshop work.
@@ -71,7 +72,7 @@ In 0.1.0, sign-in uses a test account that is shown on the screen.
 - **Top bar:** BMC+ menu, search, power modes, notifications, Wi-Fi, sound, battery and clock.
 - **Dock:** choose the apps, the size, and the bottom or left side. Drop a file or folder on it to keep it there (new since 0.1.0).
 - **Widgets:** performance, exports, calendar, clock and notes. Drag them where you want them.
-- **Five backgrounds:** Sapphire, Platinum, Black tie, Blue neon and Ice, in dark or light, with a choice of highlight color.
+- **Nine backgrounds:** Sapphire, Platinum, Monolith, Silk, Eclipse, Deep glass, Formation, Pearl and Ice, plus your own pictures, in dark or light, with a choice of highlight color.
 - **Search:** apps, settings, files and actions like Lock or Shut down.
 - **Notifications:** pop-ups on the right, a list of recent ones, and Do not disturb.
 
@@ -84,7 +85,8 @@ In 0.1.0, sign-in uses a test account that is shown on the screen.
 | Brave | The web browser, with its rewards, wallet, VPN, news and AI chat turned off |
 | Text Editor, Photos, Player, Calculator, Terminal | Small everyday apps |
 | Recorder | Screenshots and screen recording, with the microphone on its own track. See the known problem above |
-| BMC Hub, BMC+ Toolbox, BMC Shared, OBS, Photoshop | Icons only for now. Opening one says what it will do |
+| BMC Shared | The shared drive, inside Files. It needs BMC+ Share running on the home PC (`drive/`) |
+| BMC Hub, BMC+ Toolbox, OBS, Photoshop | Icons only for now. Opening one says what it will do |
 | DaVinci Resolve | Waits for a stronger laptop |
 
 ![Files, with a folder being kept in the dock](docs/pictures/files.jpg)

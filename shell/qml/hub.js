@@ -298,6 +298,6 @@ const PAGES = [
     { id: "places", group: "make", name: "Locations", icon: "place", file: "HubPlaces.qml" },
     { id: "talk", group: "team", name: "Messages", icon: "message", file: "HubTalk.qml" },
     { id: "people", group: "team", name: "Accounts", icon: "people", file: "HubPeople.qml" },
-    { id: "laptops", group: "team", name: "Laptops", icon: "laptop", file: "HubLaptops.qml", badge: d => d.laptops && d.laptops.some(l => l.state !== "fine" && l.did !== "erased") ? -1 : 0 },
+    { id: "laptops", group: "team", name: "Laptops", icon: "laptop", file: "HubLaptops.qml", badge: d => d.laptops && d.laptops.some(l => l.state !== "fine" && l.did !== "erased") ? -1 : (d.crashes ?? []).filter(c => !c.done_at).length },
     { id: "links", group: "team", name: "Services", icon: "globe", file: "HubServices.qml" },
     { id: "data", group: "team", name: "Database", icon: "list", file: "HubTables.qml" }]

@@ -68,6 +68,21 @@ class Rules(unittest.TestCase):
         for w, q in ((self.stick(), ok), (self.stick("closed"), {**ok, "word": "ERASE"})):
             self.assertEqual(w.answer(q), {}); self.assertEqual(len(w.started), 1)
 
+    def test_starting_over_keeps_the_part_bmcos_may_be_running_from(self):
+        for parts, touched in (([1], True), ([1, 2], True), ([1, 2, 3], False)):
+            w, calls = self.stick("closed" if len(parts) > 2 else "none"), []
+            d = w.own(); d.parts = lambda: parts; d.part = lambda n: f"part{n}"; w.wipe = lambda p: calls.append(["wipe", p])
+            stop = RuntimeError()
+
+            def run(*c, **k):
+                calls.append(list(map(str, c)))
+                if c[1] == "luksFormat":
+                    raise stop
+            with mock.patch.object(disk, "run", run), self.assertRaises(RuntimeError):
+                w.do_save_here(d, "Tall-tree-42")
+            self.assertEqual(any("part2" in c or c[0] == "sfdisk" for c in calls), touched)
+            self.assertEqual(["wipe", "part3"] in calls, not touched)
+
     def test_what_is_on_the_usb(self):
         w = self.stick(); del w.saved; self.enterContext(mock.patch.object(disk, "RUN", self.dir)); d = mock.Mock(); d.part = lambda n: n
         for parts, ids, want in (([1], {}, "none"), ([1, 2, 3], {2: {"LABEL": "bmcOS-new"}, 3: {"TYPE": "crypto_LUKS", "LABEL": "bmcOS-usb"}}, "closed"),

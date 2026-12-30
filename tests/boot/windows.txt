@@ -1,15 +1,20 @@
 # Windows programs the way a person opens them: double-click an installer in Files, say yes, and use the program.
 # Starts with a second USB stick called PROGRAMS (see --files), filled by tests/windows/fetch.sh.
+# The start menu waits. Third choice: a fresh start.
+wait 20
+key down
+key down
+key ret
 wait 60
-click 1049 955
+click 1049 953
 wait 8
 shot desktop
 shot plugged
 key ctrl-alt-t
 wait 6
-type P=$(ls -d /run/media/*/PROGRAMS /media/*/PROGRAMS 2>/dev/null | head -1); echo "at $P"; cat /run/bmcplus/space; free -m; ls /usr/lib/bmcplus; sysctl kernel.apparmor_restrict_unprivileged_userns; ls -l /dev/ntsync
+type udisksctl mount -b /dev/disk/by-label/PROGRAMS; P=$(ls -d /run/media/*/PROGRAMS /media/*/PROGRAMS 2>/dev/null | head -1); echo "at $P"; cat /run/bmcplus/space; free -m; ls /usr/lib/bmcplus; sysctl kernel.apparmor_restrict_unprivileged_userns; ls -l /dev/ntsync
 key ret
-wait 3
+wait 6
 shot words
 type cp $P/npp* ~/Downloads/; cp $P/7z2501-x64.msi ~/Desktop/; bwrap --unshare-user --ro-bind / / true; echo box $?
 key ret
@@ -26,7 +31,7 @@ click 744 430
 click 744 430
 wait 3
 shot question
-key ret
+click 1099 669
 wait 30
 shot installer
 key ret
@@ -53,7 +58,7 @@ key alt-f4
 wait 3
 key alt-f4
 wait 3
-key meta
+click 960 22
 wait 2
 type notepad
 wait 2

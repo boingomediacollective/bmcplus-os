@@ -3,6 +3,7 @@ import QtQuick.Window
 import org.kde.layershell as LayerShell
 import BMC.System
 import "catalog.js" as Catalog
+import "phones.js" as Words
 
 // The windows that make up the desktop, from the back to the front.
 Parts {
@@ -136,6 +137,31 @@ Parts {
         Connections { target: Shell; function onFlash() { blink.visible = true; pulse.restart() } }
     }
     ScreenGuard {}
+    PhoneAsk {}
+    // Phones: who this laptop is to them, what they sent, and what a closed lid must wait for.
+    readonly property var phoneMe: [Pref.phoneName || Account.displayName + "’s laptop", Desk.home + "/" + Pref.phoneFolder, Pref.phoneReceive && Shell.stage === "desk", !Shell.inside]
+    onPhoneMeChanged: if (started) Phones.set(...phoneMe)
+    readonly property string phoneBusy: Phones.moving ? "Sending files with a phone" : Phones.camera.phone ? "A phone is the camera" : ""
+    onPhoneBusyChanged: Care.hold("phone", phoneBusy)
+    Connections {
+        target: Phones
+        function onArrived(m) {
+            const n = m.saved, one = m.paths.length === 1 ? m.paths[0] : ""
+            Shell.notify("phone", n ? (n === 1 ? "A file" : n + " files") + " from " + m.who : m.who, m.state === "done" ? (one ? one.split("/").pop() + ", in " : "In ") + Pref.phoneFolder + "."
+                : m.state === "stopped" ? "Stopped before everything was here." : m.failed + (m.failed === 1 ? " file" : " files") + " didn’t arrive. Ask them to send again.",
+                !n ? [] : one ? [{ name: "Open", go: () => Shell.openFile(one, Files.kindAt(one)) }, { name: "Show in Files", go: () => Shell.reveal(one) }] : [{ name: "Show in Files", go: () => Shell.reveal(m.paths[0]) }])
+            if (n) Audio.play("finished")
+        }
+        function onSent(m) {
+            if (m.state === "stopped") return
+            Shell.notify("phone", m.state === "done" ? "Sent to " + m.who : "Not sent" + (m.who ? " to " + m.who : ""), m.state === "done" ? (m.count === 1 ? "It’s on the phone." : m.count + " files are on the phone.") : Words.why(m))
+        }
+        function onMessage(who, text) {
+            const link = /^https?:\/\/\S+$/.test(text.trim()) ? text.trim() : ""
+            Shell.notify("phone", "From " + who, text.length > 300 ? text.slice(0, 300) + "…" : text, (link && Programs.has("brave") ? [{ name: "Open link", go: () => Programs.start("brave", [link]) }] : []).concat([{ name: "Copy", go: () => Phones.copy(text) }]), "", true)
+        }
+        function onFull(who, size) { Shell.notify("disk", "Not enough space", who + " wanted to send " + Catalog.size(size) + ". Make room, then ask them to send again.", [{ name: "Make room", go: () => Shell.open("settings", "storage") }]) }
+    }
 
     readonly property bool guarded: !Shell.inside
     onGuardedChanged: if (started) Desk.guard(guarded)
@@ -148,6 +174,7 @@ Parts {
         Mixer.start(Pref.mono, Pref.rate, Pref.buffer)
         if (Account.ready) Desk.lockOnStart(true)
         lost()
+        Phones.set(...phoneMe)
         if (Shell.startSound && Shell.stage === "intro") sting.start()
     }
     // Sound needs a moment after the picture; try once it is there.
@@ -409,7 +436,7 @@ Parts {
         target: Windows
         function onAsk(path, name) { trust.path = path; trust.name = name }
         function onStarted(name) { Shell.notify("grid", name, "Opening. The first time can take up to a minute.") }
-        function onInstalled(ids, names) { Shell.notify("grid", names.length === 1 ? names[0] + " is installed" : names.length + " programs are installed", names.length === 1 ? "Find it with Search, or in the BMC+ Toolbox." : names.join(", ")) }
+        function onInstalled(ids, names) { ids.forEach((f, i) => Shell.meet(Programs.installed.find(a => a.file === f)?.id ?? f, names[i] ?? f)) }
         function onFailed(name, why) { Shell.notify("info", name, why) }
     }
     Window {

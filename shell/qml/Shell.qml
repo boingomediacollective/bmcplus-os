@@ -21,7 +21,7 @@ QtObject {
 
     property string look: Desk.load("look", "dark")
     property string effects: Desk.load("effects", Sys.lightPicked ? "light" : "full")
-    property string wall: Desk.load("wall", "dark")
+    property string wall: { const w = Desk.load("wall", "dark"); return ["black", "mid"].includes(w) ? "dark" : w }   // two older ones are gone
     property string highlight: Desk.load("highlight", "blue")
     property bool moving: Desk.load("moving", true)
     property string motion: Desk.load("motion", "")           // off, quick or smooth; nothing follows the look
@@ -59,7 +59,16 @@ QtObject {
     property var spots: ({})
     property string note: Desk.load("note", "")
 
-    onLookChanged: { Desk.save("look", look); Desk.titleBars(look) }
+    onLookChanged: { Desk.save("look", look); Desk.titleBars(look); suitWall() }
+    // Light and dark each have their backgrounds. One of the founder's own, or a plain color, stays.
+    property string darkWall: Desk.load("darkWall", "dark")
+    onDarkWallChanged: Desk.save("darkWall", darkWall)
+    property bool awake: false       // the choices from last time have been read
+    Component.onCompleted: awake = true
+    function suitWall() {
+        if (!awake || !walls.some(w => w.id === wall) || paleWall === (look === "light")) return
+        if (look === "light") { darkWall = wall; wall = "ice" } else wall = darkWall
+    }
     onEffectsChanged: { Desk.save("effects", effects); Desk.windowMotion(Theme.pace) }
     onWallChanged: Desk.save("wall", wall)
     onHighlightChanged: Desk.save("highlight", highlight)
@@ -76,8 +85,9 @@ QtObject {
 
     // "own" is a picture from Pref.ownWall and "plain" the color in Pref.plainColor.
     readonly property var walls: [
-        { id: "dark", name: "Sapphire" }, { id: "crystal", name: "Platinum" }, { id: "black", name: "Black tie" },
-        { id: "mid", name: "Blue neon" }, { id: "ice", name: "Ice" }]
+        { id: "dark", name: "Sapphire" }, { id: "crystal", name: "Platinum" }, { id: "monolith", name: "Monolith" }, { id: "silk", name: "Silk" },
+        { id: "eclipse", name: "Eclipse" }, { id: "deep", name: "Deep glass" }, { id: "formation", name: "Formation" }, { id: "ice", name: "Ice" }, { id: "pearl", name: "Pearl" }]
+    readonly property bool paleWall: wall === "ice" || wall === "pearl"     // names on the desktop turn dark
 
     // `page` is the app's own file, such as "HubApp.qml", and `size` its window: [width, height, least width].
     // `later` says plainly what a not-yet-built app will do and when it comes.
@@ -97,6 +107,7 @@ QtObject {
         { id: "notes", name: "Notes", group: 2, page: "NotesApp.qml", size: [860, 580, 520] },
         { id: "clock", name: "Clock", group: 2, page: "ClockApp.qml", size: [560, 600, 480] },
         { id: "camera", name: "Camera", group: 2, page: "CameraApp.qml", size: [820, 620, 620] },
+        { id: "phones", name: "Phones", group: 2, page: "PhonesApp.qml", size: [860, 620, 700] },
         { id: "voice", name: "Voice Recorder", group: 2, page: "VoiceApp.qml", size: [620, 600, 440] },
         { id: "pdf", name: "PDF Reader", group: 2, page: "PdfApp.qml", size: [980, 680, 560] },
         { id: "fonts", name: "Fonts", group: 2, page: "FontsApp.qml", size: [900, 600, 620] },
@@ -111,8 +122,45 @@ QtObject {
         .concat(ownApps.filter(a => a.group > 1))
     property Connections arrivals: Connections {
         target: Programs
-        function onArrived(id, name) { shell.dockIn(id); shell.notify("check", name, "It’s installed, and in your dock.", [{ name: "Open", go: () => shell.open(id) }]) }
+        function onArrived(id, name) { shell.meet(id, name) }
     }
+    // A new app gets a shortcut on the desktop, and one note, also when an installer brings several or reports twice.
+    property var newcomers: []
+    property var met: ({})
+    function meet(id, name) {
+        if (Date.now() - (met[id] ?? 0) < 60000) return
+        met[id] = Date.now(); newcomers = newcomers.concat([{ id: id, name: name }]); introduce.restart()
+    }
+    property Timer introduce: Timer {
+        interval: 1200
+        onTriggered: {
+            const l = shell.newcomers; shell.newcomers = []
+            if (Pref.deskApps) for (const a of l) Files.putApp(a.id, a.name)
+            const where = Pref.deskApps ? (l.length > 1 ? "They’re on your desktop." : "It’s on your desktop.") : l.length > 1 ? "Find them with Search." : "Find it with Search."
+            const out = l.filter(a => !shell.docked.includes(a.id))
+            shell.notify("check", l.length > 1 ? l.length + " apps are installed" : l[0].name + " is installed", l.length > 1 ? l.map(a => a.name).join(", ") + ". " + where : where,
+                (l.length > 1 ? [] : [{ name: "Open", go: () => shell.open(l[0].id) }]).concat(out.length ? [{ name: "Add to dock", go: () => { for (const a of out) shell.dockIn(a.id) } }] : []))
+        }
+    }
+    // Once an app is gone, so are its shortcuts and its place in the dock. The places bmcOS keeps for some apps stay.
+    property Timer goodbye: Timer {
+        interval: 1500
+        onTriggered: {
+            for (const id of Files.shortcuts()) if (!shell.here(id)) Files.takeApp(id)
+            shell.docked = shell.docked.filter(id => id === "|" || shell.app(id))
+        }
+    }
+    property Connections leavings: Connections { target: Toolbox; function onRemoved() { shell.goodbye.restart() } }
+    property Connections leavingsToo: Connections { target: Windows; function onRemoved() { shell.goodbye.restart() } }
+    function here(id) { return Programs.has(id) || (app(id) !== undefined && !app(id).later) }     // it can be opened now
+    // What a right click on an app offers, wherever that app shows.
+    function appRows(id) {
+        const mine = (Files.items, Files.shortcuts().includes(id))
+        return [mine ? { name: "Remove from the desktop", icon: "close", go: () => Files.takeApp(id) } : { name: "Add to desktop", icon: "desktop", go: () => Files.putApp(id, app(id)?.name ?? id) },
+            docked.includes(id) ? { name: "Remove from the dock", icon: "close", go: () => undock(id) } : { name: "Add to dock", icon: "dock", go: () => dockIn(id) }]
+    }
+    // A shortcut goes by its app's name. Its ending says nothing to a person.
+    function shown(name) { return name.endsWith(".shortcut") ? name.slice(0, -9) : name }
     property var docked: Desk.load("docked", ["hub", "files", "toolbox", "settings", "|", "brave", "obs", "photoshop", "|", "shared"])   // in order, "|" is a gap
     onDockedChanged: Desk.save("docked", docked)
     // New ones join the group before the last gap, next to the other added apps.
@@ -141,6 +189,9 @@ QtObject {
     onPinsChanged: Desk.save("pins", pins)
     function unpin(path) { pins = pins.filter(p => p !== path) }
     function pin(paths) {
+        const apps = paths.map(p => Files.appAt(p)).filter(id => id && app(id))       // a shortcut stands for its app
+        for (const id of apps) dockIn(id)
+        paths = paths.filter(p => !Files.appAt(p))
         const fresh = paths.filter(p => !pins.includes(p))
         if (!fresh.length) return
         pins = pins.concat(fresh)
@@ -153,6 +204,10 @@ QtObject {
     }
     property var places: Desk.load("places", [])      // folders added to the sidebar in Files
     onPlacesChanged: Desk.save("places", places)
+    // Files waiting for a phone to be picked, in Phones.
+    property var phoneFiles: []
+    property string phonesPage: "send"
+    function sendToPhone(paths) { phoneFiles = phoneFiles.concat(paths.filter(p => !phoneFiles.includes(p))); phonesPage = "send"; open("phones") }
     function terminal(folder) { Programs.start("terminal", ["--working-directory=" + folder]) }
     // Everything that is dropped goes through one mover, so closing a window never stops it halfway.
     property Browser mover: Browser { onProblemChanged: if (problem) shell.notify("info", "Files", problem) }
@@ -206,6 +261,7 @@ QtObject {
         if (id === "shared") { openWith("files", Shared.at); return }
         if (Programs.has(id)) { if (!isOpen(id)) launch(id); Programs.show(id); return }
         if (id === "mail") { openWith(id, page ?? ""); return }     // a page is an address to write to
+        if (id === "phones" && page) { phonesPage = page; page = "" }
         if (page) id === "toolbox" ? toolboxPage = page : settingsPage = page
         openWith(id, "")
     }
@@ -233,6 +289,11 @@ QtObject {
     property Connections arrived: Connections { target: Programs; function onChanged() { if (shell.starting && Programs.open[shell.starting] > 0) shell.starting = "" } }
     function openFile(path, kind) {
         pane = ""
+        if (kind === "app") {
+            const id = Files.appAt(path)
+            if (id && app(id)) open(id); else notify("info", shown(path.split("/").pop()), "That app isn’t on this laptop anymore.")
+            return
+        }
         if (kind !== "folder") remember(path)
         const other = kind === "folder" ? "" : AppCare.opener(kind, path)      // chosen in Settings, Apps
         if (other && Programs.has(other)) { Programs.start(other, [path]); return }

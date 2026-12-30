@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050a18">
+<title>Phone camera</title>
+<style>
+@font-face { font-family: Geist; src: url("KEY/geist") format("woff2"); font-display: swap }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent }
+[hidden] { display: none !important }
+html, body { height: 100%; overflow: hidden; background: #050a18; color: #f1f4f9; font: 17px/1.45 Geist, system-ui, sans-serif }
+button { font: inherit; color: inherit; border: 0; background: none; touch-action: manipulation }
+button:focus-visible { outline: 3px solid #9fcbff; outline-offset: 3px }
+
+#hello { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px;
+  padding: 28px calc(28px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(28px + env(safe-area-inset-left));
+  background: radial-gradient(120% 70% at 85% 8%, #1a4fb8 0, #0c2560 38%, #050a18 78%) }
+#hello svg { width: 132px; height: auto; margin-bottom: auto; margin-top: env(safe-area-inset-top) }
+#hello h1 { font-size: 34px; line-height: 1.08; letter-spacing: -.02em; font-weight: 500; max-width: 12em }
+#hello p { color: #c3cee0; max-width: 34em }
+#go { margin-top: 14px; height: 58px; border-radius: 16px; background: linear-gradient(#fbfcff, #b9c2d0); color: #07101f; font-size: 19px; width: 100%; max-width: 420px }
+#go:active { filter: brightness(.88) }
+
+#live { position: fixed; inset: 0; background: #000 }
+video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+video.self { transform: scaleX(-1) }
+/* What the laptop sees is inside the corners. The rest of the picture is dimmed. */
+#frame { position: absolute; box-shadow: 0 0 0 200vmax rgba(3, 6, 14, .62); pointer-events: none }
+#frame i { position: absolute; width: 26px; height: 26px; border: 3px solid #e9eef7 }
+#frame i:nth-child(1) { left: 0; top: 0; border-width: 3px 0 0 3px }
+#frame i:nth-child(2) { right: 0; top: 0; border-width: 3px 3px 0 0 }
+#frame i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 3px 3px }
+#frame i:nth-child(4) { right: 0; bottom: 0; border-width: 0 3px 3px 0 }
+#say { position: absolute; top: calc(16px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
+  padding: 9px 16px; border-radius: 14px; background: rgba(10, 18, 34, .82); text-align: center }
+#say b { display: block; font-weight: 500 }
+#say span { display: block; color: #c3cee0; font-size: 15px }
+#keys { position: absolute; left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 12px }
+#keys button { height: 54px; padding: 0 22px; border-radius: 16px; background: rgba(10, 18, 34, .82) }
+#keys button:active { background: #22304d }
+@media (orientation: landscape) and (max-height: 520px) {
+  #keys { left: auto; right: calc(16px + env(safe-area-inset-right)); bottom: 0; top: 0; flex-direction: column; justify-content: center }
+  #hello h1 { font-size: 28px } #hello svg { width: 104px }
+}
+</style>
+<section id="hello">
+  <svg role="img" aria-label="BMC+" xmlns="http://www.w3.org/2000/svg" width="4887" height="1526" viewBox="0 0 4887 1526" xmlns:c2pa="http://c2pa.org/manifest">  <g transform="translate(-120 1500) scale(1 -1)">    <path fill="#fff" d="M672 1028Q818 1028 938.0 957.0Q1058 886 1129.0 766.5Q1200 647 1200 502Q1200 393 1159.0 297.0Q1118 201 1045.5 128.5Q973 56 877.5 15.0Q782 -26 672 -26Q593 -26 530.0 8.0Q467 42 420 94V0H120V1500H420V908Q467 961 530.0 994.5Q593 1028 672 1028ZM668 264Q730 264 781.0 296.0Q832 328 862.0 382.0Q892 436 892 502Q892 567 862.0 621.0Q832 675 781.0 707.5Q730 740 668 740Q607 740 556.5 707.5Q506 675 476.0 621.0Q446 567 446 502Q446 436 476.0 382.0Q506 328 556.5 296.0Q607 264 668 264ZM1340.0 0V1000H1640.0V937Q1690.0 980 1754.0 1004.0Q1818.0 1028 1889.0 1028Q1989.0 1028 2073.0 982.5Q2157.0 937 2209.0 861Q2262.0 937 2345.5 982.5Q2429.0 1028 2528.0 1028Q2636.0 1028 2724.0 975.5Q2812.0 923 2864.5 835.0Q2917.0 747 2917.0 639V0H2617.0V555Q2617.0 602 2594.0 640.0Q2571.0 678 2533.0 701.0Q2495.0 724 2448.0 724Q2401.0 724 2362.5 701.0Q2324.0 678 2301.0 640.0Q2278.0 602 2278.0 555V0H1978.0V555Q1978.0 602 1955.5 640.0Q1933.0 678 1894.5 701.0Q1856.0 724 1809.0 724Q1763.0 724 1724.5 701.0Q1686.0 678 1663.0 640.0Q1640.0 602 1640.0 555V0ZM3647.0 328 3917.0 182Q3848.0 88 3744.0 31.0Q3640.0 -26 3517.0 -26Q3379.0 -26 3265.5 45.0Q3152.0 116 3084.5 235.5Q3017.0 355 3017.0 500Q3017.0 610 3056.0 705.5Q3095.0 801 3163.5 873.5Q3232.0 946 3323.0 987.0Q3414.0 1028 3517.0 1028Q3640.0 1028 3744.0 971.0Q3848.0 914 3917.0 818L3647.0 672Q3620.0 699 3586.5 713.5Q3553.0 728 3517.0 728Q3460.0 728 3415.0 696.0Q3370.0 664 3343.5 612.0Q3317.0 560 3317.0 500Q3317.0 441 3343.5 389.5Q3370.0 338 3415.0 306.0Q3460.0 274 3517.0 274Q3553.0 274 3586.5 288.5Q3620.0 303 3647.0 328Z"/>    <g fill="#fff">      <rect x="4057" y="860" width="950" height="280" rx="140"/>      <rect x="4392" y="525" width="280" height="950" rx="140"/>    </g>  </g><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo1YzY2NjFiYy1kOGY3LTQwZDMtYWYyOC1jMTU5ZDZmYTc2ZDkAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaAJTgapZi2pIWVDQumWQHVwAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDphNDg5ZjgyNC0wMDExLTRjNWEtOTVjMS0zZGY5ZWNmZDE3MzRscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoGoew3gGOCJXkgLHHpOpH6wAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggFMN78HWajDbHRnsiGogjch8TndEf8ekJhFw735SLNfukZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaA6ul9Nqy5+izonDxmmYEAYAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIFS0M33j5x56ZGZeeN0YcBXjuuxFp/fvnjT+tjZFzGX0ZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQeaZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjVjNjY2MWJjLWQ4ZjctNDBkMy1hZjI4LWMxNTlkNmZhNzZkOS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmI0N2JlMDhiLWJkOTUtNDQ5OC1hYTc3LTUzZTAzYzA4NDNiOXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAUw3vwdZqMNsdGeyIaiCNyHxOd0R/x6QmEXDvflIs1+6JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg6f+quANQb3RKWzSfObdDx4gDAR4JyLJ60piu+dokHiuiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggLfj8AAYrebj8ZW3GrLs+k2uNqcNDQVykt4Xt04ZWX4F0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQO+TISzfcWxqxQd3lpuCVMN62lN0O/5agpluxczGw7bv6K2XRA31gaK7CaVz803fPoQd0wSEnOYqIzAhYnpFILw=</c2pa:manifest></metadata></svg>
+  <h1 id="title">Use this phone as a camera</h1>
+  <p id="about">Your laptop shows what this phone sees, in calls, OBS and Brave. The picture goes straight to your laptop over Wi-Fi.</p>
+  <button id="go">Start camera</button>
+</section>
+<section id="live" hidden>
+  <video id="eye" playsinline muted autoplay></video>
+  <div id="frame"><i></i><i></i><i></i><i></i></div>
+  <div id="say" role="status"><b id="head"></b><span id="tip"></span></div>
+  <div id="keys"><button id="flip">Switch camera</button><button id="end">Stop</button></div>
+</section>
+<script>
+"use strict"
+const $ = id => document.getElementById(id), W = 1280, H = 720, base = location.pathname.replace(/\/$/, "")
+const eye = $("eye"), paper = document.createElement("canvas"), pen = paper.getContext("2d", { alpha: false, desynchronized: true })
+paper.width = W; paper.height = H
+let stream = null, facing = "user", on = false, lock = null, runs = 0
+
+// ---- the way to the laptop
+
+let sid, seq, queue, busy, lost, fresh       // fresh: the next picture has to be a whole one
+function begin() { sid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join(""); seq = 0; queue = []; busy = 0; lost = false; fresh = true; runs++ }
+function pack(list) {
+    const out = new Uint8Array(list.reduce((n, f) => n + 4 + f.length, 0)), v = new DataView(out.buffer)
+    let at = 0
+    for (const f of list) { v.setUint32(at, f.length); out.set(f, at + 4); at += 4 + f.length }
+    return out
+}
+async function pour() {
+    if (!on || lost || busy >= 3 || !queue.length) return
+    const list = queue.splice(0), run = runs, n = seq++
+    busy++
+    const wait = new AbortController(), t = setTimeout(() => wait.abort(), 6000)
+    let status = 0, answer = {}
+    try {
+        const r = await fetch(`${base}/v?s=${sid}&n=${n}&k=${kind}`, { method: "POST", body: pack(list), signal: wait.signal, cache: "no-store" })
+        status = r.status
+        if (status === 200) answer = await r.json()
+    } catch (e) {}
+    clearTimeout(t)
+    if (run !== runs || !on) return
+    busy--
+    if (status === 404) return finish("This link has ended", "Scan the square code on your laptop again.")
+    if (status === 409) return finish("Another phone is the camera", "Stop it there first, then start here.")
+    if (status !== 200 || answer.again) return again()
+    if (answer.key) fresh = true
+    seen()
+    pour()
+}
+let last = 0
+function seen() { last = Date.now(); words() }
+function again() {
+    if (lost) return
+    lost = true; words()
+    const run = runs
+    setTimeout(() => { if (on && run === runs) { begin(); words() } }, 800)
+}
+function words() {
+    const away = lost || Date.now() - last > 3000
+    $("head").textContent = away ? "Looking for your laptop…" : "On your laptop"
+    $("tip").textContent = away ? "Stay on the same Wi-Fi." : innerHeight > innerWidth ? "Turn your phone sideways for a sharper picture." : "Keep this page open."
+}
+
+// ---- packing the picture
+
+let kind = "jpeg", coder = null, rate = 4e6, calm = 0, since = 0, pressing = false
+const shape = codec => Object.assign({ codec, width: W, height: H, bitrate: rate, framerate: 30, latencyMode: "realtime" }, codec.startsWith("avc") ? { avc: { format: "annexb" } } : {})
+async function choose() {
+    kind = "jpeg"
+    if (!window.VideoEncoder) return
+    for (const [k, codec] of [["h264", "avc1.42E01F"], ["h264", "avc1.42001F"], ["vp8", "vp8"]]) {
+        try { if ((await VideoEncoder.isConfigSupported(shape(codec))).supported) { kind = k; return build(codec) } } catch (e) {}
+    }
+}
+function build(codec) {
+    if (coder && coder.state !== "closed") coder.close()
+    coder = new VideoEncoder({
+        output: c => {
+            if (lost || (fresh && c.type !== "key")) return
+            if (c.type === "key") { fresh = false; since = 0 }
+            const b = new Uint8Array(c.byteLength)
+            c.copyTo(b); queue.push(b); pour()
+        },
+        error: () => { coder = null; kind = "jpeg"; begin() }
+    })
+    coder.codec = codec
+    coder.configure(shape(codec))
+}
+function picture() {
+    const w = eye.videoWidth, h = eye.videoHeight
+    if (!w || !h) return false
+    const s = Math.max(W / w, H / h)
+    pen.drawImage(eye, (W - w * s) / 2, (H - h * s) / 2, w * s, h * s)
+    return true
+}
+let next = 0
+function each(now) {
+    if (!on) return
+    turn()
+    if (now < next - 4) return
+    next = Math.max(next + 1000 / 30, now)
+    if (lost) return
+    if (queue.length > 8) {        // the Wi-Fi can't keep up: leave pictures out, then send smaller ones
+        queue = []; fresh = true; calm = 0
+        if (coder && rate > 8e5) { rate = Math.max(8e5, rate * .65); coder.configure(shape(coder.codec)) }
+        return
+    }
+    if (++calm > 300 && rate < 6e6) { calm = 0; if (coder && busy < 2) { rate = Math.min(6e6, rate * 1.25); coder.configure(shape(coder.codec)) } }
+    if (coder) {
+        if (coder.encodeQueueSize > 2 || !picture()) return
+        const f = new VideoFrame(paper, { timestamp: Math.round(now * 1000) })
+        coder.encode(f, { keyFrame: fresh || ++since > 150 })
+        f.close()
+    } else if (!pressing && busy < 2 && picture()) {
+        pressing = true
+        paper.toBlob(async b => { pressing = false; if (b && on && !lost) { fresh = false; queue.push(new Uint8Array(await b.arrayBuffer())); pour() } }, "image/jpeg", .75)
+    }
+}
+const turn = () => eye.requestVideoFrameCallback ? eye.requestVideoFrameCallback(each) : requestAnimationFrame(each)
+
+// ---- the camera
+
+async function see() {
+    stream?.getTracks().forEach(t => t.stop())
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } } })
+    const t = stream.getVideoTracks()[0], real = t.getSettings().facingMode
+    eye.classList.toggle("self", (real || facing) === "user")
+    t.onended = () => { if (on && document.visibilityState === "visible") see().catch(() => {}) }
+    eye.srcObject = stream
+    await eye.play()
+    place()
+}
+function place() {
+    const w = eye.videoWidth || 16, h = eye.videoHeight || 9, s = Math.min(innerWidth / w, innerHeight / h), vw = w * s, vh = h * s
+    const fw = Math.min(vw, vh * W / H), fh = fw * H / W
+    Object.assign($("frame").style, { width: fw + "px", height: fh + "px", left: (innerWidth - fw) / 2 + "px", top: (innerHeight - fh) / 2 + "px" })
+}
+async function awake() { try { lock = await navigator.wakeLock?.request("screen") } catch (e) {} }
+async function start() {
+    if (!navigator.mediaDevices?.getUserMedia) return tell("This browser can’t share the camera", "Open the page in Safari on iPhone, or Chrome on Android.")
+    $("go").disabled = true
+    try { await see() } catch (e) {
+        $("go").disabled = false
+        return tell(...(e.name === "NotAllowedError" ? ["The camera isn’t allowed yet", "Press Start camera again and choose Allow. If nothing asks, allow the camera for this page in your browser’s settings."]
+            : ["The camera didn’t start", "Close other apps that use the camera, then try again."]))
+    }
+    $("go").disabled = false
+    on = true; last = Date.now(); rate = 4e6
+    begin(); await choose(); awake()
+    $("hello").hidden = true; $("live").hidden = false
+    place(); words(); turn()
+    watch = setInterval(words, 1000)
+}
+let watch
+function finish(title, about) {
+    if (!on) return
+    on = false; clearInterval(watch)
+    navigator.sendBeacon?.(`${base}/bye?s=${sid}`)
+    stream?.getTracks().forEach(t => t.stop()); stream = null
+    if (coder && coder.state !== "closed") coder.close()
+    coder = null; lock?.release(); lock = null
+    $("live").hidden = true; $("hello").hidden = false
+    tell(title, about)
+}
+function tell(title, about) { $("title").textContent = title; $("about").textContent = about }
+$("go").onclick = start
+$("end").onclick = () => finish("The camera is off", "Your laptop no longer sees this phone.")
+$("flip").onclick = async () => { facing = facing === "user" ? "environment" : "user"; try { await see() } catch (e) { facing = facing === "user" ? "environment" : "user"; await see().catch(() => {}) } fresh = true }
+addEventListener("resize", () => { place(); words() })
+eye.addEventListener("resize", place)
+addEventListener("pagehide", () => { if (on) navigator.sendBeacon?.(`${base}/bye?s=${sid}`) })
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && on) { awake(); if (stream?.getVideoTracks()[0]?.readyState !== "live") see().catch(() => {}); else eye.play().catch(() => {}); fresh = true } })
+</script>
+</html>

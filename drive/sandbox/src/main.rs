@@ -100,7 +100,7 @@ mod peek {
         let at = folder.display().to_string();
         let w = sandbox::start(
             exe,
-            "--show-output --test-threads=4",
+            "--test-threads=4 --skip junctions", /* they are made by another program */
             &[
                 ("TMP", at.clone()),
                 ("TEMP", at),
