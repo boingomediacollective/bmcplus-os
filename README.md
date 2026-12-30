@@ -85,6 +85,7 @@ In 0.1.0, sign-in uses a test account that is shown on the screen.
 | Text Editor, Photos, Player, Calculator, Terminal | Small everyday apps |
 | Recorder | Screenshots and screen recording, with the microphone on its own track. See the known problem above |
 | BMC Shared | The shared drive, inside Files. It needs BMC+ Share running on the home PC (`drive/`) |
+| Phones | Files to and from a phone with the free LocalSend app, and a phone as the camera for calls, OBS and Brave, both over Wi-Fi (`phone/`). Not tried with a real phone yet |
 | BMC Hub, BMC+ Toolbox, OBS, Photoshop | Icons only for now. Opening one says what it will do |
 | DaVinci Resolve | Waits for a stronger laptop |
 
