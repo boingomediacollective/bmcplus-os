@@ -329,6 +329,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "tokio",
+ "winx",
 ]
 
 [[package]]
@@ -339,6 +340,7 @@ dependencies = [
  "cap-std",
  "reqwest",
  "windows",
+ "winx",
 ]
 
 [[package]]

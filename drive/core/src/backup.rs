@@ -2,7 +2,6 @@
 //! it is now; whatever a copy would replace or remove waits in `Older` for 30 days first.
 use crate::{hex, now_ms, random, store::Store};
 use cap_std::{
-    ambient_authority,
     fs::{Dir, Metadata, OpenOptions},
 };
 use serde::{Deserialize, Serialize};
@@ -69,7 +68,7 @@ fn real(p: PathBuf) -> io::Result<Dir> {
     if !std::fs::symlink_metadata(&p)?.is_dir() {
         return Err(ErrorKind::NotADirectory.into());
     }
-    Dir::open_ambient_dir(p, ambient_authority())
+    crate::store::root(&p)
 }
 
 struct Work<'a> {

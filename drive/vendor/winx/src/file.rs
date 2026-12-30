@@ -10,12 +10,13 @@ use std::fs::File;
 use std::os::windows::ffi::OsStringExt;
 use std::os::windows::io::{AsRawHandle, BorrowedHandle, FromRawHandle, RawHandle};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::{io, mem, ptr, slice};
 use windows_sys::Win32::Foundation::{
     self, RtlNtStatusToDosError, ERROR_BUFFER_OVERFLOW, HANDLE, INVALID_HANDLE_VALUE,
     STATUS_SUCCESS,
 };
-use windows_sys::Win32::Storage::FileSystem::{self, GetFinalPathNameByHandleW, QueryDosDeviceW, VOLUME_NAME_NT, GetFullPathNameW};
+use windows_sys::Win32::Storage::FileSystem::{self, GetFinalPathNameByHandleW, VOLUME_NAME_NT, GetFullPathNameW};
 use windows_sys::Win32::System::Ioctl::FSCTL_GET_REPARSE_POINT;
 use windows_sys::Win32::System::SystemServices::{
     self, IO_REPARSE_TAG_MOUNT_POINT, IO_REPARSE_TAG_SYMLINK,
@@ -238,31 +239,39 @@ bitflags! {
 
 pub fn get_file_path(file: &File) -> io::Result<PathBuf> {
     match final_path(file, 0) {
-        // BMC+: an app container may not ask for the drive letter, but may ask for the device's name.
+        // BMC+: an app container may not ask for the drive letter, only for the device's name.
         Err(e) if e.raw_os_error() == Some(5) => with_letter(&final_path(file, VOLUME_NAME_NT)?),
         r => r,
     }
 }
 
-/// BMC+: `\Device\HarddiskVolume6\folder` as `\\?\X:\folder`, the way Windows gives it outside a container.
+/// BMC+: folders the program was given: the device's name for each, and the normal one.
+static GIVEN: Mutex<Vec<(Vec<u16>, PathBuf)>> = Mutex::new(Vec::new());
+
+/// BMC+: `folder` was opened as `path`, so names of what is inside can be told from it.
+pub fn given(folder: &File, path: &Path) -> io::Result<()> {
+    let device = wide(&final_path(folder, VOLUME_NAME_NT)?);
+    let mut given = GIVEN.lock().unwrap_or_else(|e| e.into_inner());
+    given.retain(|(_, p)| p != path);
+    given.insert(0, (device, path.to_owned()));
+    Ok(())
+}
+
 fn with_letter(path: &Path) -> io::Result<PathBuf> {
-    use std::os::windows::ffi::OsStrExt;
-    let path: Vec<u16> = path.as_os_str().encode_wide().collect();
-    for letter in b'A'..=b'Z' {
-        let drive = [letter as u16, b':' as u16, 0];
-        let mut device = [0u16; 512];
-        let n = unsafe { QueryDosDeviceW(drive.as_ptr(), device.as_mut_ptr(), device.len() as u32) };
-        let Some(end) = device.iter().position(|c| *c == 0).filter(|end| n > 0 && *end > 0) else {
-            continue;
-        };
-        if let Some(rest) = path.strip_prefix(&device[..end]).filter(|r| r.is_empty() || r[0] == b'\\' as u16) {
-            let mut whole: Vec<u16> = r"\\?\".encode_utf16().collect();
-            whole.extend(&drive[..2]);
+    let path = wide(path);
+    let given = GIVEN.lock().unwrap_or_else(|e| e.into_inner());
+    for (device, name) in given.iter() {
+        if let Some(rest) = path.strip_prefix(&device[..]).filter(|r| r.is_empty() || r[0] == b'\\' as u16) {
+            let mut whole = wide(name);
             whole.extend(rest);
             return Ok(PathBuf::from(OsString::from_wide(&whole)));
         }
     }
     Err(io::Error::from_raw_os_error(5))
+}
+
+fn wide(path: &Path) -> Vec<u16> {
+    std::os::windows::ffi::OsStrExt::encode_wide(path.as_os_str()).collect()
 }
 
 fn final_path(file: &File, how: u32) -> io::Result<PathBuf> {

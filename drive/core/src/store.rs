@@ -123,6 +123,14 @@ fn time_of(changed: i64) -> SystemTime {
     UNIX_EPOCH + Duration::from_millis(changed.clamp(315_619_200_000, 4_354_732_800_000) as u64)
 }
 
+/// Opens a folder on a drive itself; everything else is reached from inside it.
+pub(crate) fn root(p: &Path) -> std::io::Result<Dir> {
+    let d = Dir::open_ambient_dir(p, ambient_authority())?;
+    #[cfg(windows)] // the sandbox may not ask Windows where it is, so remember
+    winx::file::given(&d.try_clone()?.into_std_file(), p)?;
+    Ok(d)
+}
+
 impl Store {
     /// Make the folder on a drive someone picked. Keeps what is already in it.
     pub fn create(drive: &Path) -> io::Result<PathBuf> {
@@ -162,7 +170,7 @@ impl Store {
             if !std::fs::symlink_metadata(&p).map_err(fault)?.is_dir() {
                 return Err(Fault::DriveGone);
             }
-            Dir::open_ambient_dir(p, ambient_authority()).map_err(fault)
+            root(&p).map_err(fault)
         };
         let (files, system) = (real(FILES)?, real(SYSTEM)?);
         for d in [STAGE, TRASH] {

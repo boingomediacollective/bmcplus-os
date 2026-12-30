@@ -28,6 +28,7 @@ mod peek {
         let at_step = |n: u8, e: std::io::Error| std::io::Error::other(format!("step {n}: {e}"));
         let d = cap_std::fs::Dir::open_ambient_dir(at, cap_std::ambient_authority())
             .map_err(|e| at_step(1, e))?;
+        winx::file::given(&d.try_clone()?.into_std_file(), Path::new(at))?;
         d.create_dir("one").map_err(|e| at_step(2, e))?;
         d.write("one/a", "x").map_err(|e| at_step(3, e))?;
         d.rename("one", &d, "two").map_err(|e| at_step(4, e))?;
@@ -69,22 +70,6 @@ mod peek {
                     .map_err(|e| std::io::Error::other(format!("{e:?}"))),
                 #[cfg(feature = "web")]
                 "cap" => cap(at),
-                "letter" => {
-                    let mut b = [0u16; 300];
-                    let at: Vec<u16> = at.encode_utf16().chain([0]).collect();
-                    // SAFETY: a string that ends, and a buffer as long as its slice says.
-                    let n = unsafe {
-                        windows::Win32::Storage::FileSystem::QueryDosDeviceW(
-                            windows::core::PCWSTR(at.as_ptr()),
-                            Some(&mut b),
-                        )
-                    };
-                    if n == 0 {
-                        Err(std::io::Error::last_os_error())
-                    } else {
-                        Ok(())
-                    }
-                }
                 "udp" => UdpSocket::bind("0.0.0.0:0")
                     .and_then(|s| s.send_to(b"x", at))
                     .map(|_| ()),
