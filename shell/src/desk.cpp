@@ -41,13 +41,19 @@ Desk::Desk(bool greeting, QObject *parent) : QObject(parent), m_greeting(greetin
     shortcut(u"search"_s, tr("Search"), {Qt::META | Qt::Key_S, Qt::META | Qt::Key_Q});
     shortcut(u"settings"_s, tr("Settings"), {Qt::META | Qt::Key_I});
     shortcut(u"files"_s, tr("Files"), {Qt::META | Qt::Key_E});
-    shortcut(u"notifications"_s, tr("Notifications"), {Qt::META | Qt::Key_N, Qt::META | Qt::Key_A});
+    shortcut(u"notifications"_s, tr("Notifications"), {Qt::META | Qt::Key_N});
+    shortcut(u"controls"_s, tr("Control center"), {Qt::META | Qt::Key_A});
+    shortcut(u"play"_s, tr("Play or pause"), {Qt::Key_MediaPlay, Qt::Key_MediaTogglePlayPause, Qt::Key_MediaPause});
+    shortcut(u"next-song"_s, tr("Next song"), {Qt::Key_MediaNext});
+    shortcut(u"last-song"_s, tr("Previous song"), {Qt::Key_MediaPrevious});
     shortcut(u"power"_s, tr("Power options"), {Qt::META | Qt::Key_X});
     shortcut(u"shot-part"_s, tr("Screenshot of a part"), {Qt::Key_Print, Qt::META | Qt::SHIFT | Qt::Key_S});
     shortcut(u"shot-screen"_s, tr("Screenshot"), {Qt::META | Qt::Key_Print});
     shortcut(u"record"_s, tr("Start or stop recording"), {Qt::META | Qt::ALT | Qt::Key_R});
     shortcut(u"show-desktop"_s, tr("Show the desktop"), {Qt::META | Qt::Key_D});
+    shortcut(u"read-aloud"_s, tr("Read the screen aloud"), {Qt::META | Qt::CTRL | Qt::Key_Return, Qt::META | Qt::CTRL | Qt::Key_Enter});
     shortcut(u"terminal"_s, tr("Terminal"), {Qt::CTRL | Qt::ALT | Qt::Key_T});
+    shortcut(u"power-key"_s, tr("Power button"), {Qt::Key_PowerOff});
     shortcut(u"volume-up"_s, tr("Louder"), {Qt::Key_VolumeUp});
     shortcut(u"volume-down"_s, tr("Quieter"), {Qt::Key_VolumeDown});
     shortcut(u"mute"_s, tr("Mute"), {Qt::Key_VolumeMute});
@@ -69,7 +75,8 @@ void Desk::shortcut(const QString &name, const QString &label, const QList<QKeyS
     auto *a = new QAction(label, this);
     a->setObjectName(name);
     connect(a, &QAction::triggered, this, [this, name] { Q_EMIT action(name); });
-    KGlobalAccel::self()->setShortcut(a, keys, KGlobalAccel::NoAutoloading);
+    KGlobalAccel::self()->setDefaultShortcut(a, keys);
+    KGlobalAccel::self()->setShortcut(a, keys);   // keys the person changed in Settings stay changed
 }
 
 void Desk::blur(QWindow *window, qreal x, qreal y, qreal w, qreal h, qreal radius)

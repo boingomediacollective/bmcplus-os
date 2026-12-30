@@ -23,6 +23,7 @@ public:
     void setWatching(bool on);
     bool testing() const { return m_mic.state() != QProcess::NotRunning; }
 
+    Q_INVOKABLE void start(bool mono, int rate, int buffer);    // these don't stay by themselves, so they are set again at the start
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void use(int id);                               // plays or records through this one from now on
     Q_INVOKABLE void setVolume(int id, double v);               // 1 is full; up to 1.5 when that is allowed

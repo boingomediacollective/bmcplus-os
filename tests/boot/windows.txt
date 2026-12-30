@@ -1,6 +1,8 @@
 # Windows programs the way a person opens them: double-click an installer in Files, say yes, and use the program.
 # Starts with a second USB stick called PROGRAMS (see --files), filled by tests/windows/fetch.sh.
-wait 45
+wait 60
+click 1085 988
+wait 8
 shot plugged
 key ctrl-alt-t
 wait 6

@@ -27,4 +27,4 @@ COPY files/ /files/
 D
 docker build -q -t bmc-wintest "$W" >/dev/null
 chmod 777 "$OUT"
-docker run --rm --privileged --shm-size 1g -v "$OUT:/out" bmc-wintest runuser -u founder -- env HOME=/home/founder bash /inside.sh
+[ "${MAKE_ONLY:-0}" = 1 ] || docker run --rm --privileged --shm-size 1g -v "$OUT:/out" bmc-wintest runuser -u founder -- env HOME=/home/founder bash /inside.sh

@@ -16,6 +16,7 @@ done
 gov=powersave epp=balance_performance top=100
 case $mode in
 	auto)   [ $plugged = 1 ] || epp=balance_power ;;
+	boost)  if [ $plugged = 1 ]; then gov=performance epp=performance; fi ;;   # Automatic, while someone edits
 	edit)   ;;
 	render|live) gov=performance epp=performance ;;
 	quiet)  epp=power top=60 ;;

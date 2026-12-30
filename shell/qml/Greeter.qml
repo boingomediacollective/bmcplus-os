@@ -21,7 +21,7 @@ Parts {
             Component.onCompleted: if (index === 0) requestActivate()
             Loader { anchors.fill: parent; focus: true; sourceComponent: w.index === 0 ? face : quiet }
             Component { id: face; Lock { onOpened: { Audio.play("click"); bye.start() } } }
-            Component { id: quiet; Image { source: Theme.pic("art/welcome.jpg"); sourceSize.width: 1920; fillMode: Image.PreserveAspectCrop } }
+            Component { id: quiet; LockFace {} }
         }
     }
     Timer { id: bye; interval: 60; onTriggered: Desk.leaveLock() }

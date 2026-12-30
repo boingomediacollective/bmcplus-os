@@ -1,4 +1,5 @@
 import QtQuick
+import BMC.System
 // Anything that can be clicked: mouse, keyboard and screen reader behave the same everywhere.
 FocusScope {
     id: p
@@ -23,9 +24,9 @@ FocusScope {
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { id: tap; gesturePolicy: p.solid ? TapHandler.ReleaseWithinBounds : TapHandler.DragThreshold; onTapped: p.clicked() }
     Rectangle {
-        visible: p.activeFocus && p.byKey
+        visible: p.activeFocus && (p.byKey || Pref.focusRing)
         anchors.fill: parent; anchors.margins: p.ringInside ? 1 : -3
         radius: p.radius + (p.ringInside ? 0 : 3); color: "transparent"
-        border.width: 2; border.color: Theme.focus; z: 9
+        border.width: Pref.focusRing ? 4 : 2; border.color: Theme.focus; z: 9
     }
 }

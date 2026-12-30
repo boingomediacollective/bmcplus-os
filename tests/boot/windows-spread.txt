@@ -1,5 +1,7 @@
 # Installs and opens every program in tests/windows/spread.txt inside bmcOS itself. Takes most of an hour. Wants 8192 MB of memory.
-wait 45
+wait 60
+click 1085 988
+wait 8
 key ctrl-alt-t
 wait 6
 type P=$(ls -d /run/media/*/PROGRAMS /media/*/PROGRAMS 2>/dev/null | head -1); echo "at $P"; cat /run/bmcplus/space; free -m

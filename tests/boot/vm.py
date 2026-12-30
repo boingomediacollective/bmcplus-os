@@ -5,7 +5,7 @@
 
 The image sits on a pretend USB stick. The laptop also has a pretend built-in drive holding random data, whose
 checksum must be the same afterwards; the USB's must be too. The processor has no AVX, like the Gateway's.
-Commands: wait S | shot NAME | click X Y [right] | move X Y | drag X Y X2 Y2 | type TEXT | key [meta-]NAME | hold NAME S | until-change S
+Commands: wait S | shot NAME | click X Y [right] | move X Y | drag X Y X2 Y2 | scroll N | type TEXT | key [meta-]NAME | hold NAME S | until-change S
           | listen S (the system inside asks for pictures at 10.0.2.2:8765 with "shot NAME", "say WORDS" or "done")
 --files puts a folder on a second USB stick, called PROGRAMS, that is plugged in from the start.
 Coordinates are screen pixels.
@@ -118,7 +118,7 @@ def button(b, down):
 
 
 NAMES = {" ": "spc", ".": "dot", "-": "minus", "/": "slash", "\n": "ret", ",": "comma", "=": "equal", ";": "semicolon", "'": "apostrophe"}
-SHIFTED = {"@": "2", ":": "semicolon", "_": "minus", "+": "equal", "!": "1", "|": "backslash", ">": "dot", "<": "comma", "*": "8", "&": "7", "$": "4", "(": "9", ")": "0", '"': "apostrophe", "~": "grave_accent", "#": "3", "%": "5", "?": "slash"}
+SHIFTED = {"@": "2", "{": "bracket_left", "}": "bracket_right", ":": "semicolon", "_": "minus", "+": "equal", "!": "1", "|": "backslash", ">": "dot", "<": "comma", "*": "8", "&": "7", "$": "4", "(": "9", ")": "0", '"': "apostrophe", "~": "grave_accent", "#": "3", "%": "5", "?": "slash"}
 
 
 def keys(names, hold=80):
@@ -159,6 +159,8 @@ for line in sys.stdin:
     elif c == "move": move(int(w[1]), int(w[2]))
     elif c == "click":
         move(int(w[1]), int(w[2])); b = "right" if len(w) > 3 else "left"; button(b, True); button(b, False)
+    elif c == "scroll":
+        for _ in range(abs(int(w[1]))): button("wheel-down" if int(w[1]) > 0 else "wheel-up", True); button("wheel-down" if int(w[1]) > 0 else "wheel-up", False)
     elif c == "drag":
         x, y, X, Y = map(int, w[1:5]); move(x, y); button("left", True)
         for i in range(1, 11): move(x + (X - x) * i / 10, y + (Y - y) * i / 10)
