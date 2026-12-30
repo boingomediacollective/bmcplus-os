@@ -70,7 +70,7 @@ mod here {
 #[cfg(windows)]
 mod here {
     use super::*;
-    use bmc_sandbox::{self as sandbox, Kind, Worker};
+    use bmc_sandbox::{self as sandbox, Worker};
     use anyhow::Context;
     use std::os::windows::ffi::OsStrExt;
     use windows::{
@@ -94,17 +94,14 @@ mod here {
     }
 
     pub fn start(folders: &[&Path]) -> Result<(Running, File)> {
-        let mut kind = Kind::Container;
         for f in folders {
-            if !sandbox::allow(f)? {
-                kind = Kind::Stripped;
-            }
+            sandbox::allow(f)?;
         }
         let mut env = vec![];
         if let Ok(l) = std::env::var("BMC_DRIVE_LOG") {
             env.push(("BMC_DRIVE_LOG", l));
         }
-        let w = sandbox::start(kind, &std::env::current_exe()?, "--worker", &env)?;
+        let w = sandbox::start(&std::env::current_exe()?, "--worker", &env)?;
         let from = w.from.try_clone()?;
         Ok((Running { to: w.to.try_clone()?, worker: w }, from))
     }

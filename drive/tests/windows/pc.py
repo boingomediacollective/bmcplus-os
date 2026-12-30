@@ -19,6 +19,8 @@ def click(do, **o): p.stdin.write(json.dumps({"do": do, **o}) + "\n"); p.stdin.f
 
 wait(lambda: now); print([d["path"] for d in now["drives"]], flush=True)
 click("share", drive="X:\\"); wait(lambda: now["state"] == "on", 40)
+# The sandbox can't reach this computer itself, which is where the pretend BMC+ is.
+subprocess.run(["CheckNetIsolation", "LoopbackExempt", "-a", "-n=BMCPlus.Share.Worker"], check=True)
 click("code", person="Sam", lasting=False); wait(lambda: now["code"], 20)
 pathlib.Path("code.txt").write_text(now["code"]["code"])
 print("::notice::code ready", flush=True)

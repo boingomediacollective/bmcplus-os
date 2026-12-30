@@ -5,10 +5,17 @@ edition.workspace = true
 publish.workspace = true
 license-file.workspace = true
 
+[features]
+# Tests: ask for a web page the way the worker asks BMC+.
+web = ["dep:reqwest"]
+
+[dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "blocking"], optional = true }
+
 [target.'cfg(windows)'.dependencies]
 anyhow.workspace = true
 windows = { version = "0.62.2", features = [
     "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Isolation", "Win32_Storage_FileSystem",
-    "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_StationsAndDesktops", "Win32_System_SystemServices", "Win32_System_Threading",
+    "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_SystemServices", "Win32_System_Threading",
     "Win32_UI_WindowsAndMessaging",
 ] }

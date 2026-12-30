@@ -1,4 +1,4 @@
-//! Tests only: what can the sandbox really do? Starts itself with `--peek` in each kind of sandbox and
+//! Tests only: what can the sandbox really do? Starts itself with `--peek` in the sandbox and
 //! prints what worked.   bmc-sandbox SHARED_FOLDER QUESTION…
 #[cfg(not(windows))]
 fn main() {}
@@ -14,7 +14,7 @@ fn main() -> anyhow::Result<()> {
 #[cfg(windows)]
 mod peek {
     use anyhow::Result;
-    use bmc_sandbox::{self as sandbox, Kind};
+    use bmc_sandbox::{self as sandbox};
     use std::{
         io::{BufRead, BufReader, Write},
         net::{TcpStream, ToSocketAddrs, UdpSocket},
@@ -42,6 +42,10 @@ mod peek {
                         )
                     })
                     .map(|_| ()),
+                #[cfg(feature = "web")]
+                "web" => reqwest::blocking::get(at)
+                    .map(|_| ())
+                    .map_err(|e| std::io::Error::other(format!("{e:?}"))),
                 "udp" => UdpSocket::bind("0.0.0.0:0")
                     .and_then(|s| s.send_to(b"x", at))
                     .map(|_| ()),
@@ -65,42 +69,29 @@ mod peek {
     }
 
     pub fn try_sandbox(shared: &Path, what: &[String]) -> Result<()> {
-        println!(
-            "{}permissions {}",
-            sandbox::screen(),
-            sandbox::allow(shared)?
-        );
-        for kind in [Kind::Container, Kind::Stripped] {
-            println!("{kind:?}");
-            let w = match sandbox::start(kind, &std::env::current_exe()?, "--peek", &[]) {
-                Ok(w) => w,
-                Err(e) => {
-                    println!("failed {e:#}");
-                    continue;
-                }
-            };
-            let (mut to, from) = (w.to.try_clone()?, BufReader::new(w.from.try_clone()?));
-            let (what, all) = (what.to_vec(), what.len());
-            let t = std::thread::spawn(move || {
-                for l in what {
-                    let _ = writeln!(to, "{l}");
-                }
-            });
-            let mut n = 0;
-            for l in from.lines() {
-                println!("  {}", l?);
-                n += 1;
-                if n == all {
-                    break;
-                }
+        println!("permissions {}", sandbox::allow(shared)?);
+        let w = sandbox::start(&std::env::current_exe()?, "--peek", &[])?;
+        let (mut to, from) = (w.to.try_clone()?, BufReader::new(w.from.try_clone()?));
+        let (what, all) = (what.to_vec(), what.len());
+        let t = std::thread::spawn(move || {
+            for l in what {
+                let _ = writeln!(to, "{l}");
             }
-            let _ = t.join();
-            if n < all {
-                w.wait();
-                println!("  ended with {:#x}", w.code());
+        });
+        let mut n = 0;
+        for l in from.lines() {
+            println!("  {}", l?);
+            n += 1;
+            if n == all {
+                break;
             }
-            w.end();
         }
+        let _ = t.join();
+        if n < all {
+            w.wait();
+            println!("  ended with {:#x}", w.code());
+        }
+        w.end();
         Ok(())
     }
 }

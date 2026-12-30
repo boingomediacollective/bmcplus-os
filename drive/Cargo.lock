@@ -336,6 +336,7 @@ name = "bmc-sandbox"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "reqwest",
  "windows",
 ]
 
@@ -3615,6 +3616,7 @@ checksum = "0e0653e9e1f72c9407e6ce9b60f1b71b1a8a1d73ad6ba82a8060205ac785ebe6"
 dependencies = [
  "base64 0.23.1",
  "bytes",
+ "futures-channel",
  "futures-core",
  "futures-util",
  "h2",

@@ -17,16 +17,12 @@ use windows::{
         Security::{
             ACL,
             Authorization::*,
-            CreateRestrictedToken, CreateWellKnownSid, DACL_SECURITY_INFORMATION,
-            DISABLE_MAX_PRIVILEGE, FreeSid, GetTokenInformation,
+            CreateWellKnownSid, DACL_SECURITY_INFORMATION, FreeSid,
             Isolation::{CreateAppContainerProfile, DeriveAppContainerSidFromAppContainerName},
             PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, SECURITY_CAPABILITIES,
-            SID_AND_ATTRIBUTES, SUB_CONTAINERS_AND_OBJECTS_INHERIT, SetTokenInformation,
-            TOKEN_ALL_ACCESS, TOKEN_DEFAULT_DACL, TOKEN_GROUPS, TOKEN_USER, TokenDefaultDacl,
-            TokenGroups, TokenUser, WELL_KNOWN_SID_TYPE, WinBuiltinAdministratorsSid,
-            WinBuiltinUsersSid, WinCapabilityInternetClientServerSid,
-            WinCapabilityInternetClientSid, WinCapabilityPrivateNetworkClientServerSid,
-            WinRestrictedCodeSid, WinWorldSid,
+            SID_AND_ATTRIBUTES, SUB_CONTAINERS_AND_OBJECTS_INHERIT, WELL_KNOWN_SID_TYPE,
+            WinCapabilityInternetClientServerSid, WinCapabilityInternetClientSid,
+            WinCapabilityPrivateNetworkClientServerSid,
         },
         Storage::FileSystem::{
             DELETE, FILE_DELETE_CHILD, FILE_GENERIC_EXECUTE, FILE_GENERIC_READ, FILE_GENERIC_WRITE,
@@ -163,15 +159,6 @@ fn has_permissions(folder: &Path) -> bool {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Kind {
-    /// An app container: only the internet and the folders `allow` named.
-    Container,
-    /// For drives without permissions, which app containers can't use: a stripped token that has no
-    /// right to the person's own files, settings or programs.
-    Stripped,
-}
-
 pub struct Worker {
     process: HANDLE,
     /// Closing it ends the worker, also when this program is killed.
@@ -235,100 +222,9 @@ fn pipe(theirs_reads: bool) -> Result<(File, Closing)> {
     }
 }
 
-/// The token for `Kind::Stripped`. Allowed is only what is open to everyone on this PC.
-fn stripped() -> Result<Closing> {
-    fn info(
-        t: HANDLE,
-        what: windows::Win32::Security::TOKEN_INFORMATION_CLASS,
-    ) -> Result<Vec<u64>> {
-        let mut n = 0;
-        // SAFETY: the first call only asks for the size; the buffer is that long and aligned for any of these.
-        unsafe {
-            let _ = GetTokenInformation(t, what, None, 0, &mut n);
-            let mut b = vec![0u64; n as usize / 8 + 1];
-            GetTokenInformation(t, what, Some(b.as_mut_ptr().cast()), n, &mut n)?;
-            Ok(b)
-        }
-    }
-    // SAFETY: every SID and buffer lives until the last call that uses it.
-    unsafe {
-        let mut me = HANDLE::default();
-        OpenProcessToken(GetCurrentProcess(), TOKEN_ALL_ACCESS, &mut me)?;
-        let me = Closing(me);
-        let (user, groups) = (info(me.0, TokenUser)?, info(me.0, TokenGroups)?);
-        let user = (*user.as_ptr().cast::<TOKEN_USER>()).User;
-        let g = &*groups.as_ptr().cast::<TOKEN_GROUPS>();
-        let groups = std::slice::from_raw_parts(g.Groups.as_ptr(), g.GroupCount as usize);
-        let logon = groups
-            .iter()
-            .find(|g| g.Attributes & 0xC000_0000 == 0xC000_0000)
-            .map(|g| g.Sid);
-        let (everyone, users, restricted, admins) = (
-            known(WinWorldSid)?,
-            known(WinBuiltinUsersSid)?,
-            known(WinRestrictedCodeSid)?,
-            known(WinBuiltinAdministratorsSid)?,
-        );
-        let sid = |b: &Vec<u8>| SID_AND_ATTRIBUTES {
-            Sid: PSID(b.as_ptr() as *mut c_void),
-            Attributes: 0,
-        };
-        let deny = [
-            SID_AND_ATTRIBUTES {
-                Sid: user.Sid,
-                Attributes: 0,
-            },
-            sid(&admins),
-        ];
-        let mut only = vec![sid(&everyone), sid(&users), sid(&restricted)];
-        only.extend(logon.map(|s| SID_AND_ATTRIBUTES {
-            Sid: s,
-            Attributes: 0,
-        }));
-        let mut t = HANDLE::default();
-        CreateRestrictedToken(
-            me.0,
-            DISABLE_MAX_PRIVILEGE,
-            Some(&deny),
-            None,
-            Some(&only),
-            &mut t,
-        )?;
-        let t = Closing(t);
-        // It must still be able to open its own threads and events.
-        let own: Vec<EXPLICIT_ACCESS_W> = logon
-            .into_iter()
-            .chain([PSID(restricted.as_ptr() as *mut c_void), user.Sid])
-            .map(|s| EXPLICIT_ACCESS_W {
-                grfAccessPermissions: 0x1000_0000, // everything, on its own objects
-                grfAccessMode: SET_ACCESS,
-                Trustee: TRUSTEE_W {
-                    TrusteeForm: TRUSTEE_IS_SID,
-                    ptstrName: PWSTR(s.0.cast()),
-                    ..Default::default()
-                },
-                ..Default::default()
-            })
-            .collect();
-        let mut acl: *mut ACL = std::ptr::null_mut();
-        let r = SetEntriesInAclW(Some(&own), None, &mut acl);
-        if r.0 != 0 {
-            bail!("the worker's own permissions: {}", r.0);
-        }
-        let d = TOKEN_DEFAULT_DACL { DefaultDacl: acl };
-        let r = SetTokenInformation(
-            t.0,
-            TokenDefaultDacl,
-            (&raw const d).cast(),
-            size_of::<TOKEN_DEFAULT_DACL>() as u32,
-        );
-        LocalFree(Some(HLOCAL(acl.cast())));
-        r?;
-        Ok(t)
-    }
-}
-
-pub fn start(kind: Kind, exe: &Path, args: &str, env: &[(&str, String)]) -> Result<Worker> {
+/// Starts `exe` in an app container: only the internet and the folders `allow` named. On a drive
+/// without permissions it can use the rest of that drive too, but still nothing else on this PC.
+pub fn start(exe: &Path, args: &str, env: &[(&str, String)]) -> Result<Worker> {
     let (to, stdin) = pipe(true)?;
     let (from, stdout) = pipe(false)?;
     let app = wide(exe);
@@ -353,7 +249,7 @@ pub fn start(kind: Kind, exe: &Path, args: &str, env: &[(&str, String)]) -> Resu
     let block: Vec<u16> = block.encode_utf16().chain([0]).collect();
     let dir = wide(format!(r"{system}\System32"));
 
-    let id = (kind == Kind::Container).then(identity).transpose()?;
+    let id = identity()?;
     let caps = [
         known(WinCapabilityInternetClientSid)?,
         known(WinCapabilityInternetClientServerSid)?,
@@ -367,7 +263,7 @@ pub fn start(kind: Kind, exe: &Path, args: &str, env: &[(&str, String)]) -> Resu
         })
         .collect();
     let sc = SECURITY_CAPABILITIES {
-        AppContainerSid: id.as_ref().map_or(PSID::default(), |i| i.0),
+        AppContainerSid: id.0,
         Capabilities: caps.as_mut_ptr(),
         CapabilityCount: caps.len() as u32,
         Reserved: 0,
@@ -400,17 +296,15 @@ pub fn start(kind: Kind, exe: &Path, args: &str, env: &[(&str, String)]) -> Resu
             None,
             None,
         )?;
-        if id.is_some() {
-            UpdateProcThreadAttribute(
-                list,
-                0,
-                PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES as usize,
-                Some((&raw const sc).cast()),
-                size_of_val(&sc),
-                None,
-                None,
-            )?;
-        }
+        UpdateProcThreadAttribute(
+            list,
+            0,
+            PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES as usize,
+            Some((&raw const sc).cast()),
+            size_of_val(&sc),
+            None,
+            None,
+        )?;
         let si = STARTUPINFOEXW {
             StartupInfo: STARTUPINFOW {
                 cb: size_of::<STARTUPINFOEXW>() as u32,
@@ -426,40 +320,18 @@ pub fn start(kind: Kind, exe: &Path, args: &str, env: &[(&str, String)]) -> Resu
             | CREATE_UNICODE_ENVIRONMENT
             | DETACHED_PROCESS // a console is a second program, which this one may not start
             | CREATE_SUSPENDED;
-        let token = (kind == Kind::Stripped).then(stripped).transpose()?;
-        let (app, line, block, dir) = (
+        let made = CreateProcessW(
             PCWSTR(app.as_ptr()),
             Some(PWSTR(line.as_mut_ptr())),
+            None,
+            None,
+            true,
+            flags,
             Some(block.as_ptr().cast()),
             PCWSTR(dir.as_ptr()),
+            &si.StartupInfo,
+            &mut pi,
         );
-        let made = match &token {
-            Some(t) => CreateProcessAsUserW(
-                Some(t.0),
-                app,
-                line,
-                None,
-                None,
-                true,
-                flags,
-                block,
-                dir,
-                &si.StartupInfo,
-                &mut pi,
-            ),
-            None => CreateProcessW(
-                app,
-                line,
-                None,
-                None,
-                true,
-                flags,
-                block,
-                dir,
-                &si.StartupInfo,
-                &mut pi,
-            ),
-        };
         DeleteProcThreadAttributeList(list);
         made.context("starting the worker")?;
         let thread = Closing(pi.hThread);
@@ -505,54 +377,4 @@ pub fn start(kind: Kind, exe: &Path, args: &str, env: &[(&str, String)]) -> Resu
         }
         Ok(w)
     }
-}
-
-/// Tests: who may use the screen this program runs on.
-pub fn screen() -> String {
-    use windows::Win32::{Security::PSECURITY_DESCRIPTOR, System::StationsAndDesktops::*};
-    let mut out = String::new();
-    // SAFETY: handles from Windows itself; what it allocates is only read.
-    unsafe {
-        let d = GetThreadDesktop(GetCurrentThreadId())
-            .map(|d| HANDLE(d.0))
-            .unwrap_or_default();
-        let s = GetProcessWindowStation()
-            .map(|d| HANDLE(d.0))
-            .unwrap_or_default();
-        for h in [s, d] {
-            let mut name = [0u16; 128];
-            let _ =
-                GetUserObjectInformationW(h, UOI_NAME, Some(name.as_mut_ptr().cast()), 256, None);
-            let mut sd = PSECURITY_DESCRIPTOR::default();
-            let r = GetSecurityInfo(
-                h,
-                SE_WINDOW_OBJECT,
-                DACL_SECURITY_INFORMATION,
-                None,
-                None,
-                None,
-                None,
-                Some(&mut sd),
-            );
-            let mut text = PWSTR::null();
-            let _ = ConvertSecurityDescriptorToStringSecurityDescriptorW(
-                sd,
-                SDDL_REVISION_1,
-                DACL_SECURITY_INFORMATION,
-                &mut text,
-                None,
-            );
-            out += &format!(
-                "{} {:?} {}\n",
-                String::from_utf16_lossy(&name).trim_end_matches('\0'),
-                r,
-                if text.is_null() {
-                    String::new()
-                } else {
-                    text.to_string().unwrap_or_default()
-                }
-            );
-        }
-    }
-    out
 }

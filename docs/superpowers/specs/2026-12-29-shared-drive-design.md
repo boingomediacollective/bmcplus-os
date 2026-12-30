@@ -58,7 +58,7 @@ Changing kept files while the drive is off, updating the Windows app by itself, 
 | A relay | Sees only encrypted traffic |
 | A stolen laptop | Unlink it on the PC; signing out everywhere on BMC+ stops it within the hour; it can't empty the trash |
 | A hostile or infected linked laptop | Can only reach the one folder; deletions and overwrites of others' work stay in the trash; limits on size, requests and room |
-| A bug in our own network code | The worker runs in a sandbox that can't open other files on the PC |
+| A bug in our own network code | The worker runs in a sandbox that can't open other files on the PC. On a drive formatted as exFAT (which has no permissions) it could open the rest of that drive, so give the shared drive its own disk or use NTFS |
 | A link or junction placed in the folder | Refused, and not followed |
 
 Known limit: the PC receives a founder's short-lived BMC+ token to check it, so the PC has to be trusted by both.
