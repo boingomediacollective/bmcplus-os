@@ -8,7 +8,7 @@ WORK=$(mktemp -d "${TMPDIR:-/var/tmp}/bmc-image.XXXX"); trap 'rm -rf "$WORK"' EX
 mkdir -p "$OUT"
 # Windows programs: a finished layer from windows/build.sh, or the matching one from this repo's releases.
 # WINDOWS=0 leaves them out.
-LAYER=image/parts/windows/windows-layer.tar.zst; NAME=windows-layer-$(windows/id).tar.zst
+LAYER=image/parts/windows/windows-layer.tar.zst; NAME=windows-layer-${WINDOWS_ID:-$(windows/id)}.tar.zst
 rm -f "$LAYER"
 if [ "${WINDOWS:-1}" = 1 ]; then
   [ -e "windows/out/$NAME" ] || gh release download windows-layer --pattern "$NAME" --dir windows/out ||

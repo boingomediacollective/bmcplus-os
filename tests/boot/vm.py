@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Starts a bmcOS image in a virtual laptop, drives it, takes pictures and checks the built-in drive.
 
-  vm.py IMAGE OUT_DIR [--secure] [--size 1920x1080] [--memory 4096] [--serial] < commands
+  vm.py IMAGE OUT_DIR [--secure] [--size 1920x1080] [--memory 4096] [--files DIR] < commands
 
 The image sits on a pretend USB stick. The laptop also has a pretend built-in drive holding random data, whose
 checksum must be the same afterwards; the USB's must be too. The processor has no AVX, like the Gateway's.
 Commands: wait S | shot NAME | click X Y [right] | move X Y | drag X Y X2 Y2 | type TEXT | key [meta-]NAME | hold NAME S | until-change S
+          | listen S (the system inside asks for pictures at 10.0.2.2:8765 with "shot NAME", "say WORDS" or "done")
+--files puts a folder on a second USB stick, called PROGRAMS, that is plugged in from the start.
 Coordinates are screen pixels.
 """
 import argparse, hashlib, json, os, pathlib, shutil, socket, subprocess, sys, time
@@ -15,6 +17,7 @@ ap.add_argument("image"); ap.add_argument("out")
 ap.add_argument("--secure", action="store_true")
 ap.add_argument("--size", default="1920x1080")
 ap.add_argument("--memory", default="4096")
+ap.add_argument("--files", default="")
 ap.add_argument("--extra", default="", help="more words for the start line, for finding problems")
 a = ap.parse_args()
 W, H = map(int, a.size.split("x"))
@@ -45,6 +48,15 @@ if a.extra:
     subprocess.run(["mcopy", "-n", "-o", "-i", f"{copy}@@1M", "::boot/grub/grub.cfg", cfg], check=True)
     cfg.write_text(cfg.read_text().replace(" noresume", " noresume " + a.extra))
     subprocess.run(["mcopy", "-o", "-i", f"{copy}@@1M", cfg, "::boot/grub/grub.cfg"], check=True)
+second = []
+if a.files:
+    stick = out / "programs.img"; stick.unlink(missing_ok=True)
+    size = sum(f.stat().st_size for f in pathlib.Path(a.files).rglob("*") if f.is_file())
+    with open(stick, "wb") as f:
+        f.truncate(size + size // 20 + (256 << 20) & ~0xfffff)
+    subprocess.run(["mkfs.fat", "-F", "32", "-n", "PROGRAMS", stick], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["mcopy", "-s", "-Q", "-i", stick, *pathlib.Path(a.files).iterdir(), "::"], check=True)
+    second = ["-drive", f"id=second,if=none,format=raw,file={stick}", "-device", "usb-storage,bus=x.0,drive=second,removable=on"]
 before = {p: digest(p) for p in (drive, a.image)}
 
 vars_ = out / "vars.fd"
@@ -61,7 +73,7 @@ cmd = ["qemu-system-x86_64", "-machine", "q35" + (",smm=on" if a.secure else "")
        "-device", "usb-tablet,bus=x.0", "-device", "usb-kbd,bus=x.0",
        "-vga", "none", "-device", f"virtio-vga,xres={W},yres={H}", "-display", "none",
        "-audiodev", "none,id=n", "-device", "intel-hda", "-device", "hda-duplex,audiodev=n",
-       "-nic", "user,model=virtio-net-pci", "-qmp", f"unix:{sock},server,nowait", "-serial", f"file:{out / 'serial.txt'}"]
+       "-nic", "user,model=virtio-net-pci", "-qmp", f"unix:{sock},server,nowait", "-serial", f"file:{out / 'serial.txt'}", *second]
 if a.secure:
     cmd += ["-global", "driver=cfi.pflash01,property=secure,value=on"]
 vm = subprocess.Popen(cmd)
@@ -113,6 +125,28 @@ def keys(names, hold=80):
     do("send-key", keys=[{"type": "qcode", "data": n} for n in names], **{"hold-time": hold}); time.sleep(hold / 1000 + .08)
 
 
+def listen(seconds):
+    """Does what the system inside asks for, until it says done or falls silent for too long."""
+    door = socket.create_server(("127.0.0.1", 8765)); end = time.time() + seconds
+    try:
+        while time.time() < end:
+            door.settimeout(max(1, end - time.time()))
+            line, _ = door.accept()
+            with line, line.makefile("rw") as f:
+                line.settimeout(10); words = f.readline().strip()
+                kind, _, rest = words.partition(" ")
+                if kind == "shot": shot("".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in rest)[:60])
+                elif kind == "say":
+                    print(rest, flush=True)
+                    with open(out / "said.txt", "a") as said: said.write(rest + "\n")
+                f.write("ok\n"); f.flush()
+                if kind == "done": return
+    except TimeoutError:
+        print("nothing more was heard", flush=True)
+    finally:
+        door.close()
+
+
 for line in sys.stdin:
     w = line.split()
     if not w or w[0].startswith("#"):
@@ -136,6 +170,7 @@ for line in sys.stdin:
             else: keys([NAMES.get(ch, ch)])
     elif c == "key": keys(["meta_l" if k == "meta" else k for k in w[1].split("-")])
     elif c == "hold": keys(["meta_l" if k == "meta" else k for k in w[1].split("-")], int(float(w[2]) * 1000))
+    elif c == "listen": listen(float(w[1]))
     elif c == "film":   # film NAME SECONDS EVERY: pictures only when something changed
         last = None; end = time.time() + float(w[2]); n = 0
         while time.time() < end:

@@ -9,12 +9,13 @@ on:
       quick: { description: "Test only: larger file, made faster", type: boolean, default: false }
       tour: { description: "What to do in the virtual laptop: a file in tests/boot", default: tour.txt }
       memory: { description: "Its memory in MB", default: "4096" }
+      windows: { description: "Test only: the id of an older Windows layer to put in", default: "" }
 permissions:
   contents: read
 jobs:
   image:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: write
     steps:
@@ -26,13 +27,14 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends mtools dosfstools squashfs-tools qemu-system-x86 ovmf python3-pil
           sudo chmod 666 /dev/kvm || true
       - name: Make the image
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: sudo --preserve-env=GH_TOKEN LEVEL=${{ inputs.quick && !inputs.publish && 3 || 17 }} image/build.sh out "$(cat VERSION)"
+        env: { GH_TOKEN: "${{ github.token }}", WINDOWS_ID: "${{ !inputs.publish && inputs.windows || '' }}" }
+        run: sudo --preserve-env=GH_TOKEN,WINDOWS_ID LEVEL=${{ inputs.quick && !inputs.publish && 3 || 17 }} image/build.sh out "$(cat VERSION)"
       - name: Start it in a virtual laptop, with Secure Boot on
         env: { TOUR: "${{ inputs.tour || 'tour.txt' }}", MEMORY: "${{ inputs.memory || '4096' }}" }
         run: |
           sudo chown -R "$USER" out
-          python3 tests/boot/vm.py out/*.img shots --secure --memory "$MEMORY" < "tests/boot/$(basename "$TOUR")"
+          case $TOUR in windows*) sudo apt-get install -y -qq libx11-dev >/dev/null; tests/windows/fetch.sh programs; set -- --files programs ;; *) set -- ;; esac
+          python3 tests/boot/vm.py out/*.img shots --secure --memory "$MEMORY" "$@" < "tests/boot/$(basename "$TOUR")"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: "shots/*.png" }

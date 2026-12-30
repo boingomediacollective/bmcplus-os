@@ -1,0 +1,66 @@
+# Windows programs the way a person opens them: double-click an installer in Files, say yes, and use the program.
+# Starts with a second USB stick called PROGRAMS (see --files), filled by tests/windows/fetch.sh.
+wait 45
+shot plugged
+key ctrl-alt-t
+wait 6
+type P=$(ls -d /run/media/*/PROGRAMS /media/*/PROGRAMS 2>/dev/null | head -1); echo "at $P"; cat /run/bmcplus/space; free -m; ls /usr/lib/bmcplus; sysctl kernel.apparmor_restrict_unprivileged_userns; ls -l /dev/ntsync
+key ret
+wait 3
+shot words
+type cp $P/npp* ~/Downloads/; cp $P/7z2501-x64.msi ~/Desktop/; bwrap --unshare-user --ro-bind / / true; echo box $?
+key ret
+wait 8
+shot copied
+key alt-f4
+wait 2
+key meta-e
+wait 4
+click 572 472
+wait 3
+shot downloads
+click 744 430
+click 744 430
+wait 3
+shot question
+key ret
+wait 30
+shot installer
+key ret
+wait 4
+shot installer-2
+key ret
+wait 3
+key ret
+wait 3
+key ret
+wait 3
+key ret
+wait 3
+key ret
+wait 12
+shot installed
+key ret
+wait 12
+shot opened
+type Hello from bmcOS
+wait 2
+shot typed
+key alt-f4
+wait 3
+key alt-f4
+wait 3
+key meta
+wait 2
+type notepad
+wait 2
+shot search
+key ret
+wait 15
+shot from-search
+key ctrl-alt-t
+wait 6
+type tail -n 5 /var/lib/bmcplus/space/windows-notes/*.log ~/.local/share/bmcplus/windows-notes/*.log; free -m; ls ~/.local/share/applications
+key ret
+wait 3
+shot after
