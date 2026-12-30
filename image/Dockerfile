@@ -5,7 +5,7 @@ RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\n' > /etc/apt/ap
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
     build-essential cmake ninja-build extra-cmake-modules pkg-config \
     qt6-base-dev qt6-declarative-dev qt6-wayland-dev qt6-svg-dev liblayershellqtinterface-dev libkdecorations3-dev \
-    libkf6windowsystem-dev libkf6globalaccel-dev libkf6idletime-dev libkf6coreaddons-dev kwayland-dev libkpipewire-dev qt6-base-private-dev qt6-multimedia-dev \
+    libkf6windowsystem-dev libkf6globalaccel-dev libkf6idletime-dev libkf6coreaddons-dev libkf6config-dev kwayland-dev libkpipewire-dev qt6-base-private-dev qt6-multimedia-dev \
     plasma-wayland-protocols libflatpak-dev libwayland-dev libcrypt-dev libpulse-mainloop-glib0 \
     python3 python3-numpy python3-pil librsvg2-bin >/dev/null
 

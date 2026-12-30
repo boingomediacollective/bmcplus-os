@@ -22,6 +22,7 @@ public:
     explicit Prefs(bool readOnly = false, QObject *parent = nullptr);
 
     Q_INVOKABLE QVariant normal(const QString &key) const;
+    void put(const QString &key, const QVariant &value);                // from C++; QML just assigns
     Q_INVOKABLE void reset(const QStringList &keys);                    // these back to how bmcOS came
     Q_INVOKABLE void resetAll();
 
@@ -50,7 +51,6 @@ protected:
 private:
     QVariantMap all() const;
     void take(const QVariantMap &values);
-    void put(const QString &key, const QVariant &value);
     bool m_readOnly;
     QVariantList m_index;
 };

@@ -72,7 +72,7 @@ const QList<Rule> &Prefs::rules()
         yes("flash", false), yes("screenKeys", false), yes("reader", false), yes("findPointer", false),
         // Power
         here(number("offAfter", 10, 0, 120)), here(number("sleepAfter", 20, 0, 240)), here(number("offAfterPlug", 15, 0, 120)), here(number("sleepAfterPlug", 0, 0, 240)),
-        here(word("lid", "sleep", "sleep lock nothing off")), here(word("lidPlug", "sleep", "sleep lock nothing off")), here(word("powerKey", "menu", "menu sleep lock off nothing")),
+        here(word("powerKey", "menu", "menu sleep lock off nothing")),
         yes("awakeBusy", true), here(number("chargeTop", 100, 50, 100)), number("lowAt", 15, 5, 40), word("lowDo", "warn", "warn quiet"),
         // Apps, storage, time, privacy
         list("startApps"), here(number("trashDays", 30, 0, 90)), yes("spaceWarn", true), word("dateStyle", "words", "words us iso eu"), yes("recents", true),
