@@ -11,12 +11,12 @@ Glass {
     readonly property real unit: Shell.dockSize / 100
     // Kept apps in your own order, then whatever else is open, then files and folders you keep here.
     readonly property var shown: {
-        const out = []
+        const out = [], now = openCount
         const gap = () => { if (out.length && !out[out.length - 1].gap) out.push({ id: "|", gap: true }) }
         for (const id of Shell.docked) {
             if (id === "|") { gap(); continue }
             const a = Shell.app(id)
-            if (a) out.push(a)
+            if (a && (preview || !Pref.dockAlone || Shell.isOpen(id))) out.push(a)
         }
         const more = Shell.apps.filter(a => a.id !== "trash" && !Shell.docked.includes(a.id) && Shell.isOpen(a.id))
         if (more.length) { gap(); out.push(...more) }
@@ -27,6 +27,7 @@ Glass {
     property var openCount: [Shell.openApps.count, Programs.open]
     readonly property int icon: Math.round(50 * unit)
     radius: 20 * unit
+    bare: !Pref.dockGlass
     live: !preview
     width: tall ? 70 * unit : flow.implicitWidth + 20 * unit
     height: tall ? flow.implicitHeight + 20 * unit : 70 * unit
@@ -99,7 +100,7 @@ Glass {
         id: flow
         anchors.centerIn: parent
         rows: dock.tall ? 99 : 1; columns: dock.tall ? 1 : 99
-        spacing: 4 * dock.unit
+        spacing: Pref.dockGap * dock.unit
         horizontalItemAlignment: Grid.AlignHCenter; verticalItemAlignment: Grid.AlignVCenter
         Repeater {
             id: icons
@@ -140,7 +141,7 @@ Glass {
                         id: face
                         width: dock.icon; height: dock.icon; anchors.centerIn: parent
                         transformOrigin: dock.tall ? Item.Left : Item.Bottom
-                        scale: b.down ? .94 : !Shell.dockGrows ? 1 : dock.hot === cell.index ? 1.2 : Theme.full && dock.hot >= 0 && Math.abs(dock.hot - cell.index) === 1 ? 1.07 : 1
+                        scale: b.down ? .94 : !Shell.dockGrows ? 1 : dock.hot === cell.index ? Pref.dockGrow / 100 : Theme.full && dock.hot >= 0 && Math.abs(dock.hot - cell.index) === 1 ? 1 + (Pref.dockGrow - 100) / 280 : 1
                         Behavior on scale { NumberAnimation { duration: Math.min(130, Theme.quick); easing.type: Easing.OutCubic } }
                         FileFace { visible: !!cell.modelData.pin; kind: cell.modelData.kind ?? ""; path: cell.modelData.pin ?? ""; name: cell.modelData.name ?? ""; size: dock.icon * .86; anchors.centerIn: parent }
                         AppIcon { visible: !cell.modelData.pin; app: cell.modelData.id && !cell.gap ? cell.modelData.id : ""; size: dock.icon; anchors.centerIn: parent }
@@ -154,7 +155,7 @@ Glass {
                         }
                     }
                     Rectangle {
-                        visible: (dock.openCount, !cell.gap && Shell.isOpen(cell.modelData.id ?? ""))
+                        visible: Pref.dockDots && (dock.openCount, !cell.gap && Shell.isOpen(cell.modelData.id ?? ""))
                         width: 4; height: 4; radius: 2; color: Theme.ink
                         x: dock.tall ? -3 : (parent.width - 4) / 2; y: dock.tall ? (parent.height - 4) / 2 : parent.height + 1
                     }

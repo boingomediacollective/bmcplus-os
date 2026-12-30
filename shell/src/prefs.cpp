@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSettings>
@@ -31,10 +32,10 @@ const QList<Rule> &Prefs::rules()
 {
     static const QList<Rule> all{
         // Appearance
-        text("accent"), yes("accentOwn", false), word("autoLook", "off", "off hours"), number("lightFrom", 7, 0, 23), number("darkFrom", 19, 0, 23),
+        text("accent"), word("autoLook", "off", "off hours"), number("lightFrom", 7, 0, 23), number("darkFrom", 19, 0, 23),
         number("glassDark", 100, 40, 160), number("round", 100, 0, 180), text("font", "Geist"), number("textScale", 100, 85, 150),
         word("iconStyle", "platinum", "platinum line blue color"), word("iconTile", "dark", "dark light accent none"), number("iconRound", 100, 0, 210),
-        word("folderColor", "platinum", "platinum blue gold red green violet"), map("appPics"), map("folderPics"),
+        word("folderColor", "platinum", "platinum blue gold red green violet"), map("appPics"), here(map("folderPics")),
         // Background
         text("ownWall"), list("ownWalls"), text("plainColor", "#0a1222"), number("wallDim", 0, 0, 80), number("wallBlur", 0, 0, 40), number("wallColor", 100, 0, 160),
         word("wallFit", "fill", "fill fit center"), word("wallTurn", "off", "off hour day start"),
@@ -64,7 +65,7 @@ const QList<Rule> &Prefs::rules()
         here(word("night", "off", "off always hours")), number("nightWarm", 45, 5, 100), number("nightFrom", 21, 0, 23), number("nightTo", 7, 0, 23),
         // Keyboard and pointer
         list("layouts", {u"us"_s}), word("capsKey", "caps", "caps ctrl esc off"), number("keyDelay", 400, 150, 1000), number("keyRate", 30, 2, 80), yes("numLock", true),
-        map("shortcuts"), list("openers"), number("cursorSize", 24, 24, 96),
+        map("shortcuts"), number("cursorSize", 24, 24, 96),
         // Accessibility
         yes("contrast", false), yes("solid", false), yes("focusRing", false), word("filter", "off", "off gray red green blue invert"), number("filterStrength", 100, 10, 100),
         yes("zoomKeys", true), number("zoomStep", 125, 105, 200), yes("magnifier", false), yes("sticky", false), yes("stickyLatch", true), yes("slowKeys", false),
@@ -72,13 +73,13 @@ const QList<Rule> &Prefs::rules()
         yes("flash", false), yes("screenKeys", false), yes("reader", false), yes("findPointer", false),
         // Power
         here(number("offAfter", 10, 0, 120)), here(number("sleepAfter", 20, 0, 240)), here(number("offAfterPlug", 15, 0, 120)), here(number("sleepAfterPlug", 0, 0, 240)),
-        here(word("lid", "sleep", "sleep lock nothing off")), here(word("lidPlug", "sleep", "sleep lock nothing off")), here(word("powerKey", "menu", "menu sleep lock off nothing")),
-        yes("awakeBusy", true), here(number("chargeTop", 100, 50, 100)), number("lowAt", 15, 5, 40), word("lowDo", "warn", "warn quiet"),
+        here(word("powerKey", "menu", "menu sleep lock off nothing")),
+        yes("awakeBusy", true), number("lowAt", 15, 5, 40), word("lowDo", "warn", "warn quiet"),
         // Apps, storage, time, privacy
         list("startApps"), here(number("trashDays", 30, 0, 90)), yes("spaceWarn", true), word("dateStyle", "words", "words us iso eu"), yes("recents", true),
         word("usb", "ask", "ask open nothing"),
         // Developer tools
-        here(yes("dev", false)), here(yes("fps", false)), here(yes("paint", false)), here(yes("outlines", false)), here(yes("slowMotion", false)), number("termSize", 11, 7, 24),
+        here(yes("dev", false)), here(yes("fps", false)), here(yes("paint", false)), here(yes("slowMotion", false)), number("termSize", 11, 7, 24),
         word("termColors", "bmc", "bmc black paper matrix"), here(list("undo")),
     };
     return all;
@@ -328,6 +329,13 @@ QVariantList Prefs::readPage(const QString &source, const QString &page, const Q
         }
     }
     return out;
+}
+
+QString Prefs::day(const QDateTime &when, bool full)
+{
+    const QString style = QSettings().value(u"pref/dateStyle"_s).toString();
+    return QLocale().toString(when, style == u"us" ? u"M/d/yyyy"_s : style == u"eu" ? u"d/M/yyyy"_s : style == u"iso" ? u"yyyy-MM-dd"_s : full ? u"MMMM d, yyyy"_s : u"MMM d, yyyy"_s)
+        + u", "_s + QLocale().toString(when, QSettings().value(u"clock24"_s).toString() == u"true" ? u"HH:mm"_s : u"h:mm AP"_s);
 }
 
 void Prefs::index(const QVariantList &pages)

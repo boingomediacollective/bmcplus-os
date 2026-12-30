@@ -5,7 +5,7 @@ import BMC.System
 Item {
     id: s
     readonly property string step: Shell.stage
-    readonly property var order: ["check", "signin", "user", "pin", "look", "dock"]
+    readonly property var order: ["access", "place", "check", "signin", "user", "pin", "look", "dock"]
     property string problem
     property string unlockKind: "pin"
     onStepChanged: { problem = ""; Qt.callLater(place) }
@@ -54,13 +54,14 @@ Item {
             T { text: "Founders Edition"; font.pixelSize: 18; color: "#c8d3e8"; anchors.horizontalCenter: parent.horizontalCenter; bottomPadding: 16 }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter; spacing: 12
-                Btn { id: startBtn; label: "Set up this laptop"; big: true; main: true; onClicked: Shell.stage = "check" }
+                Btn { id: startBtn; label: "Set up this laptop"; big: true; main: true; onClicked: Shell.stage = "access" }
                 Btn { visible: Sys.fromUsb; label: "Look around without signing in"; big: true; onClicked: Shell.skipSetup() }
             }
+            T { visible: Tune.hasReader; text: "Windows key, Ctrl and Enter reads the screen aloud"; font.pixelSize: 14; color: "#c8d3e8"; topPadding: 14; anchors.horizontalCenter: parent.horizontalCenter }
         }
-        Keys.onReturnPressed: Shell.stage = "check"
+        Keys.onReturnPressed: Shell.stage = "access"
     }
-    Keys.onReturnPressed: if (step === "intro") Shell.stage = "check"; else if (step === "ready") Shell.enter()
+    Keys.onReturnPressed: if (step === "intro") Shell.stage = "access"; else if (step === "ready") Shell.enter()
 
     component Card: Glass {
         id: card
@@ -74,27 +75,59 @@ Item {
         x: Math.max(24, s.width * .0625); width: 400
         height: Math.min(col.implicitHeight + 64, s.height - 24)
         y: (s.height - height) / 2
-        Column {
-            id: col
-            x: 36; y: 32; width: parent.width - 72; spacing: 0
-            Item {
-                width: parent.width; height: 24
-                Row {
-                    spacing: 6; Accessible.role: Accessible.StaticText; Accessible.name: "Step " + (s.order.indexOf(card.name) + 1) + " of 6"
-                    Repeater { model: 6; Rectangle { required property int index; width: 26; height: 4; radius: 2; color: index <= s.order.indexOf(card.name) ? (Theme.light ? "#0b57d0" : "#8cc0ff") : Theme.fill2 } }
+        Flickable {      // large text can make a step taller than the screen
+            anchors.fill: parent; contentHeight: col.implicitHeight + 64; clip: true; interactive: contentHeight > height + 1; boundsBehavior: Flickable.StopAtBounds
+            Column {
+                id: col
+                x: 36; y: 32; width: parent.width - 72; spacing: 0
+                Item {
+                    width: parent.width; height: 24
+                    Row {
+                        spacing: 6; Accessible.role: Accessible.StaticText; Accessible.name: "Step " + (s.order.indexOf(card.name) + 1) + " of " + s.order.length
+                        Repeater { model: s.order.length; Rectangle { required property int index; width: 22; height: 4; radius: 2; color: index <= s.order.indexOf(card.name) ? (Theme.light ? "#0b57d0" : "#8cc0ff") : Theme.fill2 } }
+                    }
+                    Press { visible: card.back; label: "Back"; width: bt.implicitWidth; height: 22; y: -8; anchors.right: parent.right; onClicked: Shell.stage = s.order[s.order.indexOf(card.name) - 1]; T { id: bt; text: "Back"; font.weight: Font.Medium } }
                 }
-                Press { visible: card.back; label: "Back"; width: bt.implicitWidth; height: 22; y: -8; anchors.right: parent.right; onClicked: Shell.stage = s.order[s.order.indexOf(card.name) - 1]; T { id: bt; text: "Back"; font.weight: Font.Medium } }
+                T { text: card.title; font.pixelSize: 30; font.weight: Font.DemiBold; font.letterSpacing: -.9; bottomPadding: 6; width: parent.width; wrapMode: Text.WordWrap; Accessible.role: Accessible.Heading; Accessible.name: text }
+                T { visible: card.about; text: card.about; quiet: true; width: parent.width; wrapMode: Text.WordWrap; bottomPadding: 14 }
+                Column { id: body; width: parent.width; spacing: 0 }
             }
-            T { text: card.title; font.pixelSize: 30; font.weight: Font.DemiBold; font.letterSpacing: -.9; bottomPadding: 6 }
-            T { visible: card.about; text: card.about; quiet: true; width: parent.width; wrapMode: Text.WordWrap; bottomPadding: 14 }
-            Column { id: body; width: parent.width; spacing: 0 }
         }
     }
     component Label: T { font.weight: Font.DemiBold; topPadding: 12; bottomPadding: 7 }
     component Problem: T { text: s.problem || " "; color: Theme.error; font.weight: Font.Medium; width: parent.width; wrapMode: Text.WordWrap; topPadding: 10; bottomPadding: 12; Accessible.role: Accessible.AlertMessage }
 
     Card {
-        name: "check"; title: "Checking this laptop"; about: "bmcOS fits itself to the hardware it finds."; width: 480
+        name: "access"; title: "Make it comfortable"; about: "Set up seeing, hearing and typing first. Everything changes right away, and more is in Settings, Accessibility."; width: 560
+        OptSlide { title: "Text size"; key: "textScale"; from: 85; to: 150; step: 5 }
+        OptSwitch { title: "Stronger contrast"; info: "Brighter text, solid panels and clear edges."; key: "contrast" }
+        OptChips { title: "Pointer size"; options: [{ id: "24", name: "Normal" }, { id: "36", name: "Large" }, { id: "48", name: "Larger" }, { id: "72", name: "Huge" }]; value: "" + Pref.cursorSize; onPicked: id => Pref.cursorSize = parseInt(id) }
+        OptChips { title: "Animations"; options: [{ id: "off", name: "Off" }, { id: "quick", name: "Quick" }, { id: "smooth", name: "Smooth" }]; value: Theme.motion; onPicked: id => Shell.motion = id }
+        OptPick { title: "Color filter"; info: "For when some colors are hard to tell apart."; key: "filter"; options: [{ id: "off", name: "None" }, { id: "red", name: "Red is hard to see" }, { id: "green", name: "Green is hard to see" }, { id: "blue", name: "Blue is hard to see" }, { id: "gray", name: "Black and white" }, { id: "invert", name: "Inverted" }] }
+        OptSwitch { visible: Tune.hasReader; title: "Read the screen aloud"; key: "reader" }
+        OptSwitch { visible: Tune.hasScreenKeys; title: "Keyboard on the screen"; info: "Shows when you pick a text field."; key: "screenKeys" }
+        OptSwitch { title: "Sticky keys"; info: "Press Shift or Ctrl first, then the other key."; key: "sticky" }
+        OptSwitch { title: "Flash the screen for notifications"; key: "flash" }
+        Item { width: 1; height: 16 }
+        Btn { width: parent.width; big: true; main: true; label: "Continue"; onClicked: Shell.stage = "place" }
+    }
+    Card {
+        id: placeCard
+        name: "place"; title: "Keyboard and time"; about: "So keys type what they say and the clock is right."; width: 520; back: true
+        property string say
+        readonly property var layouts: visible ? Tune.keyboardLayouts() : []
+        onVisibleChanged: if (visible) Machine.refresh()
+        OptPick { title: "Keyboard"; options: placeCard.layouts; value: Pref.layouts[0]; onPicked: id => Pref.layouts = [id].concat(Pref.layouts.slice(1).filter(l => l !== id)) }
+        Line { title: "Try it"; Field { label: "Try typing here"; hint: "Type something"; width: 230; height: 36; big: 14 } }
+        OptPick { title: "Time zone"; options: Machine.zones.map(z => ({ id: z, name: z.replace(/_/g, " ").replace("/", ", ") })); value: Machine.zone; onPicked: id => placeCard.say = Machine.choose("zone", id) }
+        Tell { visible: placeCard.say !== ""; text: placeCard.say; color: Theme.error }
+        OptSwitch { title: "24-hour clock"; on: Shell.clock24; onFlipped: v => Shell.clock24 = v }
+        OptSwitch { title: "Weeks start on Monday"; key: "weekMonday" }
+        Item { width: 1; height: 16 }
+        Btn { width: parent.width; big: true; main: true; label: "Continue"; onClicked: Shell.stage = "check" }
+    }
+    Card {
+        name: "check"; back: true; title: "Checking this laptop"; about: "bmcOS fits itself to the hardware it finds."; width: 480
         Repeater {
             model: [["Laptop", Sys.hardware.laptop], ["Processor", Sys.hardware.processor], ["Graphics", Sys.hardware.graphics], ["Memory", Sys.hardware.memory + " GB"],
                     ["Storage", Sys.hardware.storage > 0 ? Sys.hardware.storage + " GB" : "None built in"], ["Screen", Sys.hardware.screen || Screen.width + " by " + Screen.height]]
@@ -114,11 +147,11 @@ Item {
         Btn { width: parent.width; big: true; main: true; label: "Continue"; onClicked: Shell.stage = "signin" }
     }
     Card {
-        name: "signin"; title: "Sign in"; about: "Use your BMC+ account, the same one as bmcplus.tv."
+        name: "signin"; back: true; title: "Sign in"; about: "Use your BMC+ account, the same one as bmcplus.tv."
         SignIn { id: bmc; width: parent.width; onDone: s.signedIn() }
     }
     Card {
-        name: "user"; title: "Choose your username"; about: "You’ll see it on this laptop." + (Sys.fromUsb ? " It’s forgotten when the USB restarts." : "")
+        name: "user"; back: true; title: "Choose your username"; about: "You’ll see it on this laptop." + (!Sys.keeps ? " It’s forgotten when the USB restarts." : "")
         Label { text: "Username" }
         Field { id: uname; label: "Username"; width: parent.width; onAccepted: s.takeName() }
         T {
@@ -178,7 +211,9 @@ Item {
                 transform: Rotation { origin.x: 260; origin.y: 155; axis { x: 0; y: 1; z: 0 } angle: 0; NumberAnimation on angle { running: s.step === "ready"; from: -70; to: 0; duration: Theme.full ? 1300 : 700; easing.type: Easing.OutQuint } }
             }
             T { text: "You’re all set, " + Account.displayName; font.pixelSize: 44; font.weight: Font.DemiBold; font.letterSpacing: -1.5; color: "white"; topPadding: 40; bottomPadding: 22; anchors.horizontalCenter: parent.horizontalCenter }
-            Btn { label: "Enter bmcOS"; big: true; main: true; anchors.horizontalCenter: parent.horizontalCenter; onClicked: Shell.enter() }
+            Row { anchors.horizontalCenter: parent.horizontalCenter; spacing: 12
+                Btn { label: "Enter bmcOS"; big: true; main: true; onClicked: Shell.enter() }
+                Btn { label: "Show me around first"; big: true; onClicked: { Shell.enter(); Shell.lookAround() } } }
         }
     }
 }
