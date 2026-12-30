@@ -102,6 +102,23 @@ QtObject {
     function dockIn(id) { if (docked.includes(id)) return; const l = docked.slice(), g = l.lastIndexOf("|"); l.splice(g < 0 ? l.length : g, 0, id); docked = l }
     function undock(id) { docked = docked.filter(x => x !== id) }
 
+    // The control center and the top bar, as they were arranged. Tiles.qml has everything that can be in them.
+    readonly property var firstControls: [
+        { id: "wifi", size: "w" }, { id: "playing", size: "b" }, { id: "bluetooth", size: "w" }, { id: "volume", size: "l" }, { id: "brightness", size: "l" },
+        { id: "quiet", size: "w" }, { id: "power", size: "w" }, { id: "shot", size: "s" }, { id: "record", size: "s" }, { id: "dark", size: "s" }, { id: "lock", size: "s" }]
+    property var controls: tidy(Desk.load("controls", ""))
+    property var barControls: Desk.load("barControls", [])
+    onControlsChanged: Desk.save("controls", JSON.stringify(controls))
+    onBarControlsChanged: Desk.save("barControls", barControls)
+    function tidy(text) {
+        try {
+            const seen = {}, l = JSON.parse(text).filter(c => c && typeof c.id === "string" && ["s", "w", "b", "l"].includes(c.size) && !seen[c.id] && (seen[c.id] = true)).map(c => ({ id: c.id, size: c.size }))
+            return l.slice(0, 80)
+        } catch (e) { return firstControls }
+    }
+    function editControls() { pane = "controls" }
+    function resetControls() { controls = firstControls; barControls = [] }
+
     // Files and folders kept in the dock.
     property var pins: Desk.load("pins", [])
     onPinsChanged: Desk.save("pins", pins)
