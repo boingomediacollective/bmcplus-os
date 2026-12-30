@@ -7,9 +7,9 @@ shot desktop
 shot plugged
 key ctrl-alt-t
 wait 6
-type P=$(ls -d /run/media/*/PROGRAMS /media/*/PROGRAMS 2>/dev/null | head -1); echo "at $P"; cat /run/bmcplus/space; free -m; ls /usr/lib/bmcplus; sysctl kernel.apparmor_restrict_unprivileged_userns; ls -l /dev/ntsync
+type udisksctl mount -b /dev/disk/by-label/PROGRAMS; P=$(ls -d /run/media/*/PROGRAMS /media/*/PROGRAMS 2>/dev/null | head -1); echo "at $P"; cat /run/bmcplus/space; free -m; ls /usr/lib/bmcplus; sysctl kernel.apparmor_restrict_unprivileged_userns; ls -l /dev/ntsync
 key ret
-wait 3
+wait 6
 shot words
 type cp $P/npp* ~/Downloads/; cp $P/7z2501-x64.msi ~/Desktop/; bwrap --unshare-user --ro-bind / / true; echo box $?
 key ret
