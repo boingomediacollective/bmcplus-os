@@ -1,0 +1,325 @@
+#!/usr/bin/python3 -I
+"""Locks or erases this laptop when a founder says it is lost.
+
+It runs as root, asks BMC+ for orders with a key of its own, and works whether or not anyone is signed in.
+The desktop can only ask for this laptop's id and tell it to look now (/run/bmcplus/lost.sock); it can't give orders.
+What it found is in /run/bmcplus/lost.json, for the lock screen and bmc-lockd to read.
+
+Erasing destroys the keys of the encrypted partition that this folder is kept on, whichever drive that is: the
+laptop's own, or the USB that bmcOS is saving to. Nothing else is ever written to.
+"""
+import ctypes, fcntl, hashlib, json, os, pathlib, re, secrets, socket, socketserver, ssl, struct, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
+
+HOME = pathlib.Path("/var/lib/bmcplus/lost")
+RUN = pathlib.Path("/run/bmcplus")
+API = "https://cssqsnvwiqndjyfnrnax.supabase.co"
+APP_KEY = "sb_publishable_7kfZaqXGS1bhd-tHnDjDZg_UYa-4ucW"   # names the app, public by design
+FOUNDER = 1000
+SLOW, QUICK, UNKNOWN = 60, 15, 600   # seconds between looks: usually, while locked, and while BMC+ doesn't know this laptop
+MIB = 1 << 20
+BLKDISCARD, BLKSECDISCARD, BLKGETSIZE64 = 0x1277, 0x127D, 0x80081272
+
+
+def log(text):
+    print(text, file=sys.stderr, flush=True)
+
+
+def save(path, value, mode=0o600):
+    """All of it or none of it, also when the power goes."""
+    tmp = path.with_name(path.name + ".new")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+    with open(fd, "w") as f:
+        os.fchmod(f.fileno(), mode)
+        json.dump(value, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    d = os.open(path.parent, os.O_RDONLY)
+    os.fsync(d)
+    os.close(d)
+
+
+def load(path):
+    try:
+        v = json.loads(path.read_text())
+        return v if isinstance(v, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+# ---- the encrypted partition
+
+class Space:
+    """The encrypted partition a folder is on: its partition, and the name of the opened one."""
+
+    def __init__(self, folder, sys_root="/sys"):
+        root = pathlib.Path(sys_root) / "dev/block"
+        n = os.stat(folder).st_dev
+        at = (root / f"{os.major(n)}:{os.minor(n)}").resolve()
+        try:
+            kind = (at / "dm/uuid").read_text()
+            under = [p.name for p in (at / "slaves").iterdir()]
+        except OSError:
+            kind, under = "", []
+        if not kind.startswith("CRYPT-LUKS2-") or len(under) != 1:
+            raise LookupError("this folder isn't on an encrypted partition")
+        self.dev = f"/dev/{under[0]}"
+        self.usb = re.search(r"/usb\d", str((at / "slaves" / under[0]).resolve())) is not None
+
+
+def header_size(dev):
+    """Everything before the encrypted data: both copies of the description, and all key slots."""
+    with open(dev, "rb") as f:
+        first = f.read(4096)
+        if first[:6] != b"LUKS\xba\xbe" or first[6:8] != b"\0\2":
+            raise LookupError("no LUKS2 header")
+        length = struct.unpack(">Q", first[8:16])[0]
+        if not 4096 < length <= 4 * MIB:
+            raise LookupError("odd header")
+        about = json.loads(f.read(length - 4096).split(b"\0", 1)[0])
+    start = min(int(s["offset"]) for s in about["segments"].values())
+    if not MIB <= start <= 64 * MIB:
+        raise LookupError("odd data offset")
+    return start
+
+
+def scrub(dev, size):
+    """Writes over the header with random data and makes sure the drive really has it. True when it does."""
+    for _ in range(3):
+        noise = [secrets.token_bytes(MIB) for _ in range(-(-size // MIB))]
+        noise[-1] = noise[-1][:size - (len(noise) - 1) * MIB]
+        fd = os.open(dev, os.O_RDWR | os.O_CLOEXEC)
+        try:
+            for i, b in enumerate(noise):
+                if os.pwrite(fd, b, i * MIB) != len(b):
+                    raise OSError("short write")
+            os.fsync(fd)
+            os.posix_fadvise(fd, 0, size, os.POSIX_FADV_DONTNEED)   # read from the drive, not from memory
+            if all(os.pread(fd, len(b), i * MIB) == b for i, b in enumerate(noise)):
+                return True
+        finally:
+            os.close(fd)
+    return False
+
+
+def discard(dev):
+    """Asks the drive to forget the rest. The files are unreadable already, so it may fail.
+    The partition is in use, so this goes through a second, plain name for it."""
+    name = "bmcos-gone"
+    fd = os.open(dev, os.O_RDONLY)
+    size = struct.unpack("Q", fcntl.ioctl(fd, BLKGETSIZE64, bytes(8)))[0]
+    os.close(fd)
+    subprocess.run(["dmsetup", "create", name, "--table", f"0 {size // 512} linear {dev} 0"], check=True, timeout=20, capture_output=True)
+    fd = os.open(f"/dev/mapper/{name}", os.O_WRONLY)
+    for how in (BLKSECDISCARD, BLKDISCARD):
+        try:
+            fcntl.ioctl(fd, how, struct.pack("QQ", 0, size))
+            return True
+        except OSError:
+            pass
+    return False
+
+
+def power_off():
+    """Straight away and without programs, because the system's own files may be gone by now."""
+    ctypes.CDLL(None).reboot(0x4321FEDC)
+    with open("/proc/sysrq-trigger", "w") as f:
+        f.write("o")
+
+
+# ---- the work
+
+class Same(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_):
+        return None
+
+
+class Lost:
+    def __init__(self, home=HOME, run=RUN, api=API, version="", off=power_off, space=None):
+        self.home, self.run, self.api, self.version, self.off, self.space = home, run, api, version, off, space
+        self.libc = ctypes.CDLL(None)
+        self.now = threading.Event()
+        self.known = False
+        self.said = None             # the last thing BMC+ was told, so it isn't told twice
+        self.ask_ = urllib.request.build_opener(Same, urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+        home.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.chmod(home, 0o700)
+        me = load(home / "me.json")
+        if not (me.get("id") and me.get("key")):
+            me = {"id": str(uuid.uuid4()), "key": secrets.token_urlsafe(32)}
+            save(home / "me.json", me)
+        self.id, self.key = me["id"], me["key"]
+        self.order = load(home / "order.json") or {"state": "fine", "no": 0, "message": ""}
+        self.show()
+
+    def show(self):
+        save(self.run / "lost.json", {"locked": self.order["state"] != "fine", "erasing": self.order["state"] == "erase", "message": self.order["message"]}, 0o644)
+
+    # -- the desktop's questions
+
+    def answer(self, q):
+        if q.get("do") == "who":
+            return {"id": self.id, "print": hashlib.sha256(self.key.encode()).hexdigest(), "known": self.known, "kind": "usb" if self.space and self.space.usb else "laptop"}
+        if q.get("do") == "look":
+            self.now.set()
+            return {}
+        return {"problem": "?"}
+
+    # -- BMC+
+
+    def ask(self, done=None, timeout=20):
+        body = {"laptop": self.id, "key": self.key, "now_version": self.version}
+        if done:
+            body.update(done_no=self.order["no"], done=done)
+        r = urllib.request.Request(self.api + "/rest/v1/rpc/os_laptop_check", json.dumps(body).encode(), {"Content-Type": "application/json", "apikey": APP_KEY})
+        with self.ask_.open(r, timeout=timeout) as f:
+            return json.loads(f.read(65536))
+
+    def tell(self, done, tries=1):
+        for n in range(tries):
+            try:
+                return self.ask(done, 8)
+            except (OSError, ValueError):
+                if n + 1 < tries:
+                    time.sleep(1)
+        return None
+
+    @staticmethod
+    def sound(a, me):
+        """An order counts only when every part of it is what it should be."""
+        return (isinstance(a, dict) and a.get("known") is True and a.get("laptop") == me and a.get("state") in ("fine", "lock", "erase")
+                and type(a.get("no")) is int and a["no"] >= 0 and isinstance(a.get("message"), str))
+
+    def look(self):
+        """One question to BMC+, and doing what it answers. Returns the seconds until the next one."""
+        try:
+            a = self.ask(self.said)
+        except (OSError, ValueError):
+            return QUICK if self.order["state"] != "fine" else SLOW
+        if isinstance(a, dict) and a.get("known") is False:
+            self.known = False
+            return UNKNOWN            # a laptop that was locked stays locked
+        if not self.sound(a, self.id) or a["no"] < self.order["no"]:
+            return SLOW
+        self.known = True
+        if a["no"] > self.order["no"]:
+            self.said = None
+            self.order = {"state": a["state"], "no": a["no"], "message": a["message"][:200]}
+            save(self.home / "order.json", self.order)
+            self.show()
+        return self.obey()
+
+    def obey(self):
+        state = self.order["state"]
+        if state == "erase":
+            self.lock_screens()
+            self.erase()
+            return QUICK
+        if state == "lock":
+            self.lock_screens()
+            if self.said != "locked":
+                self.said = "locked"
+                self.now.set()        # tell BMC+ right away
+            return QUICK
+        self.said = None
+        return SLOW
+
+    def lock_screens(self):
+        subprocess.run(["loginctl", "lock-sessions"], timeout=10, capture_output=True, check=False)
+
+    def erase(self):
+        dev = self.space.dev
+        size = 0
+        try:
+            size = header_size(dev)
+        except (OSError, ValueError, KeyError, LookupError):
+            if not self.order.get("size"):
+                log("can't read the header, so nothing was erased")
+                self.said = "failed"
+                return
+        size = size or self.order["size"]
+        self.order["size"] = size
+        save(self.home / "order.json", self.order)   # carries on from here if the power goes, also without internet
+        self.tell("erasing")
+        self.libc.mlockall(3)                        # nothing this program needs may still be on the drive
+        subprocess.run(["cryptsetup", "erase", "--batch-mode", dev], timeout=60, capture_output=True, check=False)
+        try:
+            gone = scrub(dev, size)
+        except OSError as e:
+            log(f"scrub: {e.strerror}")
+            gone = False
+        if not gone:
+            self.said = "failed"
+            self.tell("failed", 3)
+            return
+        # Unreadable from here on, whatever happens next.
+        self.tell("erased", 5)
+        try:
+            discard(dev)
+        except Exception:
+            pass
+        self.off()
+
+    def watch(self):
+        """Looks on time, right after waking up, and when the desktop asks."""
+        if self.order["state"] == "erase":
+            self.obey()
+        while True:
+            self.now.clear()
+            wait = self.look()
+            asleep = time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()
+            until = time.monotonic() + wait
+            while time.monotonic() < until and not self.now.wait(5):
+                if time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic() - asleep > 5:
+                    time.sleep(3)                    # the Wi-Fi needs a moment
+                    break
+
+
+class Server(socketserver.ThreadingUnixStreamServer):
+    daemon_threads = True
+
+
+class Talk(socketserver.StreamRequestHandler):
+    timeout = 10
+
+    def handle(self):
+        _, uid, _ = struct.unpack("3i", self.request.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+        if uid not in (0, FOUNDER):
+            return
+        try:
+            q = json.loads(self.rfile.readline(4096))
+        except (ValueError, OSError):
+            return
+        self.wfile.write(json.dumps(self.server.lost.answer(q if isinstance(q, dict) else {})).encode() + b"\n")
+
+
+def ready():
+    if at := os.environ.get("NOTIFY_SOCKET"):
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.connect("\0" + at[1:] if at[0] == "@" else at)
+            s.send(b"READY=1")
+
+
+def main():
+    HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        space = Space(HOME)
+    except LookupError:
+        ready()       # running from memory: there is nothing here to lock or erase
+        return
+    v = re.search(r'VERSION_ID="?([\w.-]+)', pathlib.Path("/etc/os-release").read_text())
+    lost = Lost(version=v.group(1) if v else "", space=space)
+    path = RUN / "lost.sock"
+    path.unlink(missing_ok=True)
+    old = os.umask(0o077)
+    with Server(str(path), Talk) as s:
+        os.chown(path, FOUNDER, FOUNDER)
+        os.umask(old)
+        s.lost = lost
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        ready()       # only now may the desktop start, so it starts locked when it should
+        lost.watch()
+
+
+if __name__ == "__main__":
+    main()
