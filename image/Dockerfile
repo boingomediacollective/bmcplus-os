@@ -12,7 +12,7 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
 FROM tools AS build
 COPY branding /src/branding
 RUN python3 /src/branding/build.py /brand
-COPY tests/test_*.cpp tests/hub_words.js tests/phones-pretend.sh /src/tests/
+COPY tests/test_*.cpp tests/*_words.js tests/phones-pretend.sh /src/tests/
 COPY image/files/usr/lib/bmcplus/power /src/image/files/usr/lib/bmcplus/power
 COPY shell /src/shell
 RUN cmake -S /src/shell -B /b -G Ninja -DCMAKE_INSTALL_PREFIX=/usr && ninja -C /b && \
