@@ -36,6 +36,7 @@
 #include "rest.h"
 #include "screens.h"
 #include "session.h"
+#include "shared.h"
 #include "share.h"
 #include "spaces.h"
 #include "store.h"
@@ -113,6 +114,7 @@ int main(int argc, char **argv)
     std::optional<Drives> drives;
     std::optional<Hub> hub;
     std::optional<Windows> windows;
+    std::optional<Shared> shared;
     std::optional<Toolbox> toolbox;
     std::optional<Share> share;
     std::optional<Guard> guard;
@@ -149,6 +151,7 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Hub", &hub.emplace(&*session));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Windows", &windows.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Shared", &shared.emplace(&*session));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Toolbox", &toolbox.emplace(&programs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Share", &share.emplace(&programs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Guard", &guard.emplace());

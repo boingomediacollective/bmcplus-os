@@ -1,4 +1,5 @@
 #pragma once
+#include <QDir>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QObject>
@@ -28,7 +29,7 @@ class Browser : public QObject {
     Q_PROPERTY(bool canPaste READ canPaste NOTIFY clipChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY undoChanged)          // the last move or new name can be taken back
     Q_PROPERTY(bool hidden MEMBER m_hidden WRITE setHidden NOTIFY itemsChanged)
-    Q_PROPERTY(bool looking READ looking NOTIFY itemsChanged)         // still searching
+    Q_PROPERTY(bool looking READ looking NOTIFY itemsChanged)         // still searching, or waiting for the shared drive
     Q_PROPERTY(QStringList cut READ cut NOTIFY clipChanged)           // shown faded until they are pasted
 public:
     explicit Browser(QObject *parent = nullptr, const QString &home = {});
@@ -63,6 +64,7 @@ public:
     // Files dropped on a folder. Ours move, unless copy is asked for; anyone else's are copied.
     Q_INVOKABLE bool bring(const QList<QUrl> &files, const QString &to, bool copy, bool ours);
     Q_INVOKABLE void stop();
+    Q_INVOKABLE void touched(const QString &folder);             // changed on the shared drive; empty: anything
     Q_INVOKABLE void remove(const QStringList &paths);            // for good; the trash is in Files
 
     Q_INVOKABLE void undo();
@@ -88,7 +90,7 @@ Q_SIGNALS:
 
 private:
     struct Work;
-    void fill(QFileInfoList found);
+    QDir::Filters shown() const;
     void look();
     void show(const QString &path);
     bool carry(const QStringList &paths, const QString &to, bool move);

@@ -30,6 +30,19 @@ Parts {
         }
     }
 
+    Connections {
+        target: Shared
+        function show(path) { Shell.openWith("files", path.slice(0, path.lastIndexOf("/"))) }
+        function name(path) { return path.split("/").pop() }
+        function onClash(path, copy, by) {
+            const mine = by === Shared.person
+            Shell.notify("files", "Two versions of " + name(path), (mine ? "It changed on the shared drive while you had it open. " : by + " saved it at the same time. ") + "Both were kept: " + (mine ? "yours" : "theirs") + " is " + name(copy) + ".", [{ name: "Show", go: () => show(copy) }])
+        }
+        function onUnsaved(path) { Shell.notify("info", name(path) + " wasn’t saved", "The shared drive went away. Save it again, or save a copy on this laptop.") }
+        function onProblem(message) { Shell.notify("info", "Shared drive", message) }
+        function onBinned(why) { if (why) Shell.notify("info", "Shared drive", why); else Audio.play("trash") }
+    }
+
     // Work that a closed lid must not cut off.
     readonly property bool recording: Capture.recording || Capture.finishing
     onRecordingChanged: Care.hold("record", recording ? "Recording the screen" : "")

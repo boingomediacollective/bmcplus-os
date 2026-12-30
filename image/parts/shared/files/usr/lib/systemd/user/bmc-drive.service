@@ -1,0 +1,18 @@
+[Unit]
+Description=The shared drive at ~/Shared
+# Every failure is worth another try: without this there is no shared drive.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/bmc-drive
+Restart=on-failure
+RestartSec=3
+# Showing the folder needs fusermount3, which is setuid, so NoNewPrivileges can't be on here.
+ExecStopPost=-/usr/bin/fusermount3 -uzq %h/Shared
+Nice=5
+MemoryHigh=400M
+UMask=0077
+LimitCORE=0
+
+[Install]
+WantedBy=default.target

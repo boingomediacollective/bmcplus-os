@@ -28,6 +28,11 @@ ARG AI=1
 RUN mkdir /ai && if [ "$AI" = 1 ]; then sh /src/guard/fetch-model.sh /ai/model.txt && \
     echo "4252027863492ac138785c8c18576f43dad77d00faddc14e8c0072e8db419f99  /ai/model.txt" | sha256sum -c && cp /src/guard/MODEL-LICENSE /ai/; fi
 
+# The shared drive's side on the laptop. Exact versions of everything come from Cargo.lock.
+FROM rust:1.100-trixie AS drive
+COPY drive /src/drive
+RUN cd /src/drive && cargo build --release --locked -p bmc-drive && install -D target/release/bmc-drive /out/usr/bin/bmc-drive
+
 FROM ubuntu:26.04 AS packages
 ENV DEBIAN_FRONTEND=noninteractive
 RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\n' > /etc/apt/apt.conf.d/80retries
@@ -48,6 +53,7 @@ RUN if [ "$BRAVE" = 1 ]; then \
 FROM packages AS system
 COPY image/files/ /
 COPY --from=build /out/usr/ /usr/
+COPY --from=drive /out/usr/ /usr/
 COPY --from=build /brand/ /usr/share/bmcplus/
 COPY --from=guard /bmc-guard /usr/bin/
 COPY --from=guard /ai/ /usr/share/bmcplus/guard/

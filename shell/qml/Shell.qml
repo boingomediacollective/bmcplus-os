@@ -102,7 +102,7 @@ QtObject {
         { id: "disks", name: "Disks", group: 2, page: "DisksApp.qml", size: [760, 540, 600] },
         { id: "tasks", name: "Task Manager", group: 2, page: "TasksApp.qml", size: [860, 580, 640] },
         { id: "help", name: "Help", group: 2, page: "HelpApp.qml", size: [820, 580, 600] },
-        { id: "shared", name: "BMC Shared", group: 3, later: "The folder you both share, on the drive at home.", when: "Not set up yet" },
+        { id: "shared", name: "BMC Shared", group: 3 },
         { id: "trash", name: "Trash", group: 9 }]
     // Apps people add keep their own icon. One that already has a place, like Photoshop, takes it.
     readonly property var apps: ownApps.filter(a => a.group < 2)
@@ -157,6 +157,8 @@ QtObject {
     property Browser mover: Browser { onProblemChanged: if (problem) shell.notify("info", "Files", problem) }
     function land(files, to, ours) { mover.bring(files, to, Desk.ctrl(), ours) }
     function bin(paths) {
+        const far = paths.filter(p => Shared.has(p))   // the shared drive has its own trash
+        if (far.length) { Shared.bin(far); paths = paths.filter(p => !far.includes(p)); if (!paths.length) return }
         const done = paths.filter(p => Files.moveToTrash(p)).length
         if (done) Audio.play("trash")
         if (done < paths.length) notify("info", "Files", "Something couldn’t be moved to the trash.")
@@ -200,6 +202,7 @@ QtObject {
         if (!app(id)) return
         pane = ""
         if (id === "recorder") { capture("record"); return }
+        if (id === "shared") { openWith("files", Shared.at); return }
         if (Programs.has(id)) { if (!isOpen(id)) launch(id); Programs.show(id); return }
         if (id === "mail") { openWith(id, page ?? ""); return }     // a page is an address to write to
         if (page) id === "toolbox" ? toolboxPage = page : settingsPage = page
