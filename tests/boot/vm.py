@@ -3,8 +3,8 @@
 
   vm.py IMAGE OUT_DIR [--secure] [--size 1920x1080] [--memory 4096] [--serial] < commands
 
-The image sits on a pretend USB stick. The laptop also has a pretend built-in drive holding random data, whose
-checksum must be the same afterwards; the USB's must be too. The processor has no AVX, like the Gateway's.
+The image sits on a pretend 32 GB USB stick. The laptop also has a pretend built-in drive holding random data, whose
+checksum must be the same afterwards. So must the part of the stick that the USB maker wrote; what bmcOS saves goes after it. The processor has no AVX, like the Gateway's.
 Commands: wait S | shot NAME | click X Y [right] | move X Y | drag X Y X2 Y2 | type TEXT | key [meta-]NAME | hold NAME S | until-change S
 Coordinates are screen pixels.
 """
@@ -19,6 +19,8 @@ ap.add_argument("--inner", help="the built-in drive to use, kept as it is afterw
 ap.add_argument("--no-stick", action="store_true", help="start from the built-in drive, with nothing plugged in")
 ap.add_argument("--second", default="", help="another USB stick to plug in, such as a Windows one")
 ap.add_argument("--vars", help="the laptop's own memory of its start list, kept between starts")
+ap.add_argument("--stick", help="the stick to use, kept as it is afterwards; made from the image if it isn't there yet")
+ap.add_argument("--stick-size", type=int, default=32, help="in GB")
 ap.add_argument("--extra", default="", help="more words for the start line, for finding problems")
 a = ap.parse_args()
 W, H = map(int, a.size.split("x"))
@@ -26,11 +28,14 @@ out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
 FW = pathlib.Path("/usr/share/OVMF")
 
 
-def digest(p):
+def digest(p, start=0, end=None):
     h = hashlib.sha256()
     with open(p, "rb") as f:
-        while b := f.read(1 << 22):
+        f.seek(start)
+        left = (end or os.path.getsize(p)) - start
+        while left > 0 and (b := f.read(min(1 << 22, left))):
             h.update(b)
+            left -= len(b)
     return h.hexdigest()
 
 
@@ -49,7 +54,13 @@ if a.extra:
     subprocess.run(["mcopy", "-n", "-o", "-i", f"{copy}@@1M", "::boot/grub/grub.cfg", cfg], check=True)
     cfg.write_text(cfg.read_text().replace(" noresume", " noresume " + a.extra))
     subprocess.run(["mcopy", "-o", "-i", f"{copy}@@1M", cfg, "::boot/grub/grub.cfg"], check=True)
-before = {p: digest(p) for p in ([] if a.inner else [drive]) + [a.image] + ([a.second] if a.second else [])}
+stick = pathlib.Path(a.stick) if a.stick else out / "stick.img"
+if not a.no_stick and not (a.stick and stick.exists()):
+    subprocess.run(["cp", "--sparse=always", a.image, stick], check=True)
+    with open(stick, "r+b") as f:
+        f.truncate(a.stick_size * 1000 ** 3)
+whole = [(p, 0, None) for p in ([] if a.inner else [drive]) + ([a.second] if a.second else [])]
+before = {k: digest(*k) for k in whole + ([] if a.no_stick else [(stick, 1 << 20, os.path.getsize(a.image))])}
 
 vars_ = pathlib.Path(a.vars) if a.vars else out / "vars.fd"
 if not (a.vars and vars_.exists()):
@@ -61,7 +72,7 @@ cmd = ["qemu-system-x86_64", "-machine", "q35" + (",smm=on" if a.secure else "")
        "-accel", "kvm" if kvm else "tcg,thread=multi,tb-size=1024",
        "-cpu", "host,-avx,-avx2,-avx512f" if kvm else "Nehalem,+aes,+sha-ni,+rdrand,+movbe,+pclmulqdq",
        "-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={code}", "-drive", f"if=pflash,format=raw,unit=1,file={vars_}",
-       "-device", "qemu-xhci,id=x", *([] if a.no_stick else ["-drive", f"id=stick,if=none,format=raw,file={a.image}", "-device", "usb-storage,bus=x.0,drive=stick,bootindex=0,removable=on"]),
+       "-device", "qemu-xhci,id=x", *([] if a.no_stick else ["-drive", f"id=stick,if=none,format=raw,file={stick}", "-device", "usb-storage,bus=x.0,drive=stick,bootindex=0,removable=on"]),
        *(["-drive", f"id=second,if=none,format=raw,file={a.second}", "-device", "usb-storage,bus=x.0,drive=second,removable=on"] if a.second else []),
        "-drive", f"id=inner,if=none,format=raw,file={drive}", "-device", "nvme,drive=inner,serial=laptop,bootindex=1",
        "-device", "usb-tablet,bus=x.0", "-device", "usb-kbd,bus=x.0",
@@ -162,7 +173,7 @@ if vm.poll() is None:
     do("quit")
 vm.wait(20)
 ok = True
-for p, h in before.items():
-    same = digest(p) == h; ok &= same
-    print(("unchanged: " if same else "CHANGED: ") + str(p))
+for k, h in before.items():
+    same = digest(*k) == h; ok &= same
+    print(("unchanged: " if same else "CHANGED: ") + str(k[0]) + ("" if k[2] is None else ", the part the USB maker wrote"))
 sys.exit(0 if ok else 1)

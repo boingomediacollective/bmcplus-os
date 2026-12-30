@@ -260,6 +260,7 @@ Parts {
                 else if (r.job.problem) Shell.notify("info", "The update stopped", r.job.problem, [{ name: "Open Updates", go: () => Shell.open("settings", "updates") }])
             } else if (r.new && !r.new.failed && !r.staged && told !== r.new.version) {
                 told = r.new.version
+                if (Shell.readingNews) return
                 Shell.notify("restart", "bmcOS " + r.new.version + " is out", r.new.notes.split("\n").slice(0, 3).join("\n"), [{ name: "Download", go: () => Laptop.ask("news_get") }, { name: "What’s new", go: () => Shell.open("settings", "updates") }])
             }
         }

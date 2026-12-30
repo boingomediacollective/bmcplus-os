@@ -10,7 +10,8 @@ Column {
     readonly property bool working: !!job.running
     readonly property bool staged: !!info.staged
     readonly property string trouble: problem || info.trouble || job.problem || ""
-    Component.onCompleted: Laptop.ask("news")
+    Component.onCompleted: { Shell.readingNews = true; Laptop.ask("news") }
+    Component.onDestruction: Shell.readingNews = false
     function go(name) { problem = ""; Laptop.ask(name) }
     Connections {
         target: Laptop

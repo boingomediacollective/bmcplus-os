@@ -24,7 +24,7 @@ Item {
     readonly property string gb: disk ? Math.round(disk.size / 1e9) + " GB" : ""
 
     Component.onCompleted: Laptop.ask("look")
-    onStepChanged: { problem = ""; Qt.callLater(() => { const f = { password: pw1, last: word, repair: rpw, update: upw, savepass: spw1, forgot: fcode, code: proof }[step]; if (f) f.forceActiveFocus() }) }
+    onStepChanged: { problem = ""; Qt.callLater(() => { const f = { password: pw1, last: word, repair: rpw, update: upw, savepass: s.info.saved === "closed" ? sword : spw1, forgot: fcode, code: proof }[step]; if (f) f.forceActiveFocus() }) }
     function go(name, args) { problem = ""; busy = true; Laptop.ask(name, args ?? {}) }
     function back() { if (usb) { step = "save"; return } const i = order.indexOf(step); step = i > 0 ? order[i - 1] : recovery ? "home" : "hello" }
     function savePassword() {

@@ -9,6 +9,7 @@ QtObject {
     // Setup: intro, check, signin, user, pin, look, dock, ready. Then desk. The lock screen is a program of its own.
     // "laptop" is the installer or the recovery screen; from there nothing else can be reached.
     property string stage: Laptop.mode === "install" || Laptop.mode === "recovery" || Laptop.mode === "stick" && !Laptop.kept && !Laptop.fresh ? "laptop" : Account.ready ? "desk" : "intro"
+    property bool readingNews: false      // the Updates page is open, so it needs no pop-up
     property bool saveAsked: false        // the "save on this USB" step was opened from Settings
     readonly property bool inside: stage === "desk"
     property string pane: ""          // menu, power, find, widgets, notes, wifi or nothing
