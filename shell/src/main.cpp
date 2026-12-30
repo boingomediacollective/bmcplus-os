@@ -34,6 +34,7 @@
 #include "spaces.h"
 #include "store.h"
 #include "system.h"
+#include "windows.h"
 #include "toolbox.h"
 #include "tuner.h"
 #include <QFontDatabase>
@@ -100,6 +101,7 @@ int main(int argc, char **argv)
     std::optional<Network> network;
     std::optional<Drives> drives;
     std::optional<Hub> hub;
+    std::optional<Windows> windows;
     std::optional<Toolbox> toolbox;
     std::optional<Share> share;
     std::optional<Guard> guard;
@@ -131,6 +133,7 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Net", &network.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Hub", &hub.emplace(&*session));
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Windows", &windows.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Toolbox", &toolbox.emplace(&programs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Share", &share.emplace(&programs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Guard", &guard.emplace());

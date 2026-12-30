@@ -388,6 +388,32 @@ Parts {
             if (Pref.newScreen === "ask") Shell.pane = "screen"; else Shell.useScreen(Pref.newScreen)
         }
     }
+    // Windows programs: one question before a new file runs, then news about it.
+    Connections {
+        target: Windows
+        function onAsk(path, name) { trust.path = path; trust.name = name }
+        function onStarted(name) { Shell.notify("grid", name, "Opening. The first time can take up to a minute.") }
+        function onInstalled(ids, names) { Shell.notify("grid", names.length === 1 ? names[0] + " is installed" : names.length + " programs are installed", names.length === 1 ? "Find it with Search, or in the BMC+ Toolbox." : names.join(", ")) }
+        function onFailed(name, why) { Shell.notify("info", name, why) }
+    }
+    Window {
+        id: trust
+        property string path
+        property string name
+        visible: path !== "" && Shell.inside; color: "transparent"; title: "Open a Windows program?"
+        width: Screen.width; height: Screen.height
+        LayerShell.Window.scope: "dock"
+        LayerShell.Window.layer: LayerShell.Window.LayerOverlay
+        LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
+        LayerShell.Window.exclusionZone: -1
+        LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityExclusive
+        Ask {
+            shown: trust.visible; title: "Open " + trust.name + "?"; yes: "Open"
+            body: "Only open Windows programs from people or companies you trust. It can change files in your Desktop, Documents, Downloads, Music, Pictures and Videos, but not the rest of bmcOS. Not every Windows program works here."
+                + (trust.visible && Sys.fromUsb ? "\n\n" + (Toolbox.place === "memory" ? "This USB stick can’t save, so anything you install is gone when you turn the laptop off. " : "") + "There is room for about " + Windows.room() + "." : "")
+            onAnswered: ok => { const p = trust.path; trust.path = ""; if (ok) Windows.trust(p) }
+        }
+    }
     Snipping {}
     Connections {
         target: Net

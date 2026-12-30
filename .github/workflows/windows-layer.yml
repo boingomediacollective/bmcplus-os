@@ -1,0 +1,35 @@
+name: Windows layer
+# Builds Wine and everything Windows programs need, checks it with real programs, and keeps it as a release file
+# that the bmcOS image picks up. Only runs when something it is made from changes.
+on:
+  push:
+    paths: ["windows/**", "image/parts/windows/**", "tests/windows/**", ".github/workflows/windows-layer.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: windows-layer-${{ github.ref }}
+jobs:
+  layer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build it, unless this exact one exists
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          for f in "wine-$(windows/id wine).tar.gz" "windows-layer-$(windows/id).tar.zst"; do
+            gh release download windows-layer --pattern "$f" --dir windows/out || true
+          done
+          [ -e "windows/out/windows-layer-$(windows/id).tar.zst" ] || windows/build.sh windows/out
+      - name: Keep it
+        run: |
+          gh release view windows-layer >/dev/null 2>&1 || gh release create windows-layer --draft --title "Windows layer" --notes "What bmcOS uses to open Windows programs. Not a version of bmcOS."
+          gh release upload windows-layer windows/out/* --clobber
+      - name: Open real Windows programs with it
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0   # GitHub's Ubuntu stops bubblewrap inside docker
+          tests/windows/run.sh "windows/out/windows-layer-$(windows/id).tar.zst" shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-pictures, path: shots }

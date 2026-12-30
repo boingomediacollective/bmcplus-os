@@ -1,0 +1,31 @@
+# name | what it is | file | where from | how to install without questions (- for a program that needs no install) | what to open, inside its C: drive | its window's title or class
+Notepad++|text editor, C++|npp.8.8.5.Installer.x64.exe|https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.8.5/npp.8.8.5.Installer.x64.exe|/S|Program Files/Notepad++/notepad++.exe|Notepad\+\+
+7-Zip|ZIP tool, MSI installer|7z2501-x64.msi|https://github.com/ip7z/7zip/releases/download/25.01/7z2501-x64.msi|/qn|Program Files/7-Zip/7zFM.exe|7zFM
+WinSCP|file transfer, 32-bit|WinSCP-6.3.6-Setup.exe|https://sourceforge.net/projects/winscp/files/WinSCP/6.3.6/WinSCP-6.3.6-Setup.exe/download|/VERYSILENT /ALLUSERS /NORESTART|Program Files (x86)/WinSCP/WinSCP.exe|WinSCP
+KeePassXC|passwords, Qt|KeePassXC-2.7.10-Win64.msi|https://github.com/keepassxreboot/keepassxc/releases/download/2.7.10/KeePassXC-2.7.10-Win64.msi|/qn|Program Files/KeePassXC/KeePassXC.exe|KeePassXC
+ShareX|screenshots, .NET|ShareX-17.0.0-setup.exe|https://github.com/ShareX/ShareX/releases/download/v17.0.0/ShareX-17.0.0-setup.exe|/VERYSILENT /NORUN|Program Files/ShareX/ShareX.exe|ShareX
+Greenshot|screenshots, .NET|Greenshot-INSTALLER-1.2.10.6-RELEASE.exe|https://github.com/greenshot/greenshot/releases/download/Greenshot-RELEASE-1.2.10.6/Greenshot-INSTALLER-1.2.10.6-RELEASE.exe|/VERYSILENT|Program Files/Greenshot/Greenshot.exe|Greenshot|explorer.exe
+Audacity|sound editor|audacity-win-3.7.1-64bit.exe|https://github.com/audacity/audacity/releases/download/Audacity-3.7.1/audacity-win-3.7.1-64bit.exe|/VERYSILENT|Program Files/Audacity/Audacity.exe|Audacity
+Shotcut|video editor, Qt and graphics card|shotcut-win64-250125.exe|https://github.com/mltframework/shotcut/releases/download/v25.01.25/shotcut-win64-250125.exe|/VERYSILENT /ALLUSERS|Program Files/Shotcut/shotcut.exe|Shotcut
+OBS Studio|recording and live, Direct3D 11|OBS-Studio-31.0.3-Windows-Installer.exe|https://github.com/obsproject/obs-studio/releases/download/31.0.3/OBS-Studio-31.0.3-Windows-Installer.exe|/S|Program Files/obs-studio/bin/64bit/obs64.exe|OBS
+MPC-HC|video player|MPC-HC.2.4.1.x64.exe|https://github.com/clsid2/mpc-hc/releases/download/2.4.1/MPC-HC.2.4.1.x64.exe|/VERYSILENT|Program Files/MPC-HC/mpc-hc64.exe|Media Player Classic|mpc-hc
+draw.io|diagrams, Electron|draw.io-26.0.9-windows-installer.exe|https://github.com/jgraph/drawio-desktop/releases/download/v26.0.9/draw.io-26.0.9-windows-installer.exe|/S /allusers|Program Files/draw.io/draw.io.exe|draw.io
+Bitwarden|passwords, Electron|Bitwarden-Portable-2025.2.0.exe|https://github.com/bitwarden/clients/releases/download/desktop-v2025.2.0/Bitwarden-Portable-2025.2.0.exe|-|*|Bitwarden
+LocalSend|file sharing, Flutter|LocalSend-1.17.0-windows-x86-64.exe|https://github.com/localsend/localsend/releases/download/v1.17.0/LocalSend-1.17.0-windows-x86-64.exe|/VERYSILENT /ALLUSERS|Program Files/LocalSend/localsend_app.exe|LocalSend
+qBittorrent|downloads, Qt|qbittorrent_5.0.4_x64_setup.exe|https://sourceforge.net/projects/qbittorrent/files/qbittorrent-win32/qbittorrent-5.0.4/qbittorrent_5.0.4_x64_setup.exe/download|/S|Program Files/qBittorrent/qbittorrent.exe|qBittorrent|Legal
+PeaZip|ZIP tool|peazip-10.2.0.WIN64.exe|https://github.com/peazip/PeaZip/releases/download/10.2.0/peazip-10.2.0.WIN64.exe|/VERYSILENT|Program Files/PeaZip/peazip.exe|PeaZip
+Git|developer tools|Git-2.48.1-64-bit.exe|https://github.com/git-for-windows/git/releases/download/v2.48.1.windows.1/Git-2.48.1-64-bit.exe|/VERYSILENT|Program Files/Git/cmd/git-gui.exe|Git Gui
+AutoHotkey|automation|AutoHotkey_2.0.19_setup.exe|https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.19/AutoHotkey_2.0.19_setup.exe|/silent|Program Files/AutoHotkey/UX/AutoHotkeyUX.exe|AutoHotkey
+Rufus|USB stick maker, talks to drives|rufus-4.6.exe|https://github.com/pbatard/rufus/releases/download/v4.6/rufus-4.6.exe|-|*|Rufus
+HandBrake|video converter, needs .NET 8 from Microsoft|HandBrake-1.9.2-x86_64-Win_GUI.exe|https://github.com/HandBrake/HandBrake/releases/download/1.9.2/HandBrake-1.9.2-x86_64-Win_GUI.exe|/S|Program Files/HandBrake/HandBrake.exe|HandBrake
++HandBrake with .NET 8|the same, after installing Microsoft's .NET 8|windowsdesktop-runtime-8-win-x64.exe|https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe|/install /quiet /norestart|Program Files/HandBrake/HandBrake.exe|HandBrake$
+VLC|video player|vlc-3.0.21-win64.exe|https://get.videolan.org/vlc/3.0.21/win64/vlc-3.0.21-win64.exe|/S|Program Files/VideoLAN/VLC/vlc.exe|VLC
+GIMP|photo editor, GTK|gimp-2.10.38-setup-1.exe|https://download.gimp.org/gimp/v2.10/windows/gimp-2.10.38-setup-1.exe|/VERYSILENT /ALLUSERS|Program Files/GIMP 2/bin/gimp-2.10.exe|GNU Image|GIMP
+Krita|painting, Qt and graphics card|krita-x64-5.2.9-setup.exe|https://download.kde.org/stable/krita/5.2.9/krita-x64-5.2.9-setup.exe|/S|Program Files/Krita (x64)/bin/krita.exe|Krita
+Inkscape|drawing, GTK 3|inkscape-1.4.msi|https://media.inkscape.org/dl/resources/file/inkscape-1.4_2024-10-11_86a8ad7-x64.msi|/qn|Program Files/Inkscape/bin/inkscape.exe|Inkscape
+Blender|3D, OpenGL|blender-4.2.3-windows-x64.msi|https://download.blender.org/release/Blender4.2/blender-4.2.3-windows-x64.msi|/qn ALLUSERS=1|Program Files/Blender Foundation/Blender 4.2/blender.exe|Blender
+LibreOffice|documents|LibreOffice_25.2.1_Win_x86-64.msi|https://downloadarchive.documentfoundation.org/libreoffice/old/25.2.1.2/win/x86_64/LibreOffice_25.2.1.2_Win_x86-64.msi|/qn|Program Files/LibreOffice/program/swriter.exe|LibreOffice
+REAPER|music and sound editor|reaper728_x64-install.exe|https://www.reaper.fm/files/7.x/reaper728_x64-install.exe|/S|Program Files/REAPER (x64)/reaper.exe|REAPER
+Visual C++ runtime|what many installers bring along|vc_redist.x64.exe|https://aka.ms/vs/17/release/vc_redist.x64.exe|/quiet /norestart|-|-
+Steam|games store|SteamSetup.exe|https://cdn.fastly.steamstatic.com/client/installer/SteamSetup.exe|/S|Program Files (x86)/Steam/steam.exe|Steam
+Discord|chat, updates itself|DiscordSetup.exe|https://discord.com/api/downloads/distributions/app/installers/latest?channel=stable&platform=win&arch=x64|-|*|Discord

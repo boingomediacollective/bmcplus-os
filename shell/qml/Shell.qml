@@ -87,7 +87,7 @@ QtObject {
         { id: "settings", name: "Settings", group: 0 },
         { id: "brave", name: "Brave", group: 1, later: "Your web browser isn’t in this copy of bmcOS.", when: "Get it from the Toolbox" },
         { id: "obs", name: "OBS Studio", group: 1, later: "Records and goes live, linked to BMC Hub.", when: "Get it from the Toolbox" },
-        { id: "photoshop", name: "Photoshop", group: 1, later: "Install it with your own Photoshop 2023 installer from Adobe.", when: "Open the installer in Files" },
+        { id: "photoshop", name: "Photoshop", group: 1, later: "Open your Photoshop 2023 installer from Files. It hasn’t been tested on bmcOS yet, and a laptop with 4 GB of memory may be too small for it.", when: "Not installed" },
         { id: "res", name: "DaVinci Resolve", group: 1, hint: "Stronger laptops", later: "Resolve asks for 32 GB of memory and a separate graphics chip.", when: "Comes with a stronger laptop" },
         { id: "text", name: "Text Editor", group: 2 }, { id: "photos", name: "Photos", group: 2 }, { id: "player", name: "Player", group: 2 },
         { id: "calc", name: "Calculator", group: 2 }, { id: "recorder", name: "Recorder", group: 2 }, { id: "terminal", name: "Terminal", group: 2, later: "The command line.", when: "Get it from the Toolbox" },
@@ -226,7 +226,8 @@ QtObject {
         else if (kind === "video" || kind === "sound") openWith("player", path)
         else if (kind === "text") openWith("text", path)
         else if (kind === "pdf" && Programs.has("brave")) Programs.start("brave", [Desk.fileUrl(path)])
-        else notify("info", path.split("/").pop(), kind === "program" ? "This copy of bmcOS can’t open Windows programs." : "No app here opens this kind of file yet.")
+        else if (kind === "program") Windows.run(path)
+        else notify("info", path.split("/").pop(), "No app here opens this kind of file yet.")
     }
     property Browser unzipper: Browser {
         onProblemChanged: if (problem) shell.notify("info", "ZIP", problem)
