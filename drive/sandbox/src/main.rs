@@ -22,6 +22,33 @@ mod peek {
         time::Duration,
     };
 
+    fn name(at: &str) -> std::io::Result<()> {
+        use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+        use windows::Win32::{Foundation::HANDLE, Storage::FileSystem::*};
+        let f = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
+            .open(at)?;
+        let mut said = vec![];
+        for how in [0, 8, 1, 2, 4] {
+            let mut b = [0u16; 500];
+            // SAFETY: the handle is open and the buffer as long as its slice says.
+            let n = unsafe {
+                GetFinalPathNameByHandleW(
+                    HANDLE(f.as_raw_handle()),
+                    &mut b,
+                    GETFINALPATHNAMEBYHANDLE_FLAGS(how),
+                )
+            } as usize;
+            said.push(if n == 0 {
+                format!("{how}: {}", std::io::Error::last_os_error())
+            } else {
+                format!("{how}: {}", String::from_utf16_lossy(&b[..n]))
+            });
+        }
+        Err(std::io::Error::other(said.join("; ")))
+    }
+
     /// Lines of "what path"; answers "what path yes|no".
     pub fn peek() -> Result<()> {
         for l in std::io::stdin().lines() {
@@ -46,6 +73,8 @@ mod peek {
                 "web" => reqwest::blocking::get(at)
                     .map(|_| ())
                     .map_err(|e| std::io::Error::other(format!("{e:?}"))),
+                // Windows' own name for something open, which cap-std asks for.
+                "name" => name(at),
                 "udp" => UdpSocket::bind("0.0.0.0:0")
                     .and_then(|s| s.send_to(b"x", at))
                     .map(|_| ()),

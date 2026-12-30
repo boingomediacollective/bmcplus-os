@@ -5,9 +5,9 @@ import "catalog.js" as Catalog
 Item {
     id: box
     property string page: Shell.toolboxPage
-    readonly property var pages: [["get", "Get apps", "down"], ["yours", "Your apps", "grid"], ["power", "Power", "sliders"], ["motion", "Motion", "motion"]]
+    readonly property var pages: [["get", "Get apps", "down"], ["yours", "Your apps", "grid"], ["power", "Power", "sliders"], ["motion", "Motion", "motion"]].concat(Shell.gaming ? [["games", "Gaming", "game"]] : [])
     property var asking: null
-    readonly property bool keeps: Toolbox.place === "disk"
+    readonly property bool keeps: Toolbox.place === "disk" || Toolbox.place === "kept"
 
     function go(p) { Shell.toolboxPage = p; view.contentY = 0 }
     function app(id) { return Catalog.all.find(a => a.id === id) ?? Toolbox.found.find(a => a.id === id) ?? Programs.installed.find(a => a.flatpak === id) }
@@ -63,7 +63,7 @@ Item {
             x: 28; y: 22; width: parent.width - 56
             Loader {
                 width: parent.width
-                source: ({ get: "ToolboxGet.qml", yours: "ToolboxYours.qml", power: "ToolboxPower.qml", motion: "ToolboxMotion.qml" })[box.page] ?? ""
+                source: ({ get: "ToolboxGet.qml", yours: "ToolboxYours.qml", power: "ToolboxPower.qml", motion: "ToolboxMotion.qml", games: "ToolboxGames.qml" })[box.page] ?? ""
                 onLoaded: item.box = box
             }
         }

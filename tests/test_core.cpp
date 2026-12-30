@@ -220,7 +220,7 @@ private Q_SLOTS:
         QFile::remove(home + u"/two.txt"_s);
 
         b.search(u"B.MOV"_s);
-        QCOMPARE(b.items().size(), 2);
+        QTRY_COMPARE(b.items().size(), 2);
         QVERIFY(!b.rename(home + u"/note.txt"_s, u"../x"_s).isEmpty());
         QVERIFY(b.rename(home + u"/note.txt"_s, u"plan.txt"_s).isEmpty());
 
@@ -258,5 +258,5 @@ private Q_SLOTS:
         QVERIFY(seen > 15);
     }
 };
-QTEST_GUILESS_MAIN(TestCore)
+QTEST_MAIN(TestCore)
 #include "test_core.moc"
