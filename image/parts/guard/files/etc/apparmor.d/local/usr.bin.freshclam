@@ -1,0 +1,5 @@
+# Ubuntu only lets freshclam into ClamAV's own folders. bmcplus-guard-list.service keeps the list in these.
+/var/lib/bmcplus/guard-list/ r,
+/var/lib/bmcplus/guard-list/** rwk,
+/var/lib/bmcplus/space/guard-list/ r,
+/var/lib/bmcplus/space/guard-list/** rwk,

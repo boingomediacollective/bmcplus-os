@@ -15,6 +15,7 @@
 #include "glyphs.h"
 #include "hub.h"
 #include "laptop.h"
+#include "guard.h"
 #include "links.h"
 #include "lost.h"
 #include "machine.h"
@@ -101,6 +102,7 @@ int main(int argc, char **argv)
     std::optional<Hub> hub;
     std::optional<Toolbox> toolbox;
     std::optional<Share> share;
+    std::optional<Guard> guard;
     std::optional<Care> care;
     // What Settings changes. Pref holds the choices; these carry them out.
     std::optional<Tuner> tuner;
@@ -131,6 +133,7 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Hub", &hub.emplace(&*session));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Toolbox", &toolbox.emplace(&programs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Share", &share.emplace(&programs));
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Guard", &guard.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Care", &care.emplace(&programs, &*share, &system));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Tune", &tuner.emplace(&prefs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Rest", &rest.emplace(&prefs, &system));

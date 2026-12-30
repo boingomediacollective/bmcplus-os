@@ -1,12 +1,12 @@
 #!/bin/bash
 # Makes the bmcOS USB image.   build.sh OUT_DIR [VERSION]     needs root, docker, mtools, dosfstools, squashfs-tools
-# BRAVE=0 leaves Brave out. LEVEL=3 makes a quick, larger image for testing.
+# BRAVE=0 leaves Brave out. LEVEL=3 makes a quick, larger image for testing. AI=0 leaves the defender's learned model out.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=$(realpath -m "$1"); VERSION=${2:-0.1.0}; LEVEL=${LEVEL:-17}
 WORK=$(mktemp -d "${TMPDIR:-/var/tmp}/bmc-image.XXXX"); trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$OUT"
-docker build --progress=plain -f image/Dockerfile --build-arg BMC_VERSION="$VERSION" --build-arg BRAVE="${BRAVE:-1}" --target system -t bmc-system . >/dev/null
+docker build --progress=plain -f image/Dockerfile --build-arg BMC_VERSION="$VERSION" --build-arg BRAVE="${BRAVE:-1}" --build-arg AI="${AI:-1}" --target system -t bmc-system . >/dev/null
 C=$(docker create bmc-system true)
 docker cp -q "$C:/start" "$WORK/start"
 docker cp -q "$C:/usr/share/bmcplus/grub" "$WORK/grub"

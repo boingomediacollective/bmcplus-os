@@ -18,6 +18,16 @@ COPY shell /src/shell
 RUN cmake -S /src/shell -B /b -G Ninja -DCMAKE_INSTALL_PREFIX=/usr && ninja -C /b && \
     QT_QPA_PLATFORM=offscreen ctest --test-dir /b --output-on-failure && DESTDIR=/out ninja -C /b install
 
+# The firewall and defender. Its learned model comes from EMBER2024 (Apache-2.0) and is checked against this fingerprint.
+FROM tools AS guard
+RUN apt-get install -y -qq --no-install-recommends cargo ca-certificates curl >/dev/null
+COPY guard /src/guard
+RUN cd /src/guard && cargo test --release --locked && cargo build --release --locked && cp target/release/bmc-guard /bmc-guard
+# AI=0 leaves the model out, for test images made where its site can't be reached. Settings then says so.
+ARG AI=1
+RUN mkdir /ai && if [ "$AI" = 1 ]; then sh /src/guard/fetch-model.sh /ai/model.txt && \
+    echo "4252027863492ac138785c8c18576f43dad77d00faddc14e8c0072e8db419f99  /ai/model.txt" | sha256sum -c && cp /src/guard/MODEL-LICENSE /ai/; fi
+
 FROM ubuntu:26.04 AS packages
 ENV DEBIAN_FRONTEND=noninteractive
 RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\n' > /etc/apt/apt.conf.d/80retries
@@ -39,6 +49,8 @@ FROM packages AS system
 COPY image/files/ /
 COPY --from=build /out/usr/ /usr/
 COPY --from=build /brand/ /usr/share/bmcplus/
+COPY --from=guard /bmc-guard /usr/bin/
+COPY --from=guard /ai/ /usr/share/bmcplus/guard/
 ARG BMC_VERSION=0.1.1
 COPY image/setup.sh /tmp/
 # Each folder in image/parts is one piece: packages.txt, files/ and setup.sh, all optional.
