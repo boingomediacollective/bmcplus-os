@@ -1,6 +1,6 @@
 film start 60 1
 shot intro
-click 1085 988
+click 1049 953
 wait 6
 shot desktop
 key meta

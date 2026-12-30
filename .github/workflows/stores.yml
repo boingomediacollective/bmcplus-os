@@ -24,4 +24,4 @@ jobs:
         if: always()
         run: |
           docker build --target build -t bmc-build -f image/Dockerfile .
-          docker run --rm -e BMC_LIVE=1 -e QT_QPA_PLATFORM=offscreen bmc-build /b/test-live
+          docker run --rm -e BMC_LIVE=1 -e QT_QPA_PLATFORM=offscreen bmc-build sh -c "apt-get install -y -qq --no-install-recommends ca-certificates >/dev/null; exec /b/test-live"
