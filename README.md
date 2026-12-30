@@ -42,8 +42,8 @@ You need a Mac, one USB stick that can be erased, and a laptop to start from it.
 1. Download `BMC-USB-Maker-0.1.0.dmg` from [the USB maker release](https://github.com/boingomediacollective/bmcplus-os/releases/tag/usb-maker-preview). You have to be signed in to GitHub. bmcOS is already inside.
 2. Open the app. macOS blocks it the first time, because it has no Apple developer signature. Go to System Settings, Privacy & Security, and click **Open Anyway**.
 3. Pick your stick and let the app write it. **Everything on that stick is erased.** The app reads it back at the end to check it.
-4. In Windows on the laptop, plug in the stick and the charger. Open the Start menu, click the power button, then hold **Shift** and click **Restart**.
-5. Choose **Use a device**, then pick the USB stick. (F7 doesn't work on Malakai's Gateway.)
+4. In Windows on the laptop, plug in the stick and the charger. Open **Settings, Update & Security, Recovery**, and under Advanced startup click **Restart now**.
+5. Choose **Use a device**, then pick the USB stick. Malakai started bmcOS on the Gateway this way on December 30, 2026. (F7 doesn't work there.)
 6. Choose **Look around without signing in**, or set the laptop up. In the look-around mode the PIN is `1234`.
 
 To get back to Windows, shut down, pull the stick out and turn the laptop on.
