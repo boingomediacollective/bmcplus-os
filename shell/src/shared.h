@@ -19,6 +19,10 @@ class Shared : public QObject {
     Q_PROPERTY(QString at READ at CONSTANT)
     Q_PROPERTY(bool linking MEMBER m_linking NOTIFY changed)
     Q_PROPERTY(QVariantMap kept MEMBER m_kept NOTIFY keptChanged)      // path: "" when it's here, or what it is doing
+    Q_PROPERTY(QStringList mine MEMBER m_mine NOTIFY keptChanged)      // kept because this laptop's owner said so
+    Q_PROPERTY(QStringList both MEMBER m_both NOTIFY keptChanged)      // backed up on both laptops
+    Q_PROPERTY(QString lost MEMBER m_lost NOTIFY changed)              // how much is still here of a drive that was replaced
+    Q_PROPERTY(bool restoring MEMBER m_restoring NOTIFY changed)
     Q_PROPERTY(QVariantList trash MEMBER m_trash NOTIFY trashChanged)
 public:
     explicit Shared(Session *session, QObject *parent = nullptr, const QString &socket = {});
@@ -40,6 +44,8 @@ public:
     Q_INVOKABLE void loadTrash();
     Q_INVOKABLE void putBack(const QString &id);
     Q_INVOKABLE void keep(const QString &path, bool on);
+    Q_INVOKABLE void backUp(const QString &path, bool on);             // on both laptops
+    Q_INVOKABLE void restore(bool on);                                 // put the lost drive's things on the new one, or let them go
 
 Q_SIGNALS:
     void changed();
@@ -66,7 +72,9 @@ private:
     QTimer m_again;
     QString m_socket, m_state = QStringLiteral("missing"), m_drive, m_person, m_room;
     QStringList m_others;
-    bool m_linking = false;
+    bool m_linking = false, m_restoring = false;
+    QString m_lost;
+    QStringList m_mine, m_both;
     QVariantMap m_kept;
     QVariantList m_trash;
     QHash<int, Then> m_waiting;

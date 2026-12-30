@@ -55,10 +55,14 @@ private Q_SLOTS:
         QTRY_COMPARE(linked.size(), 1);
         QVERIFY(linked[0][0].toString().contains(u"code"_s));
 
-        say(R"({"say":"status","state":"on","drive":"Home drive","person":"Malakai","total":1000,"free":500,"people":["Malakai","Sam"],"kept":[{"path":"Film","total":10,"done":5,"state":"copying"}]})");
+        say(R"({"say":"status","state":"on","drive":"Home drive","person":"Malakai","total":1000,"free":500,"people":["Malakai","Sam"],"kept":[{"path":"Film","total":10,"done":5,"state":"copying","mine":true},{"path":"Cut","total":9,"done":9,"state":"","both":true,"big":2}],"lost":2048})");
         QTRY_VERIFY(s.on());
         QCOMPARE(s.others(), QStringList{u"Sam"_s});
         QCOMPARE(s.property("kept").toMap().value(s.at() + u"/Film"_s), u"Copying 50%"_s);
+        QCOMPARE(s.property("mine").toStringList(), QStringList{s.at() + u"/Film"_s});
+        QCOMPARE(s.property("both").toStringList(), QStringList{s.at() + u"/Cut"_s});
+        QVERIFY(s.property("kept").toMap().value(s.at() + u"/Cut"_s).toString().contains(u"2 files"_s));
+        QVERIFY(!s.property("lost").toString().isEmpty());
 
         QSignalSpy moved(&s, &Shared::folderChanged), clash(&s, &Shared::clash), binned(&s, &Shared::binned);
         say(R"({"say":"changed","folder":"Film"})");
@@ -74,6 +78,12 @@ private Q_SLOTS:
         answer(q, R"("ok":true)");
         QTRY_COMPARE(binned.size(), 1);
         QVERIFY(!binned[0][0].toString().isEmpty());
+
+        s.backUp(s.at() + u"/Film"_s, true);
+        q = next();
+        QCOMPARE(q[u"do"], u"both"_s);
+        QVERIFY(q[u"on"].toBool());
+        answer(q, R"("ok":true)");
 
         line->disconnectFromServer();
         QTRY_COMPARE(s.state(), u"missing"_s);

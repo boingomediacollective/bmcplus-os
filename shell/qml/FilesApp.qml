@@ -221,7 +221,7 @@ FocusScope {
             readonly property var how: a.shared ? Shared.kept[path] : undefined
             visible: how !== undefined; width: 18; height: 18; radius: 9; color: Theme.solid; border.color: Theme.fill2
             Glyph { name: parent.how === "" ? "check" : "down"; size: 11; anchors.centerIn: parent }
-            Accessible.role: Accessible.StaticText; Accessible.name: how === "" ? "Kept on this laptop" : how ?? ""
+            Accessible.role: Accessible.StaticText; Accessible.name: how || (Shared.both.includes(path) ? "Backed up on both laptops" : "Kept on this laptop")
         }
         component Touch: Item {
             property var item
@@ -275,7 +275,7 @@ FocusScope {
 
         Glass {
             id: menu
-            visible: false; tint: Theme.solid; width: 200; height: mc.implicitHeight + 12; radius: 11; z: 20
+            visible: false; tint: Theme.solid; width: a.shared ? 236 : 200; height: mc.implicitHeight + 12; radius: 11; z: 20
             function show(x_, y_) { visible = true; x = Math.min(x_, main.width - width - 6); y = Math.max(4, Math.min(y_, main.height - height - 6)) }
             readonly property bool any: a.picked.length > 0
             Column {
@@ -289,7 +289,22 @@ FocusScope {
                 Do { visible: b.canPaste; label: "Paste"; side: "Ctrl V"; onClicked: b.paste() }
                 Do { visible: a.picked.length === 1; label: "Rename"; side: "F2"; onClicked: a.rename() }
                 Do { visible: menu.any; label: a.away ? "Delete" : a.shared ? "Move to shared trash" : "Move to Trash"; side: "Del"; onClicked: a.drop(a.picked) }
-                Do { visible: a.shared && a.picked.length === 1; label: Shared.kept[a.picked[0]] === undefined ? "Keep on this laptop" : "Stop keeping here"; onClicked: Shared.keep(a.picked[0], Shared.kept[a.picked[0]] === undefined) }
+                Do { visible: a.shared && a.picked.length === 1; label: Shared.mine.includes(a.picked[0]) ? "Stop keeping here" : "Keep on this laptop"; onClicked: Shared.keep(a.picked[0], !Shared.mine.includes(a.picked[0])) }
+                Do { visible: a.shared && Shared.on && a.picked.length === 1; label: Shared.both.includes(a.picked[0]) ? "Stop backing up" : "Back up on both laptops"; onClicked: Shared.backUp(a.picked[0], !Shared.both.includes(a.picked[0])) }
+            }
+        }
+    }
+    Glass {   // the home PC has a different drive now, and this laptop still holds copies from the old one
+        visible: a.shared && Shared.on && Shared.lost !== "" && !a.sharedTrash
+        x: main.x + 14; width: main.width - 28; y: main.y + main.height - height - 12; height: lost.implicitHeight + 28; radius: 12; tint: Theme.solid; z: 10
+        Column {
+            id: lost
+            x: 16; y: 14; width: parent.width - 32; spacing: 10
+            T { width: parent.width; wrapMode: Text.WordWrap; font.weight: Font.Medium; text: "This is a new shared drive. This laptop still has " + Shared.lost + " of copies from the old one." }
+            Row {
+                spacing: 8
+                Btn { main: true; enabled: !Shared.restoring; label: Shared.restoring ? "Putting them back…" : "Put them on this drive"; onClicked: Shared.restore(true) }
+                Btn { visible: !Shared.restoring; label: sure ? "Delete the copies for good" : "Delete the copies"; property bool sure: false; onClicked: { if (sure) Shared.restore(false); sure = !sure } }
             }
         }
     }
@@ -302,7 +317,8 @@ FocusScope {
             x: 14; spacing: 18; anchors.verticalCenter: parent.verticalCenter
             T { text: a.picked.length ? a.picked.length + " selected" : b.items.length + (b.items.length === 1 ? " item" : " items"); quiet: true; font.pixelSize: 13 }
             T { visible: text !== ""; text: a.shared ? Shared.room : b.room; quiet: true; font.pixelSize: 13 }
-            T { visible: a.shared; quiet: true; font.pixelSize: 13; text: !Shared.on ? "The drive is off. Files kept on this laptop still open." : Shared.others.length ? Shared.others.join(", ") + (Shared.others.length === 1 ? " is on" : " are on") : "Only you are on" }
+            T { visible: a.shared && a.picked.length === 1 && !!text; quiet: true; font.pixelSize: 13; text: Shared.kept[a.picked[0]] ?? "" }
+            T { visible: a.shared && (Shared.on || b.items.length > 0); quiet: true; font.pixelSize: 13; text: !Shared.on ? "The drive is off. Files kept on this laptop still open." : Shared.others.length ? Shared.others.join(", ") + (Shared.others.length === 1 ? " is on" : " are on") : "Only you are on" }
             T { visible: b.problem; text: b.problem; color: Theme.error; font.pixelSize: 13 }
         }
         Row {

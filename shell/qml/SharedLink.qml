@@ -14,10 +14,12 @@ Item {
         missing: ["The shared drive is starting", "This takes a moment."],
         on: ["", ""] })[Shared.state] ?? ["", ""]
     Connections { target: Shared; function onLinked(why) { s.problem = why; if (why) { Audio.play("error"); code.forceActiveFocus() } else { code.text = ""; Audio.play("plugged") } } }
+    onVisibleChanged: if (visible && joining) code.forceActiveFocus()
+    Component.onCompleted: if (visible && joining) Qt.callLater(() => code.forceActiveFocus())
     function join() { if (Shared.linking) return; problem = code.text.trim() ? "" : "Type the code first."; if (!problem) Shared.link(code.text) }
     Column {
         anchors.centerIn: parent; width: Math.min(400, parent.width - 48); spacing: 8
-        AppIcon { app: "shared"; size: 84; anchors.horizontalCenter: parent.horizontalCenter }
+        FileFace { kind: "folder"; size: 84; anchors.horizontalCenter: parent.horizontalCenter }
         T { text: s.words[0]; topPadding: 8; font.pixelSize: 22; font.weight: Font.DemiBold; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
         T { text: s.words[1]; quiet: true; font.pixelSize: 15; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; bottomPadding: 8 }
         Field {

@@ -115,18 +115,30 @@ void Shared::hear(const QJsonObject &o)
             if (p.toString() != m_person)
                 m_others << p.toString();
         m_room = o[u"total"].toDouble() > 0 ? tr("%1 free").arg(QLocale().formattedDataSize(o[u"free"].toInteger(), 1, QLocale::DataSizeTraditionalFormat)) : QString();
+        const qint64 lost = o[u"lost"].toInteger();
+        m_lost = lost > 0 ? QLocale().formattedDataSize(lost, 1, QLocale::DataSizeTraditionalFormat) : QString();
         QVariantMap kept;
+        QStringList mine, both;
         for (const auto &v : o[u"kept"].toArray()) {
             const QJsonObject k = v.toObject();
             const QString s = k[u"state"].toString();
             const double total = k[u"total"].toDouble();
-            kept.insert(at() + u'/' + k[u"path"].toString(),
+            const QString path = at() + u'/' + k[u"path"].toString();
+            if (k[u"mine"].toBool())
+                mine << path;
+            if (k[u"both"].toBool())
+                both << path;
+            const int big = k[u"big"].toInt();
+            kept.insert(path,
                         s == u"copying" ? tr("Copying %1%").arg(total > 0 ? int(100 * k[u"done"].toDouble() / total) : 0)
                         : s == u"room"  ? tr("Not enough room on this laptop")
-                        : s == u"waiting" ? tr("Waiting for the drive") : QString());
+                        : s == u"waiting" ? tr("Waiting for the drive")
+                        : big == 1 ? tr("Copied, except 1 file over 500 MB") : big > 1 ? tr("Copied, except %1 files over 500 MB").arg(big) : QString());
         }
-        if (kept != m_kept) {
+        if (kept != m_kept || mine != m_mine || both != m_both) {
             m_kept = kept;
+            m_mine = mine;
+            m_both = both;
             Q_EMIT keptChanged();
         }
         m_state = o[u"state"].toString();
@@ -214,4 +226,27 @@ void Shared::keep(const QString &path, bool on)
 {
     if (inside(path) && !rel(path).isEmpty())
         ask({{u"do"_s, u"keep"_s}, {u"path"_s, rel(path)}, {u"on"_s, on}});
+}
+
+void Shared::backUp(const QString &path, bool on)
+{
+    if (inside(path) && !rel(path).isEmpty())
+        ask({{u"do"_s, u"both"_s}, {u"path"_s, rel(path)}, {u"on"_s, on}}, [this](const QJsonValue &, const QString &no) {
+            if (!no.isEmpty())
+                Q_EMIT problem(words(no));
+        });
+}
+
+void Shared::restore(bool on)
+{
+    if (m_restoring)
+        return;
+    m_restoring = true;
+    Q_EMIT changed();
+    ask({{u"do"_s, u"restore"_s}, {u"on"_s, on}}, [this](const QJsonValue &, const QString &no) {
+        m_restoring = false;
+        Q_EMIT changed();
+        if (!no.isEmpty())
+            Q_EMIT problem(words(no));
+    });
 }
