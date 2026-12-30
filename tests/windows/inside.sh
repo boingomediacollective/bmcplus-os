@@ -31,7 +31,8 @@ xdotool key Escape; $WIN stop npp; ok "everything in a space can be closed at on
 
 echo "--- An MSI installer (7-Zip)"
 $WIN run 7z2501-x64.msi > /tmp/7z.txt & ok "the installer opens" 'seen "7-Zip.*Setup" 90'; sleep 2; shot 7z-1
-front "7-Zip.*Setup"; xdotool key alt+n; sleep 1; xdotool mousemove 650 400 click 1; sleep .5; xdotool mousemove 471 492 click 1; sleep .5; xdotool key alt+n; sleep 1; xdotool key alt+n; sleep 1; xdotool key alt+i
+front "7-Zip.*Setup"; tap() { xdotool mousemove $1 $2; sleep .3; xdotool click 1; sleep 1; }
+tap 790 540; shot 7z-license; tap 790 540; tap 790 540; xdotool key alt+i
 until_true 'grep -q "^installed" /tmp/7z.txt'; sleep 3; shot 7z-2; xdotool key alt+f; gone "7-Zip.*Setup" 10
 cat /tmp/7z.txt; Z=$(ls $E/bmcwin-7z*.desktop $E/bmcwin-program-*.desktop 2>/dev/null | head -1)
 ok "7-Zip is in the list" '[ -n "$Z" ]'; sp=$(sed -n s/^X-BMC-Windows=//p "$Z")
