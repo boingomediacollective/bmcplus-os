@@ -1,6 +1,7 @@
 #!/bin/bash
 # The desktop under the real window manager without a graphics device, for sharing screens and helping:
 #   KEEP_HOME=folder [BMC_TALK=...] kwin.sh WIDTH HEIGHT < commands        (commands: see kwin-hand.cpp)
+# Needs kwin-wayland and kwin-common.
 set -u
 W=$1 H=$2; HERE=$(cd "$(dirname "$0")"; pwd); OUT=${OUT:-/work}
 if [ "$HERE/kwin-hand.cpp" -nt "$OUT/kwin-hand" ]; then

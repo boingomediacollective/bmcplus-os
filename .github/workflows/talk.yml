@@ -1,0 +1,60 @@
+name: Messages and calls
+# Tests bmc-talk, shares a real screen under the real window manager, and calls from one computer to another over the internet.
+on:
+  push:
+    paths: ["talk/**", "shell/src/talk.*", "shell/qml/Call*", "tests/screen/kwin*", "tests/screen/friend.py", "tests/screen/talk-tour.sh", ".github/workflows/talk.yml"]
+  workflow_dispatch:
+permissions: { contents: write, actions: read }
+concurrency: { group: "talk-${{ github.ref }}", cancel-in-progress: true }
+env: { GH_TOKEN: "${{ github.token }}" }
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: A pretend graphics device
+        run: sudo apt-get update -qq; sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null; sudo modprobe vgem; ls -l /dev/dri; sudo chmod a+rw /dev/dri/*
+      - run: docker build -q -t dev tests/screen
+      - name: Build
+        run: |
+          mkdir -p work/out; docker run -d --name dev --device /dev/dri --cap-add SYS_NICE -v "$PWD:/src" -v "$PWD/work:/work" -e CARGO_TARGET_DIR=/work/talk-target dev sleep infinity
+          docker exec -w /src/talk dev cargo build -q --locked --features pretend & A=$!
+          docker exec dev bash -c 'python3 /src/branding/build.py /work/brand >/dev/null && cmake -S /src/shell -B /work/build -G Ninja >/dev/null && ninja -C /work/build bmc-shell bmc-lockd | tail -1'
+          wait $A
+      - name: Rules and two laptops
+        run: docker exec -w /src/talk -e BMC_TALK=/work/talk-target/debug/bmc-talk dev bash -c 'cargo test -q --locked --features pretend && python3 -m pytest -q tests'
+      - name: Share a real screen, and help
+        run: docker exec dev bash /src/tests/screen/talk-tour.sh
+      - name: Keep the pictures where the project can fetch them
+        if: always()
+        run: |
+          (cd work/out && zip -q ../../talk-pictures.zip $(find . -name "*.png" -o -name "*.log" -o -name "*.txt")) || true
+          gh release view test-pictures >/dev/null 2>&1 || gh release create test-pictures --draft --title "Test pictures" --notes "Screens from test runs. Not a version of bmcOS."
+          gh release upload test-pictures talk-pictures.zip --clobber
+  one:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -q -t dev tests/screen
+      - run: docker run -d --name dev --network host -v "$PWD:/src" dev sleep infinity; docker exec -w /src/talk dev cargo build -q --locked --release --features pretend
+      - name: Show a code
+        run: |
+          docker exec -d -w /src/talk -e BMC_TALK=target/release/bmc-talk dev bash -c 'python3 tests/far.py one > one.txt 2>&1; echo $? > one.end'
+          for i in $(seq 60); do [ -s talk/code.txt ] && break; sleep 1; done; test -s talk/code.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: code, path: talk/code.txt, retention-days: 1 }
+      - name: The call, from this side
+        run: for i in $(seq 900); do [ -e talk/one.end ] && break; sleep 1; done; cat talk/one.txt; exit "$(cat talk/one.end)"
+  other:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -q -t dev tests/screen
+      - run: docker run -d --name dev --network host -v "$PWD:/src" dev sleep infinity; docker exec -w /src/talk dev cargo build -q --locked --release --features pretend
+      - name: Type the code, write and call
+        run: |
+          for i in $(seq 120); do gh run download "$GITHUB_RUN_ID" -n code -D talk/there 2>/dev/null && break; sleep 5; done
+          docker exec -w /src/talk -e BMC_TALK=target/release/bmc-talk dev python3 tests/far.py other "$(cat talk/there/code.txt)"

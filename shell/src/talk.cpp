@@ -377,8 +377,9 @@ void Talk::show(CastStream *cast, const QString &name, int width, int height, bo
     m_screen = nullptr;
     m_cast.reset(cast);
     connect(cast, &CastStream::broke, this, [this] {   // the window was closed, or the window manager said no
+        const bool was = !m_sharing.isEmpty();
         stopShowing();
-        Q_EMIT oops(tr("Sharing stopped."));
+        Q_EMIT oops(was ? tr("Sharing stopped.") : tr("Screen sharing isn’t available right now."));
     }, Qt::QueuedConnection);
     connect(cast, &CastStream::ready, this, [this, name, width, height, whole, sound](uint node) {
         m_sharing = name;

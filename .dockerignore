@@ -2,3 +2,5 @@ out
 .git
 node_modules
 usb-maker
+talk/target
+work

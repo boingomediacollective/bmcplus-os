@@ -13,7 +13,7 @@ class Laptop:
 
     def start(self):
         self.said, self.q, self.items, self.files, self.friend, self.call, self.marks, self.frames = [], queue.Queue(), {}, {}, None, None, {}, {}
-        env = dict(os.environ, BMC_TALK_NET=os.environ.get("NET") or f"pretend:{self.folder.parent}/net", **self.env)
+        env = dict(os.environ, **{"BMC_TALK_NET": os.environ.get("NET") or f"pretend:{self.folder.parent}/net", **self.env})
         self.p = subprocess.Popen([*self.before, BIN, "--dir", self.folder / "keep", "--run", self.folder / "run", "--downloads", self.folder / "down", "--name", self.name],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(self.folder / "log", "a"), env=env, text=True)
         threading.Thread(target=self.read, args=(self.p,), daemon=True).start()
