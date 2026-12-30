@@ -23,6 +23,9 @@ FROM tools AS guard
 RUN apt-get install -y -qq --no-install-recommends cargo ca-certificates >/dev/null
 COPY guard /src/guard
 RUN cd /src/guard && cargo test --release --locked && cargo build --release --locked && cp target/release/bmc-guard /bmc-guard
+# AI=0 leaves the model out, for test images made where its site can't be reached. Settings then says so.
+ARG AI=1
+RUN mkdir /ai && if [ "$AI" = 1 ]; then sh /src/guard/fetch-model.sh /ai/model.txt && cp /src/guard/MODEL-LICENSE /ai/; fi
 
 FROM ubuntu:26.04 AS packages
 ENV DEBIAN_FRONTEND=noninteractive
@@ -46,6 +49,7 @@ COPY image/files/ /
 COPY --from=build /out/usr/ /usr/
 COPY --from=build /brand/ /usr/share/bmcplus/
 COPY --from=guard /bmc-guard /usr/bin/
+COPY --from=guard /ai/ /usr/share/bmcplus/guard/
 ARG BMC_VERSION=0.1.1
 COPY image/setup.sh /tmp/
 # Each folder in image/parts is one piece: packages.txt, files/ and setup.sh, all optional.

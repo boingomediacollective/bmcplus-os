@@ -17,6 +17,8 @@ use std::time::{Duration, Instant};
 
 /// The model reads the whole file at once, so bigger ones only go through the list.
 const MOST: u64 = 128 << 20;
+/// Bigger files aren't looked at: reading them would take minutes, and harmful files are small.
+const HUGE: u64 = 2 << 30;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind { Windows, Linux, Script, Pdf, Office, Archive }
@@ -64,7 +66,7 @@ impl Judge {
         let mut v = Verdict { word: "fine".into(), what: String::new(), score: 0., sha: String::new() };
         let mut top = [0u8; 68];
         let n = f.read_at(&mut top, 0)?;
-        let Some(kind) = kind_of(&top[..n]) else { return Ok(v) };
+        let Some(kind) = kind_of(&top[..n]).filter(|_| size <= HUGE) else { return Ok(v) };
 
         let (mut md, mut s1, mut s2) = (md5::Md5::new(), sha1::Sha1::new(), sha2::Sha256::new());
         let keep = kind == Kind::Windows && size <= MOST;

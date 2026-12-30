@@ -158,7 +158,7 @@ try:
     t = time.time(); subprocess.run(["python3", "-c", code, play], user="founder", group="founder", check=True); t = time.time() - t
     says(t < 3, f"3,000 small files are written in {t:.2f} s"); t = time.time()
     says(until(lambda: now()["waiting"] == 0, 60), f"and checked in the background within {time.time()-t:.0f} s")
-    says(ask({"do": "scan", "value": True}).get("ok") and until(lambda: now()["last_scan"] > 0, 60), "a full look through everything ends")
+    says(ask({"do": "scan", "value": True}).get("ok") and until(lambda: not now()["scan"], 60), "a full look through everything ends")
 
     says("need" in ask({"do": "defender", "value": False}) and ask({"do": "defender", "value": False, **pin}).get("ok"), "turning it off needs the PIN")
     write(bad + "2", program(90001)); time.sleep(1)

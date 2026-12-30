@@ -125,7 +125,7 @@ const WITHIN: Duration = Duration::from_secs(60);
 pub fn group_of(pid: i32) -> Option<String> {
     let g = fs::read_to_string(format!("/proc/{pid}/cgroup")).ok()?;
     let g = g.lines().find_map(|l| l.strip_prefix("0::"))?;
-    (g.contains("/app.slice/") && (g.ends_with(".scope") || g.ends_with(".service")) && !g.contains("..")).then(|| g.to_string())
+    (g.starts_with("/user.slice/") && g.contains("/app.slice/") && (g.ends_with(".scope") || g.ends_with(".service")) && !g.contains("..")).then(|| g.to_string())
 }
 
 /// 8 is pure noise, which is what an encrypted file looks like.

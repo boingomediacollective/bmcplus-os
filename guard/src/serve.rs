@@ -132,7 +132,7 @@ impl Core {
         let v = self.verdict(f, about_to_run);
         if v.word == "fine" || v.word == "unread" || self.s.lock().unwrap().allowed.contains(&v.sha) { return None; }
         let path = sys::path_of(f.as_raw_fd()).unwrap_or_default();
-        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let name = shown(&path);
         if v.word == "odd" {
             // Only matters if someone wants to run it.
             if !about_to_run { return None; }
@@ -159,7 +159,7 @@ impl Core {
         // Give a download the moment it needs to take its final name.
         std::thread::sleep(Duration::from_millis(200));
         let Some(path) = sys::path_of(f.as_raw_fd()) else { return };
-        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let name = shown(&path);
         let mut s = self.s.lock().unwrap();
         if let Some(x) = s.found.iter_mut().find(|x| x["sha"] == json!(v.sha)) {
             (x["path"], x["name"]) = (json!(path.to_string_lossy()), json!(name));
@@ -184,15 +184,15 @@ impl Core {
         std::thread::spawn(move || {
             let (mut done, mut found, mut told) = (0, 0, Instant::now());
             watch::walk(&c, &mut |f| {
-                if c.look(f, false).is_some() { found += 1; }
+                if c.on() && c.look(f, false).is_some() { found += 1; }
                 done += 1;
                 c.s.lock().unwrap().scan = Some((done, found));
                 if told.elapsed() > Duration::from_secs(1) { told = Instant::now(); c.tell(); }
-                !c.stop_scan.load(SeqCst)
+                c.on() && !c.stop_scan.load(SeqCst)
             });
             let mut s = c.s.lock().unwrap();
             s.scan = None;
-            if !c.stop_scan.load(SeqCst) { s.last_scan = now(); c.save(&s); }
+            if c.on() && !c.stop_scan.load(SeqCst) { s.last_scan = now(); c.save(&s); }
             drop(s);
             c.tell();
         });
@@ -396,6 +396,9 @@ impl Core {
         s.write_all((a.to_string() + "\n").as_bytes())
     }
 }
+
+/// A name without line breaks and other tricks, for messages.
+fn shown(path: &Path) -> String { path.file_name().unwrap_or_default().to_string_lossy().chars().filter(|c| !c.is_control() && !('\u{202a}'..='\u{202e}').contains(c) && !('\u{2066}'..='\u{2069}').contains(c)).take(120).collect() }
 
 /// Why a file was stopped, in one or two sentences a person understands.
 fn why(v: &Verdict, name: &str) -> String {
