@@ -28,6 +28,7 @@
 #include "share.h"
 #include "store.h"
 #include "system.h"
+#include "talk.h"
 #include "toolbox.h"
 #include "tuner.h"
 #include <QFontDatabase>
@@ -107,6 +108,7 @@ int main(int argc, char **argv)
     std::optional<Machine> machine;
     std::optional<Posts> posts;
     std::optional<Playing> playing;
+    std::optional<Talk> talk;
     std::optional<Games> games;
     if (!greeting) {
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session.emplace());
@@ -128,6 +130,8 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Machine", &machine.emplace(&prefs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Posts", &posts.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Playing", &playing.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Talk", &talk.emplace(&*session));
+        talk->connectInput();
     }
     if (!greeting) {
         const QVariantMap parts = system.property("hardware").toMap();
@@ -135,6 +139,7 @@ int main(int argc, char **argv)
     }
     qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");
     qmlRegisterType<Relay>("BMC.System", 1, 0, "Relay");
+    qmlRegisterType<TalkView>("BMC.System", 1, 0, "TalkView");
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(u"glyph"_s, new Glyphs);
