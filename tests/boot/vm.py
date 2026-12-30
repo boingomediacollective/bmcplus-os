@@ -7,8 +7,8 @@ The image sits on a pretend 32 GB USB stick. The laptop also has a pretend built
 checksum must be the same afterwards. So must the part of the stick that the USB maker wrote; what bmcOS saves goes after it. The processor has no AVX, like the Gateway's.
 Commands: wait S | shot NAME | click X Y [right] | move X Y | drag X Y X2 Y2 | scroll N | type TEXT | key [meta-]NAME | hold NAME S | until-change S
           | listen S (the system inside asks for pictures at 10.0.2.2:8765 with "shot NAME", "say WORDS" or "done")
+          | plug MB (one more USB stick, empty) | words TEXT (anywhere: more words for the start line, such as modules_load=vivid for a pretend camera)
 --files puts a folder on a second USB stick, called PROGRAMS, that is plugged in from the start.
-  plug MB (one more USB stick, empty) | words TEXT (anywhere: more words for the start line, such as modules_load=vivid for a pretend camera)
 Coordinates are screen pixels.
 """
 import argparse, hashlib, json, os, pathlib, shutil, socket, subprocess, sys, time
@@ -201,9 +201,9 @@ for line in todo:
         print(f"{time.time() - start:6.1f}s  still", flush=True)
     elif c == "listen": listen(float(w[1]))
     elif c == "plug":
-        extra = out / "second-stick.img"; extra.write_bytes(b""); os.truncate(extra, int(w[1]) << 20)
-        do("blockdev-add", **{"node-name": "second", "driver": "raw", "file": {"driver": "file", "filename": str(extra)}})
-        do("device_add", driver="usb-storage", bus="x.0", drive="second", removable=True, id="second")
+        extra = out / "plugged-stick.img"; extra.write_bytes(b""); os.truncate(extra, int(w[1]) << 20)
+        do("blockdev-add", **{"node-name": "plugged", "driver": "raw", "file": {"driver": "file", "filename": str(extra)}})
+        do("device_add", driver="usb-storage", bus="x.0", drive="plugged", removable=True, id="plugged")
     elif c == "film":   # film NAME SECONDS EVERY: pictures only when something changed
         last = None; end = time.time() + float(w[2]); n = 0
         while time.time() < end:

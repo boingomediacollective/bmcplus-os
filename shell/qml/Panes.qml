@@ -99,7 +99,9 @@ Item {
                 .concat(Layouts.saved.map((l, i) => ({ name: l.name, kind: "Layout", icon: "windows", go: () => Layouts.open(i) })))
                 .concat([{ name: "Workspaces and layouts", kind: "Action", icon: "windows", go: () => Shell.pane = "spaces" }, { name: "Clipboard history", kind: "Action", icon: "clipboard", go: () => Shell.pane = "clips" }, { name: "Show me around", kind: "Action", icon: "info", go: () => Shell.lookAround() }, { name: "Edit the control center", kind: "Action", icon: "sliders", go: () => Shell.editControls() }, { name: "Lock", kind: "Action", icon: "lock", go: () => Shell.lock() }, { name: "Restart", kind: "Action", icon: "restart", go: () => Sys.restart() }, { name: "Shut down", kind: "Action", icon: "power", go: () => Sys.powerOff() }])
             const hit = q ? all.filter(x => x.sure || x.name.toLowerCase().includes(q)) : all.filter(x => x.kind === "Opened lately").concat(all.slice(0, 5))
-            return hit.sort((a, b) => q ? (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) || ((b.kind === "App") - (a.kind === "App")) : 0).slice(0, 7)
+            // The app of that name first, then what starts with it, then the rest, each in the order above.
+            const rank = x => { const n = x.name.toLowerCase(); return (n === q ? 4 : 0) + (n.startsWith(q) ? 2 : 0) + (x.kind === "App" ? 1 : 0) }
+            return (q ? hit.map((x, i) => ({ x: x, i: i, r: rank(x) })).sort((a, b) => b.r - a.r || a.i - b.i).map(y => y.x) : hit).slice(0, 7)
         }
         Browser { id: seek }
         Timer { id: soon; interval: 250; onTriggered: seek.search(query.text) }

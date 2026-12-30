@@ -134,7 +134,8 @@ void Disks::look(std::function<void()> then)
             const QString bus = drive[u"ConnectionBus"_s].toString();
             // Memory cards say sdio; the laptop's own soldered storage does too, but it can't be taken out.
             const bool card = bus == "sdio"_L1 && drive[u"MediaRemovable"_s].toBool();
-            const bool own = system || (bus != "usb"_L1 && !card);
+            const bool own = bus != "usb"_L1 && (system || !card);
+            ours |= system;         // a USB the system’s rules lock is the one bmcOS runs from
             if (hidden || whole.isEmpty() || out[u"bytes"_s].toDouble() <= 0)
                 continue;       // turned off for this session, or a card reader with no card
             std::sort(parts.begin(), parts.end(), [](const QVariant &x, const QVariant &y) { return x.toMap()[u"start"_s].toDouble() < y.toMap()[u"start"_s].toDouble(); });

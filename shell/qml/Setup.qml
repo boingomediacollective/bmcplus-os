@@ -75,7 +75,14 @@ Item {
         x: Math.max(24, s.width * .0625); width: 400
         height: Math.min(col.implicitHeight + 64, s.height - 24)
         y: (s.height - height) / 2
+        Rectangle {      // more below
+            z: 1; visible: flick.contentHeight - flick.height - flick.contentY > 4
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1 } height: 72; bottomLeftRadius: 19; bottomRightRadius: 19
+            gradient: Gradient { GradientStop { position: 0; color: Qt.alpha(Theme.solid, 0) } GradientStop { position: .75; color: Theme.solid } }
+            Press { label: "More below"; width: more.implicitWidth + 24; height: 28; anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 } onClicked: flick.contentY = flick.contentHeight - flick.height; T { id: more; text: "More below"; font.weight: Font.Medium; anchors.centerIn: parent } }
+        }
         Flickable {      // large text can make a step taller than the screen
+            id: flick
             anchors.fill: parent; contentHeight: col.implicitHeight + 64; clip: true; interactive: contentHeight > height + 1; boundsBehavior: Flickable.StopAtBounds
             Column {
                 id: col
