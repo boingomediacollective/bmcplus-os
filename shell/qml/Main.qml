@@ -314,7 +314,7 @@ Parts {
             Shell.notify("usb", name, "What do you want to do with it?", [{ name: "Open in Files", go: () => Drives.open(id) }, { name: "Eject", go: () => Drives.eject(id) }, { name: "Nothing" }])
         }
         function onUnplugged(name) { Audio.play("unplugged") }
-        function onOpened(path) { Shell.openFile(path, "folder") }
+        function onOpened(path) { if (!Shell.choosing) Shell.openFile(path, "folder") }
         function onEjected(name) { Shell.notify("usb", name, "You can take it out now.") }
         function onFailed(why) { Shell.notify("info", "USB drive", why) }
     }
