@@ -9,8 +9,9 @@ polkit.addRule(function (action, subject) {
         what === "ata-secure-erase" || what === "nvme-sanitize" || what === "nvme-format-namespace")
         return polkit.Result.NO;
     if (what === "modify-device") {
+        // Only told for sticks and cards. A bigger USB drive has none, and what is built in counts as a system drive.
         var bus = action.lookup("drive.removable.bus");
-        if (bus !== "usb" && bus !== "sdio")
+        if (bus && bus !== "usb" && bus !== "sdio")
             return polkit.Result.NO;
     }
 });

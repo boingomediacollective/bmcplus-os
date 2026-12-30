@@ -112,7 +112,15 @@ wait 4
 shot pdf
 key ctrl-alt-t
 wait 5
-type clear; systemctl --failed --no-pager; systemctl is-active bmcplus-wake.path; lsblk -o NAME,SIZE,RO,FSTYPE,LABEL; ls ~/Pictures ~/Videos ~/Music /dev/video*; for d in sda sdb nvme0n1; do udevadm info /dev/$d | grep -E 'UDISKS|BMC'; done; journalctl -b -p err --no-pager | tail -5
+type clear; systemctl --failed --no-pager; systemctl is-active bmcplus-wake.path; ls ~/Pictures/* ~/Videos/* ~/Music/* | cat
 key ret
-wait 5
+still 3 40
 shot words
+type clear; lsblk -o NAME,SIZE,RO,FSTYPE,LABEL; udisksctl info -b /dev/sdb | grep -E 'Hint(S|I)|Size|IdT'; udisksctl status
+key ret
+still 3 40
+shot words-drives
+type clear; busctl call org.freedesktop.UDisks2 /org/freedesktop/UDisks2/block_devices/sda org.freedesktop.UDisks2.Block Format 'sa{sv}' dos 0; journalctl -b --no-pager | grep -iE 'disks: |udisksd|mail:' | tail -8
+key ret
+still 3 40
+shot words-refused
