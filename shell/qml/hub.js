@@ -155,7 +155,7 @@ function weekSide(week) {
 // The top of the chart: a round number at or above the highest day.
 function roof(n) { if (n <= 4) return 4; const p = Math.pow(10, Math.floor(Math.log10(n))); return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map(m => m * p).find(m => m >= n) }
 function change(row) {
-    const what = { series: "title", episodes: "episode", streams: "live", studios: "company", accounts: "account", locations: "location" }[row.kind] || row.kind
+    const what = { series: "title", episodes: "episode", streams: "live", announcements: "news", home_rows: "home row", scripts: "script", premieres: "premiere", studios: "company", accounts: "account", locations: "location" }[row.kind] || row.kind
     return { insert: "Added", update: "Changed", delete: "Deleted" }[row.action] ? { insert: "Added", update: "Changed", delete: "Deleted" }[row.action] + " " + what + (row.name ? ": " + row.name : "") : row.action + " " + what
 }
 
