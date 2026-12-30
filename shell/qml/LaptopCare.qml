@@ -295,7 +295,7 @@ Item {
         Column {
             width: parent.width; spacing: 8
             Choice { icon: "power"; label: "Start bmcOS"; about: "Restarts the laptop as normal"; onClicked: Sys.restart() }
-            Choice { visible: !!s.info.previous; icon: "back"; label: "Go back to bmcOS " + s.info.previous; about: "Your files stay"; onClicked: s.go("back") }
+            Choice { visible: !!s.info.previous; icon: "back"; label: "Use bmcOS " + s.info.previous + " instead"; about: "The other version on this laptop. Your files stay"; onClicked: s.go("back") }
             Choice { icon: "sliders"; label: "Repair bmcOS"; about: "Puts a fresh copy of the system in. Your files stay"; onClicked: s.step = "repair" }
             Choice { icon: "lock"; label: "Forgot your password"; about: "Use your recovery code to pick a new one"; onClicked: s.step = "forgot" }
             Choice { icon: "erase"; label: "Erase this laptop"; about: "Deletes everything and starts over"; onClicked: { copied.on = false; s.step = "erase" } }
