@@ -1,6 +1,10 @@
 # Firewall and defender on the real thing, with harmless stand-ins. The PIN is 1234, from looking around.
-wait 55
-click 1049 954
+wait 20
+key down
+key down
+key ret
+wait 60
+click 1049 953
 wait 13
 shot home-question
 key ctrl-alt-t
