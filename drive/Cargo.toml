@@ -1,4 +1,5 @@
 [workspace]
+exclude = ["vendor"]
 members = ["core", "host", "laptop", "sandbox"]
 resolver = "3"
 
@@ -29,3 +30,8 @@ overflow-checks = true
 opt-level = 3
 [profile.dev.package.blake2]
 opt-level = 3
+
+# cap-std asks Windows for a folder's name in a way that a sandboxed program may not. vendor/winx is
+# winx 0.36.5 with one change, marked BMC+ in src/file.rs, that asks another way.
+[patch.crates-io]
+winx = { path = "vendor/winx" }

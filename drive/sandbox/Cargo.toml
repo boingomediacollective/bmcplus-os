@@ -6,10 +6,11 @@ publish.workspace = true
 license-file.workspace = true
 
 [features]
-# Tests: ask for a web page the way the worker asks BMC+.
-web = ["dep:reqwest"]
+# Tests: ask for a web page, and use a folder, the way the worker does.
+web = ["dep:cap-std", "dep:reqwest"]
 
 [dependencies]
+cap-std = { version = "3.4", optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "blocking"], optional = true }
 
 [target.'cfg(windows)'.dependencies]

@@ -22,31 +22,19 @@ mod peek {
         time::Duration,
     };
 
-    fn name(at: &str) -> std::io::Result<()> {
-        use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
-        use windows::Win32::{Foundation::HANDLE, Storage::FileSystem::*};
-        let f = std::fs::OpenOptions::new()
-            .read(true)
-            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
-            .open(at)?;
-        let mut said = vec![];
-        for how in [0, 8, 1, 2, 4] {
-            let mut b = [0u16; 500];
-            // SAFETY: the handle is open and the buffer as long as its slice says.
-            let n = unsafe {
-                GetFinalPathNameByHandleW(
-                    HANDLE(f.as_raw_handle()),
-                    &mut b,
-                    GETFINALPATHNAMEBYHANDLE_FLAGS(how),
-                )
-            } as usize;
-            said.push(if n == 0 {
-                format!("{how}: {}", std::io::Error::last_os_error())
-            } else {
-                format!("{how}: {}", String::from_utf16_lossy(&b[..n]))
-            });
-        }
-        Err(std::io::Error::other(said.join("; ")))
+    /// Every kind of step the store takes, through cap-std.
+    #[cfg(feature = "web")]
+    fn cap(at: &str) -> std::io::Result<()> {
+        let d = cap_std::fs::Dir::open_ambient_dir(at, cap_std::ambient_authority())?;
+        d.create_dir("one")?;
+        d.write("one/a", "x")?;
+        d.rename("one", &d, "two")?;
+        let inside = d.open_dir("two")?;
+        assert_eq!(inside.read_dir(".")?.count(), 1);
+        assert!(d.symlink_metadata("two/a")?.is_file());
+        inside.remove_file("a")?;
+        drop(inside);
+        d.remove_dir("two")
     }
 
     /// Lines of "what path"; answers "what path yes|no".
@@ -73,8 +61,8 @@ mod peek {
                 "web" => reqwest::blocking::get(at)
                     .map(|_| ())
                     .map_err(|e| std::io::Error::other(format!("{e:?}"))),
-                // Windows' own name for something open, which cap-std asks for.
-                "name" => name(at),
+                #[cfg(feature = "web")]
+                "cap" => cap(at),
                 "udp" => UdpSocket::bind("0.0.0.0:0")
                     .and_then(|s| s.send_to(b"x", at))
                     .map(|_| ()),
