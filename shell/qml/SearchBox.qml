@@ -2,19 +2,23 @@ import QtQuick
 // A field for finding things in a list.
 FocusScope {
     id: s
-    property string hint
+    property alias text: input.text
+    property string hint: "Search"
+    signal accepted()
     signal edited(string text)
-    height: 34
-    Rectangle { anchors.fill: parent; radius: 8; color: Theme.inputFill; border.width: find.activeFocus ? 2 : 1; border.color: find.activeFocus ? Theme.focus : Theme.ring }
-    Glyph { x: 11; name: "search"; size: 16; color: Theme.quiet; anchors.verticalCenter: parent.verticalCenter }
+    implicitWidth: 210; implicitHeight: 34
+    Rectangle { anchors.fill: parent; radius: 8; color: Theme.inputFill; border.width: input.activeFocus ? 2 : 1; border.color: input.activeFocus ? Theme.focus : Theme.ring }
+    Glyph { name: "search"; size: 15; x: 10; color: Theme.quiet; anchors.verticalCenter: parent.verticalCenter }
     TextInput {
-        id: find
-        anchors { fill: parent; leftMargin: 36; rightMargin: 34 } verticalAlignment: TextInput.AlignVCenter; clip: true; focus: true; activeFocusOnTab: true
-        color: Theme.ink; font.family: "Geist"; font.pixelSize: 14; selectByMouse: true; selectionColor: "#2168eb"; selectedTextColor: "white"; maximumLength: 80
-        Accessible.name: s.hint
+        id: input
+        anchors { fill: parent; leftMargin: 33; rightMargin: clear.visible ? 32 : 10 }
+        focus: true; activeFocusOnTab: true; clip: true; selectByMouse: true; verticalAlignment: TextInput.AlignVCenter; maximumLength: 200
+        color: Theme.ink; font.family: "Geist"; font.pixelSize: 14; selectionColor: "#2168eb"; selectedTextColor: "white"
+        Accessible.role: Accessible.EditableText; Accessible.name: s.hint
+        Keys.onEscapePressed: e => { if (text) text = ""; else e.accepted = false }
         onTextChanged: s.edited(text)
-        Keys.onEscapePressed: text = ""
-        T { visible: !find.text; text: s.hint; quiet: true; anchors.verticalCenter: parent.verticalCenter }
+        onAccepted: s.accepted()
+        T { visible: !input.text; text: s.hint; quiet: true; width: parent.width; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }
     }
-    Press { visible: find.text !== ""; width: 26; height: 26; label: "Clear the search"; anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter } onClicked: { find.text = ""; find.forceActiveFocus() } Glyph { name: "close"; size: 14; anchors.centerIn: parent } }
+    Press { id: clear; visible: input.text !== ""; width: 24; height: 24; label: "Clear"; anchors { right: parent.right; rightMargin: 5; verticalCenter: parent.verticalCenter } onClicked: { input.text = ""; input.forceActiveFocus() } Glyph { name: "close"; size: 12; color: Theme.quiet; anchors.centerIn: parent } }
 }

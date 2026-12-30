@@ -1,0 +1,5 @@
+[Unit]
+Description=Set the laptop to wake up for the next alarm
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/bmcplus/wake

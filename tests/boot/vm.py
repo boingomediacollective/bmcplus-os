@@ -8,6 +8,7 @@ checksum must be the same afterwards. So must the part of the stick that the USB
 Commands: wait S | shot NAME | click X Y [right] | move X Y | drag X Y X2 Y2 | scroll N | type TEXT | key [meta-]NAME | hold NAME S | until-change S
           | listen S (the system inside asks for pictures at 10.0.2.2:8765 with "shot NAME", "say WORDS" or "done")
 --files puts a folder on a second USB stick, called PROGRAMS, that is plugged in from the start.
+  plug MB (one more USB stick, empty) | words TEXT (anywhere: more words for the start line, such as modules_load=vivid for a pretend camera)
 Coordinates are screen pixels.
 """
 import argparse, hashlib, json, os, pathlib, shutil, socket, subprocess, sys, time
@@ -51,6 +52,8 @@ if not drive.exists():
     subprocess.run(["mkfs.fat", "-F", "32", "--offset", "2048", drive, "102400"], check=True, stdout=subprocess.DEVNULL)
     with open(drive, "r+b") as f:
         f.seek(140 << 20); f.write(os.urandom(64 << 20))
+todo = sys.stdin.readlines()
+a.extra = " ".join([a.extra] + [l.strip()[6:] for l in todo if l.startswith("words ")]).strip()
 if a.extra:
     copy = out / "copy.img"; shutil.copy(a.image, copy); a.image = str(copy)
     cfg = out / "grub.cfg"
@@ -164,7 +167,7 @@ def listen(seconds):
         door.close()
 
 
-for line in sys.stdin:
+for line in todo:
     w = line.split()
     if not w or w[0].startswith("#"):
         continue
@@ -197,6 +200,10 @@ for line in sys.stdin:
             time.sleep(.5)
         print(f"{time.time() - start:6.1f}s  still", flush=True)
     elif c == "listen": listen(float(w[1]))
+    elif c == "plug":
+        extra = out / "second-stick.img"; extra.write_bytes(b""); os.truncate(extra, int(w[1]) << 20)
+        do("blockdev-add", **{"node-name": "second", "driver": "raw", "file": {"driver": "file", "filename": str(extra)}})
+        do("device_add", driver="usb-storage", bus="x.0", drive="second", removable=True, id="second")
     elif c == "film":   # film NAME SECONDS EVERY: pictures only when something changed
         last = None; end = time.time() + float(w[2]); n = 0
         while time.time() < end:

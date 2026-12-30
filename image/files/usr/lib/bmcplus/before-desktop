@@ -1,7 +1,7 @@
 #!/bin/sh
-# Runs as root just before the desktop: opens the two files the desktop may write, and frees the screen.
+# Runs as root just before the desktop: opens the files the desktop may write, and frees the screen.
 install -d -m 755 /run/bmcplus
-for f in power-mode desktop-ready; do [ -e /run/bmcplus/$f ] || install -o founder -m 644 /dev/null /run/bmcplus/$f; done
+for f in power-mode desktop-ready wake; do [ -e /run/bmcplus/$f ] || install -o founder -m 644 /dev/null /run/bmcplus/$f; done
 # Locked from the start, unless there is nothing to lock yet or the drive's password was just typed.
 start=locked
 [ -e /var/lib/bmcplus/lock/lock.json ] || start=open

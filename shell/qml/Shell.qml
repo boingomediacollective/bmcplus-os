@@ -91,6 +91,17 @@ QtObject {
         { id: "res", name: "DaVinci Resolve", group: 1, hint: "Stronger laptops", later: "Resolve asks for 32 GB of memory and a separate graphics chip.", when: "Comes with a stronger laptop" },
         { id: "text", name: "Text Editor", group: 2 }, { id: "photos", name: "Photos", group: 2 }, { id: "player", name: "Player", group: 2 },
         { id: "calc", name: "Calculator", group: 2 }, { id: "recorder", name: "Recorder", group: 2 }, { id: "terminal", name: "Terminal", group: 2, later: "The command line.", when: "Get it from the Toolbox" },
+        { id: "mail", name: "Mail", group: 2, page: "MailApp.qml", size: [1060, 660, 640] },
+        { id: "calendar", name: "Calendar", group: 2, page: "CalendarApp.qml", size: [1040, 660, 560] },
+        { id: "notes", name: "Notes", group: 2, page: "NotesApp.qml", size: [860, 580, 520] },
+        { id: "clock", name: "Clock", group: 2, page: "ClockApp.qml", size: [560, 600, 480] },
+        { id: "camera", name: "Camera", group: 2, page: "CameraApp.qml", size: [820, 620, 620] },
+        { id: "voice", name: "Voice Recorder", group: 2, page: "VoiceApp.qml", size: [620, 600, 440] },
+        { id: "pdf", name: "PDF Reader", group: 2, page: "PdfApp.qml", size: [980, 680, 560] },
+        { id: "fonts", name: "Fonts", group: 2, page: "FontsApp.qml", size: [900, 600, 620] },
+        { id: "disks", name: "Disks", group: 2, page: "DisksApp.qml", size: [760, 540, 600] },
+        { id: "tasks", name: "Task Manager", group: 2, page: "TasksApp.qml", size: [860, 580, 640] },
+        { id: "help", name: "Help", group: 2, page: "HelpApp.qml", size: [820, 580, 600] },
         { id: "shared", name: "BMC Shared", group: 3, later: "The folder you both share, on the drive at home.", when: "Not set up yet" },
         { id: "trash", name: "Trash", group: 9 }]
     // Apps people add keep their own icon. One that already has a place, like Photoshop, takes it.
@@ -190,6 +201,7 @@ QtObject {
         pane = ""
         if (id === "recorder") { capture("record"); return }
         if (Programs.has(id)) { if (!isOpen(id)) launch(id); Programs.show(id); return }
+        if (id === "mail") { openWith(id, page ?? ""); return }     // a page is an address to write to
         if (page) id === "toolbox" ? toolboxPage = page : settingsPage = page
         openWith(id, "")
     }
@@ -225,7 +237,8 @@ QtObject {
         else if (kind === "picture") openWith("photos", path)
         else if (kind === "video" || kind === "sound") openWith("player", path)
         else if (kind === "text") openWith("text", path)
-        else if (kind === "pdf" && Programs.has("brave")) Programs.start("brave", [Desk.fileUrl(path)])
+        else if (kind === "pdf" || kind === "calendar") openWith(kind, path)
+        else if (kind === "font") openWith("fonts", path)
         else if (kind === "program") Windows.run(path)
         else notify("info", path.split("/").pop(), "No app here opens this kind of file yet.")
     }

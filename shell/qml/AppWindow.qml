@@ -40,9 +40,9 @@ Window {
     }
     Shortcut { sequence: "Ctrl+W"; onActivated: w.close() }
     Spot {
-        enabled: ["photos", "player", "text"].includes(w.appId); radius: 0; quietly: true
+        enabled: ["photos", "player", "text", "pdf", "calendar"].includes(w.appId); radius: 0; quietly: true
         act: files => {
-            const fits = { photos: ["picture"], player: ["video", "sound"], text: ["text"] }[w.appId], p = Files.locals(files).find(f => fits.includes(Files.kindAt(f)))
+            const fits = { photos: ["picture"], player: ["video", "sound"], text: ["text"], pdf: ["pdf"], calendar: ["calendar"] }[w.appId], p = Files.locals(files).find(f => fits.includes(Files.kindAt(f)))
             if (p) Shell.openWith(w.appId, p)
             else Shell.notify("info", w.app.name, "This app can’t open that kind of file.")
         }

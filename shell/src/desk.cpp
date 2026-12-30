@@ -43,6 +43,22 @@ private:
 
 Desk::Desk(bool greeting, QObject *parent) : QObject(parent), m_greeting(greeting)
 {
+    if (greeting) {
+        // The desktop leaves a note here while an alarm rings.
+        const QString dir = qEnvironmentVariable("XDG_RUNTIME_DIR");
+        const auto look = [this, dir] {
+            QFile f(dir + u"/bmc-ringing"_s);
+            const QString now = f.open(QIODevice::ReadOnly) ? QString::fromLatin1(f.read(16)) : QString();
+            if (now != m_ringing) {
+                m_ringing = now;
+                Q_EMIT ringingChanged();
+            }
+        };
+        connect(&m_rings, &QFileSystemWatcher::directoryChanged, this, look);
+        if (!dir.isEmpty())
+            m_rings.addPath(dir);
+        look();
+    }
     if (preview() || greeting)
         return;
     auto bus = QDBusConnection::sessionBus();
@@ -52,6 +68,7 @@ Desk::Desk(bool greeting, QObject *parent) : QObject(parent), m_greeting(greetin
     bus.registerService(u"org.kde.krunner"_s);
     shortcut(u"menu"_s, tr("BMC+ menu"), {QKeySequence(Qt::META)});
     // Windows key + L belongs to the window manager itself, so it works even when this program hangs.
+    shortcut(u"tasks"_s, tr("Task Manager"), {Qt::CTRL | Qt::SHIFT | Qt::Key_Escape});
     shortcut(u"search"_s, tr("Search"), {Qt::META | Qt::Key_S, Qt::META | Qt::Key_Q});
     shortcut(u"settings"_s, tr("Settings"), {Qt::META | Qt::Key_I});
     shortcut(u"files"_s, tr("Files"), {Qt::META | Qt::Key_E});
@@ -162,6 +179,15 @@ void Desk::leaveLock()
 {
     if (m_greeting)
         QCoreApplication::exit(0);
+}
+
+void Desk::hush()
+{
+    if (!m_greeting)
+        return;
+    auto m = QDBusMessage::createMethodCall(u"tv.bmcplus.Shell"_s, u"/Shell"_s, u"tv.bmcplus.Shell"_s, u"trigger"_s);
+    m << u"hush"_s;
+    QDBusConnection::sessionBus().asyncCall(m);
 }
 
 void Desk::overview()
