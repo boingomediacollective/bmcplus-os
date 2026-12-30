@@ -127,6 +127,14 @@ impl Worker {
         // SAFETY: the handle is ours until drop.
         unsafe { WaitForSingleObject(self.process, INFINITE) == WAIT_OBJECT_0 }
     }
+    /// Why it ended, for the log.
+    #[cfg(feature = "pretend")]
+    pub fn code(&self) -> u32 {
+        let mut c = 0;
+        // SAFETY: the handle is ours until drop.
+        let _ = unsafe { GetExitCodeProcess(self.process, &mut c) };
+        c
+    }
     pub fn end(&self) {
         // SAFETY: the handle is ours until drop.
         let _ = unsafe { TerminateJobObject(self.job, 1) };
@@ -224,7 +232,9 @@ pub fn start(kind: Kind, exe: &Path, args: &str, env: &[(&str, String)]) -> Resu
     let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
     // Not the person's own settings, names or keys: only what Windows itself needs.
     let mut block = String::new();
-    for (k, v) in [("SystemRoot", system.clone()), ("windir", system.clone()), ("PATH", format!(r"{system}\System32"))].iter().map(|(k, v)| (*k, v)).chain(env.iter().map(|(k, v)| (*k, v))) {
+    // An app container won't start without this one, and gets its own folder in its place.
+    let local = std::env::var("LOCALAPPDATA").unwrap_or_default();
+    for (k, v) in [("LOCALAPPDATA", local), ("SystemRoot", system.clone()), ("windir", system.clone()), ("PATH", format!(r"{system}\System32"))].iter().map(|(k, v)| (*k, v)).chain(env.iter().map(|(k, v)| (*k, v))) {
         block += &format!("{k}={v}\0");
     }
     let block: Vec<u16> = block.encode_utf16().chain([0]).collect();

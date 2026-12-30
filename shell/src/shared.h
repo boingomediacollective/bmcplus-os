@@ -10,7 +10,7 @@ class Session;
 // The shared drive, as bmc-drive tells it: the folder is ~/Shared, and everything that isn't a file goes through here.
 class Shared : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QString state READ state NOTIFY changed)        // new, off, signin, account, unlinked, on, or missing
+    Q_PROPERTY(QString state READ state NOTIFY changed)        // new, off, unplugged, signin, account, unlinked, on, or missing
     Q_PROPERTY(bool on READ on NOTIFY changed)
     Q_PROPERTY(QString drive READ drive NOTIFY changed)
     Q_PROPERTY(QString person READ person NOTIFY changed)      // whose laptop this is

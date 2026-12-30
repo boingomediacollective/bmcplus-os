@@ -227,14 +227,17 @@ async fn rides_out_a_restart_and_a_pulled_drive() {
     tokio::time::sleep(Duration::from_secs(1)).await;
     let (host, _hear) = Host::start(saved, pc.net.clone(), pc.people.clone()).await.unwrap();
     assert!(matches!(ask.await.unwrap(), Ok(Answer::Entry(_))), "the app never noticed");
-    // Pulled out, then back in.
-    let (place, away) = (pc.tmp.path().join("BMC+ Shared"), pc.tmp.path().join("away"));
-    fs::rename(&place, &away).unwrap();
-    tokio::time::sleep(Duration::from_secs(4)).await;
-    assert_eq!(d.ask(Ask::Stat { path: "a.txt".into() }).await, Err(Fault::DriveGone));
-    fs::rename(&away, &place).unwrap();
-    tokio::time::sleep(Duration::from_secs(4)).await;
-    assert!(d.ask(Ask::Stat { path: "a.txt".into() }).await.is_ok());
+    // Pulled out, then back in. Windows won't move a folder in use; drive.yml pulls a real disk there.
+    #[cfg(unix)]
+    {
+        let (place, away) = (pc.tmp.path().join("BMC+ Shared"), pc.tmp.path().join("away"));
+        fs::rename(&place, &away).unwrap();
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        assert_eq!(d.ask(Ask::Stat { path: "a.txt".into() }).await, Err(Fault::DriveGone));
+        fs::rename(&away, &place).unwrap();
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        assert!(d.ask(Ask::Stat { path: "a.txt".into() }).await.is_ok());
+    }
     host.pause(true);
     tokio::time::sleep(Duration::from_millis(300)).await;
     host.pause(false);

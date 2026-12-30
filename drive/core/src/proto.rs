@@ -139,8 +139,8 @@ pub enum Event {
     Changed { folder: String },
     /// Two people changed one file: `theirs` is the copy `by` saved.
     Clash { path: String, copy: String, by: String },
-    /// Who has the drive open right now.
-    Here { people: Vec<String> },
+    /// Who has the drive open right now, and whether it is plugged in.
+    Here { people: Vec<String>, plugged: bool },
     TrashChanged,
     Projects,
 }

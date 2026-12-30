@@ -285,6 +285,7 @@ impl Host {
         }
         drop(store);
         self.note(Notice::Drive(here));
+        let _ = self.0.events.send(Event::Here { people: self.people(), plugged: here });
         let _ = self.0.events.send(Event::Changed { folder: String::new() });
     }
 
@@ -630,7 +631,7 @@ impl Host {
     fn tell_here(&self) {
         let people = self.people();
         self.note(Notice::Here(people.clone()));
-        let _ = self.0.events.send(Event::Here { people });
+        let _ = self.0.events.send(Event::Here { people, plugged: self.store().is_ok() });
     }
 
     async fn hello(&self, n: u64, who: &Who, token: &str) -> Answer {
@@ -723,7 +724,7 @@ impl Host {
 
     async fn tell(&self, n: u64, mut tx: SendStream) -> Result<()> {
         let mut hear = self.0.events.subscribe();
-        proto::send(&mut tx, &Event::Here { people: self.people() }).await?;
+        proto::send(&mut tx, &Event::Here { people: self.people(), plugged: self.store().is_ok() }).await?;
         loop {
             let e = tokio::select! {
                 e = hear.recv() => e,

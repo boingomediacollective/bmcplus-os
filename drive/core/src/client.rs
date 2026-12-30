@@ -156,14 +156,14 @@ impl Drive {
                 _ = tokio::time::sleep(wait) => {}
                 _ = self.0.hurry.notified() => {}
             }
-            wait = (wait * 2).min(Duration::from_secs(20));
+            wait = (wait * 2).min(Duration::from_secs(10));
         }
     }
 
     /// One connection, from finding the PC to losing it. Returns why it ended.
     async fn visit(&self) -> Result<State> {
         let Some(token) = (self.0.token)().await else { return Ok(State::SignIn) };
-        let conn = timeout(Duration::from_secs(25), self.0.endpoint.connect(self.0.net.find(self.0.host), proto::DRIVE)).await.context("no answer")??;
+        let conn = timeout(Duration::from_secs(10), self.0.endpoint.connect(self.0.net.find(self.0.host), proto::DRIVE)).await.context("no answer")??;
         let (drive, person) = match hello(&conn, token).await {
             Ok(Answer::Welcome { drive, person }) => (drive, person),
             Ok(Answer::Fault(Fault::SignIn)) => return Ok(State::SignIn),

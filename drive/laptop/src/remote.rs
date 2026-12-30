@@ -8,7 +8,7 @@ use bmc_drive_core::{
 };
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, MutexGuard, RwLock},
+    sync::{Arc, Mutex, MutexGuard, RwLock, atomic::{AtomicBool, Ordering::SeqCst}},
     time::{Duration, Instant},
 };
 use tokio::{sync::broadcast, time::timeout};
@@ -48,6 +48,8 @@ pub struct Remote {
     seen: Mutex<HashMap<Rel, (Instant, Version)>>,
     room: Mutex<Option<(Instant, u64, u64)>>,
     pub people: Mutex<Vec<String>>,
+    /// False while the PC is there but its drive isn't.
+    plugged: AtomicBool,
     pub kept: Kept,
     pub tell: broadcast::Sender<Tell>,
 }
@@ -60,6 +62,7 @@ impl Remote {
             seen: Mutex::default(),
             room: Mutex::default(),
             people: Mutex::default(),
+            plugged: true.into(),
             kept,
             tell: broadcast::channel(512).0,
         })
@@ -76,7 +79,10 @@ impl Remote {
         self.drive().map(|d| d.state())
     }
     pub fn on(&self) -> bool {
-        matches!(self.state(), Some(State::On { .. }))
+        matches!(self.state(), Some(State::On { .. })) && self.plugged()
+    }
+    pub fn plugged(&self) -> bool {
+        self.plugged.load(SeqCst)
     }
 
     /// Follow one drive until it is replaced.
@@ -88,7 +94,7 @@ impl Remote {
                 now = d.changed_from(&was) => {
                     was = now;
                     self.forget_lists(None);
-                    if !self.on() { locked(&self.people).clear(); }
+                    if !matches!(was, State::On { .. }) { locked(&self.people).clear(); self.plugged.store(true, SeqCst); }
                     let _ = self.tell.send(Tell::State);
                     let _ = self.tell.send(Tell::Changed(String::new()));
                 }
@@ -98,7 +104,14 @@ impl Remote {
                         let _ = self.tell.send(Tell::Changed(folder));
                     }
                     Ok(Event::Clash { path, copy, by }) => { let _ = self.tell.send(Tell::Clash { path, copy, by }); }
-                    Ok(Event::Here { people }) => { *locked(&self.people) = people; let _ = self.tell.send(Tell::State); }
+                    Ok(Event::Here { people, plugged }) => {
+                        *locked(&self.people) = people;
+                        if self.plugged.swap(plugged, SeqCst) != plugged {
+                            self.forget_lists(None);
+                            let _ = self.tell.send(Tell::Changed(String::new()));
+                        }
+                        let _ = self.tell.send(Tell::State);
+                    }
                     Ok(Event::Projects) => { let _ = self.tell.send(Tell::Projects); }
                     Ok(Event::TrashChanged) => { let _ = self.tell.send(Tell::Trash); }
                     Ok(Event::Anything) | Err(broadcast::error::RecvError::Lagged(_)) => {

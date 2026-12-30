@@ -104,6 +104,7 @@ pub fn status(app: &App) -> Value {
                 State::SignIn => "signin",
                 State::WrongAccount => "account",
                 State::Unlinked => "unlinked",
+                State::On { .. } if !app.remote.plugged() => "unplugged",
                 State::On { .. } => "on",
             };
             (s, l.drive, l.person)

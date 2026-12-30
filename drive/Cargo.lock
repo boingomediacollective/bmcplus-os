@@ -276,6 +276,7 @@ dependencies = [
  "anyhow",
  "bmc-drive-core",
  "env_logger",
+ "fs4",
  "log",
  "serde",
  "serde_json",

@@ -318,7 +318,7 @@ FocusScope {
             T { text: a.picked.length ? a.picked.length + " selected" : b.items.length + (b.items.length === 1 ? " item" : " items"); quiet: true; font.pixelSize: 13 }
             T { visible: text !== ""; text: a.shared ? Shared.room : b.room; quiet: true; font.pixelSize: 13 }
             T { visible: a.shared && a.picked.length === 1 && !!text; quiet: true; font.pixelSize: 13; text: Shared.kept[a.picked[0]] ?? "" }
-            T { visible: a.shared && (Shared.on || b.items.length > 0); quiet: true; font.pixelSize: 13; text: !Shared.on ? "The drive is off. Files kept on this laptop still open." : Shared.others.length ? Shared.others.join(", ") + (Shared.others.length === 1 ? " is on" : " are on") : "Only you are on" }
+            T { visible: a.shared && (Shared.on || b.items.length > 0); quiet: true; font.pixelSize: 13; text: Shared.state === "unplugged" ? "The drive isn’t plugged in at home. Files kept on this laptop still open." : !Shared.on ? "The drive is off. Files kept on this laptop still open." : Shared.others.length ? Shared.others.join(", ") + (Shared.others.length === 1 ? " is on" : " are on") : "Only you are on" }
             T { visible: b.problem; text: b.problem; color: Theme.error; font.pixelSize: 13 }
         }
         Row {

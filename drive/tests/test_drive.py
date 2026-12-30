@@ -166,22 +166,6 @@ def test_short_drop_while_copying(all):
         assert first + f.read() == data
     m.wait_state("on", 40); s.wait_state("on", 40)
 
-def test_restart_and_unlink(all):
-    r, m, s, a, b, pc = all
-    (a / "x").write_text("x")
-    m.stop(); assert not os.path.ismount(m.shared)
-    m.start(); m.wait_state("on"); assert (a / "x").read_text() == "x"
-    # Signing out shuts it.
-    m.token = ""; m.stop(); m.start(); m.wait_state("signin", 40)
-    with pytest.raises(OSError): (a / "x").read_text()
-    m.token = "h.sam.s"; m.ask(do="token", token=m.token); m.wait_state("account", 40)
-    m.token = "h.malakai.s"; m.ask(do="token", token=m.token); m.wait_state("on", 40)
-    r.order({"do": "unlink", "id": next(l["id"] for l in r.saved["linked"] if l["person"] == "Malakai")})
-    m.wait_state("unlinked"); assert os.listdir(m.shared) == []
-    m.ask(do="unlink"); m.wait_state("new")
-    assert not (m.home / "data/bmc/drive/link.json").exists()
-    assert (b / "x").read_text() == "x"
-
 def test_backup_on_both_laptops_and_a_lost_drive(all):
     r, m, s, a, b, pc = all
     (a / "Film/Cuts").mkdir(parents=True); (a / "Film/Cuts/one.txt").write_text("one"); (a / "Film/Empty").mkdir()
@@ -226,3 +210,19 @@ def test_second_drive(all):
     r.start_pc(); m.wait_state("on", 40)
     wait(lambda: (a / "f.txt").exists() and (a / "f.txt").read_text() == "two, longer", 30)
     assert not m.status["lost"]
+
+def test_restart_and_unlink(all):
+    r, m, s, a, b, pc = all
+    (a / "x").write_text("x")
+    m.stop(); assert not os.path.ismount(m.shared)
+    m.start(); m.wait_state("on"); assert (a / "x").read_text() == "x"
+    # Signing out shuts it.
+    m.token = ""; m.stop(); m.start(); m.wait_state("signin", 40)
+    with pytest.raises(OSError): (a / "x").read_text()
+    m.token = "h.sam.s"; m.ask(do="token", token=m.token); m.wait_state("account", 40)
+    m.token = "h.malakai.s"; m.ask(do="token", token=m.token); m.wait_state("on", 40)
+    r.order({"do": "unlink", "id": next(l["id"] for l in r.saved["linked"] if l["person"] == "Malakai")})
+    m.wait_state("unlinked"); assert os.listdir(m.shared) == []
+    m.ask(do="unlink"); m.wait_state("new")
+    assert not (m.home / "data/bmc/drive/link.json").exists()
+    assert (b / "x").read_text() == "x"

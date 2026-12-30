@@ -20,7 +20,7 @@ class Bmc(http.server.BaseHTTPRequestHandler):
 
 
 class Rig:
-    def __init__(self):
+    def __init__(self, pc=True):
         self.dir = pathlib.Path(tempfile.mkdtemp(prefix="bmc-rig-"))
         self.api = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Bmc)
         threading.Thread(target=self.api.serve_forever, daemon=True).start()
@@ -31,7 +31,7 @@ class Rig:
         self.saved = {"key": os.urandom(32).hex(), "name": "Home drive", "place": str(self.place), "drive": "test", "linked": [], "codes": []}
         self.env = {**os.environ, "BMC_DRIVE_NET": f"pretend:{self.dir}/book", "BMC_DRIVE_LOG": os.environ.get("BMC_DRIVE_LOG", "bmc_drive=info,bmc_drive_core=info,bmc_share=info")}
         self.laptops = []
-        self.start_pc()
+        if pc: self.start_pc()
 
     def start_pc(self):
         self.pc = subprocess.Popen([BIN / "bmc-share", "--worker"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=self.env, stderr=open(self.dir / "pc.log", "a"))
@@ -59,8 +59,9 @@ class Rig:
         return l
     def end(self):
         for l in self.laptops: l.stop()
-        try: self.stop_pc()
-        except Exception: self.pc.kill()
+        if hasattr(self, "pc"):
+            try: self.stop_pc()
+            except Exception: self.pc.kill()
         self.api.shutdown()
     def __enter__(self): return self
     def __exit__(self, t, *a):

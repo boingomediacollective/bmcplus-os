@@ -9,6 +9,7 @@ Item {
         "new": ["Link the shared drive", "On the home PC, open BMC+ Share and choose Link a laptop. Type the code it shows."],
         unlinked: ["This laptop was unlinked", "To use the shared drive again, get a new code from BMC+ Share on the home PC."],
         off: ["The shared drive is off", "The home PC is off, asleep or not online. This opens by itself when it’s back."],
+        unplugged: ["The drive isn’t plugged in", "The home PC is on, but its external drive isn’t connected. This opens by itself once it is."],
         signin: ["Sign in to BMC+", "The shared drive opens once you’re signed in."],
         account: ["That’s a different account", "This laptop’s drive link belongs to another BMC+ account. Sign in with that one, or unlink this laptop."],
         missing: ["The shared drive is starting", "This takes a moment."],

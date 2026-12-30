@@ -56,6 +56,10 @@ pub fn try_sandbox(shared: &Path, what: &[String]) -> Result<()> {
             }
         }
         let _ = t.join();
+        if n < all {
+            w.wait();
+            println!("  ended with {:#x}", w.code());
+        }
         w.end();
     }
     Ok(())
