@@ -22,7 +22,7 @@ bmcOS is the operating system of Boingo Media Collective, made for its two found
 | BMC+ sign-in | Built. Tested against a pretend BMC+, not the live one yet | same |
 | USB maker for Mac | Works. Tested on a virtual disk | `claude/project-thread-63mami` |
 | Windows programs (EXE) | In progress. Photoshop 2023 is the first target and hasn't been proven | `claude/windows-programs` |
-| Shared drive | In progress | `claude/project-thread-759moe` |
+| Shared drive | Built. Tested on real Windows and over the internet with pretend accounts, not on the home PC yet | `claude/project-thread-759moe` |
 | BMC Hub | In progress | `claude/project-thread-9zumhk` |
 | BMC+ Toolbox | In progress | `claude/project-thread-llfgmj` |
 | Installing over Windows | Written, not tested | `claude/project-thread-jvwxo8` |
@@ -84,7 +84,8 @@ In 0.1.0, sign-in uses a test account that is shown on the screen.
 | Brave | The web browser, with its rewards, wallet, VPN, news and AI chat turned off |
 | Text Editor, Photos, Player, Calculator, Terminal | Small everyday apps |
 | Recorder | Screenshots and screen recording, with the microphone on its own track. See the known problem above |
-| BMC Hub, BMC+ Toolbox, BMC Shared, OBS, Photoshop | Icons only for now. Opening one says what it will do |
+| BMC Shared | The shared drive, inside Files. It needs BMC+ Share running on the home PC (`drive/`) |
+| BMC Hub, BMC+ Toolbox, OBS, Photoshop | Icons only for now. Opening one says what it will do |
 | DaVinci Resolve | Waits for a stronger laptop |
 
 ![Files, with a folder being kept in the dock](docs/pictures/files.jpg)
