@@ -10,8 +10,7 @@ Item {
     readonly property string openId: mine ? mine.id : own && Programs.has(own) ? own : ""
     readonly property var job: Toolbox.jobs[app.id] ?? null
     readonly property string state_: job?.state ?? ""
-    height: trouble ? 76 : 64
-    readonly property bool trouble: state_ === "failed"
+    height: Math.max(64, words.implicitHeight + 22)
     Image {
         id: im
         width: 38; height: 38; anchors.verticalCenter: parent.verticalCenter; sourceSize: Qt.size(76, 76); asynchronous: true; smooth: true
@@ -19,6 +18,7 @@ Item {
         Rectangle { visible: im.status !== Image.Ready; anchors.fill: parent; radius: 9; color: Theme.fill2; T { anchors.centerIn: parent; text: r.app.name.charAt(0).toUpperCase(); font.pixelSize: 17; font.weight: Font.DemiBold } }
     }
     Column {
+        id: words
         x: 52; width: parent.width - x - ctl.width - 14; anchors.verticalCenter: parent.verticalCenter; spacing: 2
         T { text: r.app.name; font.pixelSize: 15; font.weight: Font.DemiBold; width: parent.width; elide: Text.ElideRight }
         T {

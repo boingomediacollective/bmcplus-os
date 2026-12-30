@@ -41,7 +41,11 @@ Desk::Desk(bool greeting, QObject *parent) : QObject(parent), m_greeting(greetin
     shortcut(u"search"_s, tr("Search"), {Qt::META | Qt::Key_S, Qt::META | Qt::Key_Q});
     shortcut(u"settings"_s, tr("Settings"), {Qt::META | Qt::Key_I});
     shortcut(u"files"_s, tr("Files"), {Qt::META | Qt::Key_E});
-    shortcut(u"notifications"_s, tr("Notifications"), {Qt::META | Qt::Key_N, Qt::META | Qt::Key_A});
+    shortcut(u"notifications"_s, tr("Notifications"), {Qt::META | Qt::Key_N});
+    shortcut(u"controls"_s, tr("Control center"), {Qt::META | Qt::Key_A});
+    shortcut(u"play"_s, tr("Play or pause"), {Qt::Key_MediaPlay, Qt::Key_MediaTogglePlayPause, Qt::Key_MediaPause});
+    shortcut(u"next-song"_s, tr("Next song"), {Qt::Key_MediaNext});
+    shortcut(u"last-song"_s, tr("Previous song"), {Qt::Key_MediaPrevious});
     shortcut(u"power"_s, tr("Power options"), {Qt::META | Qt::Key_X});
     shortcut(u"shot-part"_s, tr("Screenshot of a part"), {Qt::Key_Print, Qt::META | Qt::SHIFT | Qt::Key_S});
     shortcut(u"shot-screen"_s, tr("Screenshot"), {Qt::META | Qt::Key_Print});

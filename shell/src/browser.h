@@ -1,4 +1,5 @@
 #pragma once
+#include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QObject>
 #include <QTimer>
@@ -25,6 +26,10 @@ class Browser : public QObject {
     Q_PROPERTY(QString doing MEMBER m_doing NOTIFY busyChanged)
     Q_PROPERTY(QString problem MEMBER m_problem NOTIFY problemChanged)
     Q_PROPERTY(bool canPaste READ canPaste NOTIFY clipChanged)
+    Q_PROPERTY(bool canUndo READ canUndo NOTIFY undoChanged)          // the last move or new name can be taken back
+    Q_PROPERTY(bool hidden MEMBER m_hidden WRITE setHidden NOTIFY itemsChanged)
+    Q_PROPERTY(bool looking READ looking NOTIFY itemsChanged)         // still searching
+    Q_PROPERTY(QStringList cut READ cut NOTIFY clipChanged)           // shown faded until they are pasted
 public:
     explicit Browser(QObject *parent = nullptr, const QString &home = {});
     ~Browser() override;
@@ -41,6 +46,10 @@ public:
     bool busy() const { return m_work != nullptr; }
     bool canPaste() const;
     void setSort(const QString &s);
+    void setHidden(bool on);
+    bool canUndo() const;
+    bool looking() const { return m_seek != nullptr; }
+    QStringList cut() const;
 
     Q_INVOKABLE void go(const QString &path);
     Q_INVOKABLE void back();
@@ -56,6 +65,13 @@ public:
     Q_INVOKABLE void stop();
     Q_INVOKABLE void remove(const QStringList &paths);            // for good; the trash is in Files
 
+    Q_INVOKABLE void undo();
+    Q_INVOKABLE void pack(const QStringList &paths, const QString &password);
+    Q_INVOKABLE void unpack(const QString &file, const QString &password = {});   // may ask for the password with locked()
+    Q_INVOKABLE void duplicate(const QStringList &paths);
+    Q_INVOKABLE QString newText();
+    Q_INVOKABLE void measure(const QStringList &paths);                // answers with measured()
+
     static bool fixed(const QString &path, const QString &home);   // Documents and the like, which stay put
     static QString kind(const QString &name, bool folder);
 
@@ -65,13 +81,19 @@ Q_SIGNALS:
     void busyChanged();
     void problemChanged();
     void clipChanged();
+    void undoChanged();
+    void locked(const QString &file, bool wrong);
+    void made(const QString &path);
+    void measured(const QStringList &paths, const QVariantMap &about);
 
 private:
     struct Work;
+    void fill(QFileInfoList found);
+    void look();
     void show(const QString &path);
     bool carry(const QStringList &paths, const QString &to, bool move);
     void refresh();
-    void start(const QString &doing, std::function<QString(std::atomic_bool &)> job);
+    void start(const QString &doing, std::function<QString(std::atomic_bool &)> job, std::function<void()> after = {});
     void say(const QString &problem);
 
     QString m_home, m_path, m_sort = QStringLiteral("name"), m_query, m_doing, m_problem;
@@ -79,5 +101,6 @@ private:
     QVariantList m_items;
     QFileSystemWatcher m_watch;
     QTimer m_soon;
-    std::shared_ptr<Work> m_work;
+    std::shared_ptr<Work> m_work, m_seek;
+    bool m_hidden = false;
 };
