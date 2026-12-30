@@ -4,7 +4,7 @@ import BMC.System
 Item {
     id: p
     focus: true
-    Keys.onEscapePressed: Shell.pane = ""
+    Keys.onEscapePressed: Shell.pane === "quick" ? quick.leave() : Shell.pane = ""
     MouseArea { anchors.fill: parent; onPressed: Shell.pane = "" }
     component Head: T { font.pixelSize: 18; font.weight: Font.DemiBold; font.letterSpacing: -.2 }
     component Sheet: Glass {
@@ -37,6 +37,7 @@ Item {
         Item { width: 1; height: 8 }
         MenuLine { icon: "sliders"; label: "Settings"; side: "Win I"; onClicked: Shell.open("settings") }
         MenuLine { icon: "grid"; label: "Edit widgets"; onClicked: Shell.pane = "widgets" }
+        MenuLine { icon: "sun"; label: "Edit control center"; onClicked: Shell.editControls() }
         MenuLine { icon: "keyboard"; label: "Keyboard shortcuts"; onClicked: Shell.open("settings", "keys") }
         Rectangle { width: parent.width; height: 1; color: Theme.fill2 }
         MenuLine { icon: "lock"; label: "Lock"; side: "Win L"; onClicked: Shell.lock() }
@@ -71,31 +72,11 @@ Item {
         Use { name: "Memory"; v: Sys.memTotal ? Sys.memUsed / Sys.memTotal : 0; text: Sys.memUsed.toFixed(1) + " of " + Sys.memTotal.toFixed(1) + " GB" }
     }
 
-    Sheet {
-        id: quick
-        name: "quick"; x: parent.width - width - 14; width: 340; gap: 10
-        onShownChanged: if (shown) { Net.clearProblem(); Net.refresh(true); Audio.refresh() }
-        Item {
-            width: parent.width; height: 26
-            Head { text: "Wi-Fi" }
-            Switch { visible: Net.available; label: "Wi-Fi"; on: Net.on; onFlipped: v => Net.setOn(v); anchors.right: parent.right }
-        }
-        T { visible: Net.wired; quiet: true; text: "Connected by cable." }
-        T { visible: !Net.available; quiet: true; width: parent.width; wrapMode: Text.WordWrap; text: "No Wi-Fi adapter found on this laptop." }
-        WifiList { visible: Net.available; width: parent.width }
-        Rectangle { width: parent.width; height: 1; color: Theme.fill2 }
-        component Dial: Item {
-            property string icon; property alias label: sl.label; property alias value: sl.value
-            signal moved(real v); signal tapped()
-            width: parent.width; height: 30
-            Press { width: 28; height: 28; label: parent.label; anchors.verticalCenter: parent.verticalCenter; onClicked: parent.tapped(); Glyph { name: parent.parent.icon; anchors.centerIn: parent } }
-            Slide { id: sl; x: 40; width: parent.width - 40; anchors.verticalCenter: parent.verticalCenter; onMoved: v => parent.moved(v) }
-        }
-        Dial { visible: Audio.available; icon: Audio.muted ? "mute" : "sound"; label: "Volume"; value: Audio.muted ? 0 : Audio.volume; onMoved: v => Audio.volume = v; onTapped: Audio.muted = !Audio.muted }
-        T { visible: !Audio.available; quiet: true; text: "No speakers or headphones found." }
-        Dial { visible: Sys.hasBrightness; icon: "sun"; label: "Brightness"; value: Sys.brightness; onMoved: v => Sys.brightness = v }
-        T { visible: Sys.hasBattery; quiet: true; text: "Battery " + Sys.battery + "%" + (Sys.charging ? ", plugged in" : "") }
-    }
+    ControlCenter { id: quick; visible: Shell.pane === "quick"; x: parent.width - width - 14; y: 54; onVisibleChanged: if (visible) { show(); rise(this) } }
+    Loader { anchors.fill: parent; active: Shell.pane === "controls"; onLoaded: { item.show(); p.rise(item) }
+        sourceComponent: Item { function show() { ed.show() } function leave() { ed.leave() } MouseArea { anchors.fill: parent; onPressed: Shell.pane = "" } ControlEditor { id: ed; anchors.horizontalCenter: parent.horizontalCenter; y: 58 } } }
+    NumberAnimation { id: up; property: "opacity"; from: 0; to: 1; duration: Theme.quick }
+    function rise(what) { up.stop(); up.target = what; up.start() }
 
     Sheet {
         id: find
@@ -108,7 +89,7 @@ Item {
                 .concat(find.pages.map(s => ({ name: s[0], kind: "Setting", app: "settings", go: () => Shell.open("settings", s[1]) })))
                 .concat(Files.items.map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", path: f.path, face: f.kind, go: () => Shell.openFile(f.path, f.kind) })))
                 .concat(q && seek.query ? seek.items.filter(f => !Files.items.some(d => d.path === f.path)).map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", path: f.path, face: f.kind, go: () => Shell.openFile(f.path, f.kind) })) : [])
-                .concat([{ name: "Lock", kind: "Action", icon: "lock", go: () => Shell.lock() }, { name: "Restart", kind: "Action", icon: "restart", go: () => Sys.restart() }, { name: "Shut down", kind: "Action", icon: "power", go: () => Sys.powerOff() }])
+                .concat([{ name: "Edit the control center", kind: "Action", icon: "sliders", go: () => Shell.editControls() }, { name: "Lock", kind: "Action", icon: "lock", go: () => Shell.lock() }, { name: "Restart", kind: "Action", icon: "restart", go: () => Sys.restart() }, { name: "Shut down", kind: "Action", icon: "power", go: () => Sys.powerOff() }])
             const hit = q ? all.filter(x => x.name.toLowerCase().includes(q)) : all.slice(0, 5)
             return hit.sort((a, b) => q ? (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) : 0).slice(0, 7)
         }

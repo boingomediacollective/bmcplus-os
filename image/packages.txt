@@ -93,5 +93,6 @@ qml6-module-org-kde-pipewire
 ffmpeg
 foot
 wl-clipboard
+libarchive13t64
 qml6-module-org-kde-kcmutils
 milou

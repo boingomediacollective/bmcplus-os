@@ -58,13 +58,26 @@ Glass {
                 T { text: pw.names[Sys.mode]; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
             }
         }
+        Repeater {   // controls the person put here
+            model: Shell.barControls
+            Tab {
+                id: extra
+                required property string modelData
+                readonly property var it: Tiles.find(modelData)
+                visible: Tiles.works(it); width: 34; label: (it?.name ?? "") + (it?.state && it.state() ? ", " + it.state() : "")
+                onClicked: it.slide || !it.tap ? Shell.toggle("quick") : it.tap()
+                Rectangle { visible: !!extra.it?.on && extra.it.on() && !extra.it.slide; anchors { bottom: parent.bottom; bottomMargin: 2; horizontalCenter: parent.horizontalCenter } width: 12; height: 3; radius: 2; color: Theme.on }
+                AppIcon { visible: !!extra.it?.app; app: extra.it?.app ?? ""; size: 20; anchors.centerIn: parent }
+                Glyph { visible: !extra.it?.app; name: extra.it && !extra.it.app ? Tiles.icon(extra.it) : ""; anchors.centerIn: parent }
+            }
+        }
         Tab {
             label: "Notifications"; width: 36; open: Shell.pane === "notes"; onClicked: Shell.toggle("notes")
             Glyph { name: "bell"; anchors.centerIn: parent }
             Rectangle { visible: Shell.unseen; width: 8; height: 8; radius: 4; color: "#ff6b7a"; x: 22; y: 5 }
         }
         Tab {
-            label: "Wi-Fi and sound"; width: st.implicitWidth + 18; open: Shell.pane === "quick"; onClicked: Shell.toggle("quick")
+            label: "Control center"; width: st.implicitWidth + 18; open: Shell.pane === "quick"; onClicked: Shell.toggle("quick")
             Row {
                 id: st; anchors.centerIn: parent; spacing: 10
                 Glyph { name: Net.wired ? "cable" : Net.current ? "wifi" : "wifi-off"; anchors.verticalCenter: parent.verticalCenter; opacity: Net.online ? 1 : .6 }

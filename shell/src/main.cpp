@@ -1,5 +1,6 @@
 #include "account.h"
 #include "audio.h"
+#include "blue.h"
 #include "browser.h"
 #include "capture.h"
 #include "desk.h"
@@ -8,9 +9,14 @@
 #include "glow.h"
 #include "glyphs.h"
 #include "hub.h"
+#include "links.h"
+#include "mixer.h"
 #include "network.h"
+#include "playing.h"
+#include "prefs.h"
 #include "programs.h"
 #include "relay.h"
+#include "screens.h"
 #include "session.h"
 #include "share.h"
 #include "system.h"
@@ -57,6 +63,7 @@ int main(int argc, char **argv)
     Audio audio;
     Desk desk(greeting);
     Files files;
+    Prefs prefs(greeting);
     Programs programs;
     if (!greeting)
         programs.connectWindows();
@@ -66,6 +73,7 @@ int main(int argc, char **argv)
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Audio", &audio);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Desk", &desk);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Files", &files);
+    qmlRegisterSingletonInstance("BMC.System", 1, 0, "Pref", &prefs);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Programs", &programs);
     qmlRegisterSingletonInstance("BMC.System", 1, 0, "Capture", &capture);
     // Parts the lock screen has no use for stay out of it. New parts register here too.
@@ -75,6 +83,11 @@ int main(int argc, char **argv)
     std::optional<Hub> hub;
     std::optional<Toolbox> toolbox;
     std::optional<Share> share;
+    std::optional<Blue> blue;
+    std::optional<Links> links;
+    std::optional<Mixer> mixer;
+    std::optional<Screens> screens;
+    std::optional<Playing> playing;
     if (!greeting) {
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Net", &network.emplace());
@@ -82,6 +95,11 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Hub", &hub.emplace(&*session));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Toolbox", &toolbox.emplace(&programs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Share", &share.emplace(&programs));
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Blue", &blue.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Links", &links.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Mixer", &mixer.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Screens", &screens.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Playing", &playing.emplace());
     }
     qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");
     qmlRegisterType<Relay>("BMC.System", 1, 0, "Relay");

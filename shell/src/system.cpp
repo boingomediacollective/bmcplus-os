@@ -156,6 +156,8 @@ void System::setBrightness(double v)
     Q_EMIT brightnessChanged();
 }
 
+bool System::keeps() const { return !fromUsb() || QFile::exists(u"/run/bmcplus/kept"_s); }
+
 bool System::fromUsb() const
 {
     return QFile::exists(u"/run/bmcplus/live"_s);
