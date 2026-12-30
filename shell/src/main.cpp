@@ -17,6 +17,7 @@
 #include "games.h"
 #include "glow.h"
 #include "glyphs.h"
+#include "health.h"
 #include "hub.h"
 #include "laptop.h"
 #include "guard.h"
@@ -112,6 +113,7 @@ int main(int argc, char **argv)
     // Parts the lock screen has no use for stay out of it. New parts register here too.
     std::optional<Session> session;
     std::optional<Lost> lost;
+    std::optional<Health> health;
     std::optional<Network> network;
     std::optional<Drives> drives;
     std::optional<Hub> hub;
@@ -151,6 +153,7 @@ int main(int argc, char **argv)
     if (!greeting) {
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Lost", &lost.emplace(&*session));
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Health", &health.emplace(&*lost));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Net", &network.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Hub", &hub.emplace(&*session));
