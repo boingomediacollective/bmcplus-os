@@ -21,7 +21,7 @@ QtObject {
 
     property string look: Desk.load("look", "dark")
     property string effects: Desk.load("effects", Sys.lightPicked ? "light" : "full")
-    property string wall: Desk.load("wall", "dark")
+    property string wall: { const w = Desk.load("wall", "dark"); return ["black", "mid"].includes(w) ? "dark" : w }   // two older ones are gone
     property string highlight: Desk.load("highlight", "blue")
     property bool moving: Desk.load("moving", true)
     property string motion: Desk.load("motion", "")           // off, quick or smooth; nothing follows the look
@@ -75,8 +75,9 @@ QtObject {
 
     // "own" is a picture from Pref.ownWall and "plain" the color in Pref.plainColor.
     readonly property var walls: [
-        { id: "dark", name: "Sapphire" }, { id: "crystal", name: "Platinum" }, { id: "black", name: "Black tie" },
-        { id: "mid", name: "Blue neon" }, { id: "ice", name: "Ice" }]
+        { id: "dark", name: "Sapphire" }, { id: "crystal", name: "Platinum" }, { id: "monolith", name: "Monolith" }, { id: "silk", name: "Silk" },
+        { id: "eclipse", name: "Eclipse" }, { id: "deep", name: "Deep glass" }, { id: "formation", name: "Formation" }, { id: "pearl", name: "Pearl" }, { id: "ice", name: "Ice" }]
+    readonly property bool paleWall: wall === "ice" || wall === "pearl"     // names on the desktop turn dark
 
     // `page` is the app's own file, such as "HubApp.qml", and `size` its window: [width, height, least width].
     // `later` says plainly what a not-yet-built app will do and when it comes.

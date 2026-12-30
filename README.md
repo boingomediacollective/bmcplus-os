@@ -71,7 +71,7 @@ In 0.1.0, sign-in uses a test account that is shown on the screen.
 - **Top bar:** BMC+ menu, search, power modes, notifications, Wi-Fi, sound, battery and clock.
 - **Dock:** choose the apps, the size, and the bottom or left side. Drop a file or folder on it to keep it there (new since 0.1.0).
 - **Widgets:** performance, exports, calendar, clock and notes. Drag them where you want them.
-- **Five backgrounds:** Sapphire, Platinum, Black tie, Blue neon and Ice, in dark or light, with a choice of highlight color.
+- **Nine backgrounds:** Sapphire, Platinum, Monolith, Silk, Eclipse, Deep glass, Formation, Pearl and Ice, plus your own pictures, in dark or light, with a choice of highlight color.
 - **Search:** apps, settings, files and actions like Lock or Shut down.
 - **Notifications:** pop-ups on the right, a list of recent ones, and Do not disturb.
 
