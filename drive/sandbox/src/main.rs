@@ -7,6 +7,8 @@ fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args[0] == "--peek" {
         peek::peek()
+    } else if args[0] == "--tests" {
+        peek::tests(args[1].as_ref(), args[2].as_ref())
     } else {
         peek::try_sandbox(args[0].as_ref(), &args[1..])
     }
@@ -89,6 +91,27 @@ mod peek {
                 }
             );
         }
+        Ok(())
+    }
+
+    /// Runs a program of `cargo test` inside, with `folder` as the only place it can write.
+    pub fn tests(exe: &Path, folder: &Path) -> Result<()> {
+        sandbox::allow(folder)?;
+        let at = folder.display().to_string();
+        let w = sandbox::start(
+            exe,
+            "--show-output --test-threads=4",
+            &[
+                ("TMP", at.clone()),
+                ("TEMP", at),
+                ("RUST_BACKTRACE", "1".into()),
+            ],
+        )?;
+        for l in BufReader::new(w.from.try_clone()?).lines() {
+            println!("{}", l?);
+        }
+        w.wait();
+        anyhow::ensure!(w.code() == 0, "ended with {:#x}", w.code());
         Ok(())
     }
 

@@ -24,6 +24,16 @@ jobs:
         if: steps.kept.outputs.cache-hit != 'true'
         with: { path: "~/.cargo/registry\ndrive/target", key: "rules-${{ hashFiles('drive/Cargo.lock') }}" }
       - run: cargo test --locked -p bmc-drive-core --features pretend
+      - name: The same rules, inside the sandbox
+        shell: pwsh
+        run: |
+          cargo build --locked -p bmc-sandbox
+          . tests/windows/disks.ps1
+          foreach ($d in "X", "Y") { foreach ($t in "store", "backup") {
+            $exe = Get-ChildItem "target/debug/deps/$t-*.exe" | Sort-Object LastWriteTime | Select-Object -Last 1
+            "== $t on $d"; target/debug/bmc-sandbox.exe --tests $exe.FullName "${d}:\BMC+ Shared"; if (!$?) { $bad = 1 }
+          } }
+          exit $bad
   sandbox:
     runs-on: windows-latest
     timeout-minutes: 15

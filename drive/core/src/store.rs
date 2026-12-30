@@ -131,6 +131,21 @@ pub(crate) fn root(p: &Path) -> std::io::Result<Dir> {
     Ok(d)
 }
 
+/// All the room on a folder's drive, and what is free.
+pub(crate) fn room_at(p: &Path) -> std::io::Result<(u64, u64)> {
+    #[cfg(windows)] // fs4 asks about the whole drive, which the sandbox may not
+    {
+        use std::os::windows::ffi::OsStrExt;
+        let name: Vec<u16> = p.as_os_str().encode_wide().chain([0]).collect();
+        let (mut free, mut all) = (0, 0);
+        // SAFETY: the name ends, and both numbers live past the call.
+        let ok = unsafe { windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(name.as_ptr(), &mut free, &mut all, std::ptr::null_mut()) };
+        if ok == 0 { Err(std::io::Error::last_os_error()) } else { Ok((all, free)) }
+    }
+    #[cfg(not(windows))]
+    fs4::statvfs(p).map(|s| (s.total_space(), s.available_space()))
+}
+
 impl Store {
     /// Make the folder on a drive someone picked. Keeps what is already in it.
     pub fn create(drive: &Path) -> io::Result<PathBuf> {
@@ -322,8 +337,8 @@ impl Store {
     }
 
     pub fn room(&self) -> Res<(u64, u64)> {
-        let s = fs4::statvfs(&self.place).map_err(|e| self.gone(fault(e)))?;
-        Ok((s.total_space(), s.available_space().saturating_sub(self.reserve)))
+        let (all, free) = room_at(&self.place).map_err(|e| self.gone(fault(e)))?;
+        Ok((all, free.saturating_sub(self.reserve)))
     }
 
     fn stage_name(id: &str) -> PathBuf {

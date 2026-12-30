@@ -271,7 +271,7 @@ impl Work<'_> {
     /// Today's copy matters more than old ones, so the oldest go first when it gets tight.
     fn make_room(&self, len: u64) -> io::Result<bool> {
         loop {
-            if fs4::available_space(self.place)? >= len.saturating_add(self.reserve) {
+            if crate::store::room_at(self.place)?.1 >= len.saturating_add(self.reserve) {
                 return Ok(true);
             }
             let Some(d) = self.older.as_ref().and(self.days()?.into_iter().next()) else { return Ok(false) };
