@@ -293,6 +293,7 @@ const PAGES = [
     { id: "live", group: "site", name: "Live", icon: "live", file: "HubLive.qml", badge: d => d.onAir.length ? -1 : 0 },
     { id: "news", group: "site", name: "News", icon: "news", file: "HubNews.qml" },
     { id: "numbers", group: "site", name: "Viewers", icon: "chart", file: "HubNumbers.qml" },
+    { id: "reel", group: "make", name: "Reel Book", icon: "book", file: "HubReel.qml" },
     { id: "scripts", group: "make", name: "Scripts", icon: "script", file: "HubScripts.qml" },
     { id: "places", group: "make", name: "Locations", icon: "place", file: "HubPlaces.qml" },
     { id: "people", group: "team", name: "Accounts", icon: "people", file: "HubPeople.qml" },

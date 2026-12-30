@@ -37,7 +37,7 @@ Item {
                 T { text: r.modelData.email; quiet: true; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight } }
             HubDot { width: 220; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                 tone: r.modelData.suspended ? "live" : !r.modelData.confirmed ? "wait" : r.modelData.role !== "viewer" ? "good" : "off"
-                text: r.modelData.suspended ? "Suspended" : !r.modelData.confirmed ? "Hasn’t confirmed their email" : r.modelData.role === "viewer" ? "Viewer, " + (r.modelData.last_watched ? "watched " + Words.ago(r.modelData.last_watched, HubData.now) : "hasn’t watched yet") : Words.roleName(r.modelData.role) }
+                text: r.modelData.suspended ? "Suspended" : !r.modelData.confirmed ? "Hasn’t confirmed their email" : r.modelData.role === "viewer" ? "Viewer, " + (r.modelData.last_watched ? "watched " + Words.low(Words.ago(r.modelData.last_watched, HubData.now)) : "hasn’t watched yet") : Words.roleName(r.modelData.role) }
         }
     }
 }

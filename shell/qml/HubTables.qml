@@ -15,7 +15,7 @@ Item {
     readonly property var cols: rows?.length ? Object.keys(rows[0]) : []
     readonly property var list: (rows ?? []).filter(r => Words.matches(query, cols.map(c => Words.cell(r[c]))))
     readonly property int most: 1000
-    function width_(c) { return /(^|_)id$|_at$|until|^day$/.test(c) ? 190 : /url|body|description|notes|path|email/.test(c) ? 260 : 150 }
+    function width_(c) { return /(^|_)id$|_at$|^last_|joined|until|^day$/.test(c) ? 190 : /url|body|description|notes|path|email/.test(c) ? 260 : 150 }
     function show(c, v) { const t = Words.cell(v); return /^\d{4}-\d\d-\d\dT/.test(t) ? Words.dateText(t, HubData.now) + ", " + Words.clock(new Date(t), Shell.clock24) : t.replace(/\s+/g, " ") }
     function read() {
         const id = table; rows = null; trouble = ""; open = null

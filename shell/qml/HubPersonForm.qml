@@ -9,7 +9,7 @@ HubSheet {
     readonly property bool me: row.id === Session.userId
     readonly property bool admin: row.role === "admin"
     title: row.name || row.email; yes: "Save"
-    fits: name.text.trim() !== ""
+    fits: name.text.trim() !== "" || !row.name
     function rpc(fn, args, done) { HubData.ask("POST", "rest/v1/rpc/" + fn, Object.assign({ target: row.id }, args), bad => done(bad)) }
     function once(fn, args, words) { f.closed(); rpc(fn, args, bad => { HubData.said(bad || words, !!bad, null); HubData.loadAccounts() }) }
     component Fact: Item { property string name; property string value; width: parent.width; height: 26; T { text: parent.name; quiet: true } T { text: parent.value; anchors.right: parent.right; width: parent.width - 130; horizontalAlignment: Text.AlignRight; elide: Text.ElideMiddle } }
@@ -17,7 +17,7 @@ HubSheet {
         Fact { name: "Email"; value: f.row.email }
         Fact { name: "Joined"; value: Words.dateText(f.row.joined, HubData.now) }
         Fact { name: "Last sign-in"; value: f.row.last_sign_in ? Words.ago(f.row.last_sign_in, HubData.now) : "Never" }
-        Fact { name: "Watched"; value: f.row.watched ? Words.many(f.row.watched, "video") + ", last " + Words.ago(f.row.last_watched, HubData.now) : "Nothing yet" }
+        Fact { name: "Watched"; value: f.row.watched ? Words.many(f.row.watched, "video") + ", last " + Words.low(Words.ago(f.row.last_watched, HubData.now)) : "Nothing yet" }
         Fact { name: "My List"; value: Words.many(f.row.saved, "title") } }
     HubWell { id: name; label: "Name"; most: 60; text: f.row.name; onTyped: f.dirty = true }
     HubPick { id: role; visible: !f.me; label: "What they may do"; options: Words.ROLES; value: f.row.role; info: (Words.ROLES.find(r => r.id === value) ?? Words.ROLES[0]).about; onPicked: f.dirty = true }
@@ -34,7 +34,7 @@ HubSheet {
     function save() {
         busy = true
         const steps = []
-        if (name.text.trim() !== row.name) steps.push(done => rpc("admin_set_name", { new_name: name.text.trim() }, done))
+        if (name.text.trim() !== (row.name ?? "")) steps.push(done => rpc("admin_set_name", { new_name: name.text.trim() }, done))
         if (!me && role.value !== row.role) steps.push(done => rpc("admin_set_role", { new_role: role.value }, done))
         if (!me && role.value === "production_manager" && (scope.value !== row.scope || role.value !== row.role)) steps.push(done => rpc("admin_set_scope", { new_scope: scope.value }, done))
         HubData.chain(steps, bad => { HubData.loadAccounts(); if (bad) { fail(bad); return } HubData.said("Saved.", false, null); closed() })

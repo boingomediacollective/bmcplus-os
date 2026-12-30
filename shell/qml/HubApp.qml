@@ -19,7 +19,7 @@ FocusScope {
     Timer { interval: 60000; repeat: true; running: Session.signedIn && hub.Window.active && !hub.form; onTriggered: HubData.load() }
     Shortcut { sequences: ["F5", "Ctrl+R"]; onActivated: HubData.load() }
     // Ctrl and 1 to 9 switch pages.
-    Repeater { model: Words.PAGES.slice(0, 9); Item { required property var modelData; required property int index; Shortcut { sequence: "Ctrl+" + (index + 1); enabled: !hub.form && Session.signedIn; onActivated: hub.go(modelData.id) } } }
+    Repeater { model: Words.PAGES.slice(0, 9); Item { required property var modelData; required property int index; Shortcut { sequence: "Ctrl+" + (index + 1); enabled: !hub.form && !sure.shown && Session.signedIn; onActivated: hub.go(modelData.id) } } }
 
     function go(id) { page = id; place = "" }
     // Opens whatever a line on the dashboard is about.
@@ -34,6 +34,8 @@ FocusScope {
     function edit(kind, row, extra) { form = { kind: kind, row: row ?? null, extra: extra ?? null } }
     // A new message to someone: in Mail when bmcOS has it, otherwise the address is copied.
     function write(to) { if (Shell.app("mail")) Shell.open("mail", to); else if (Programs.has("brave")) Programs.start("brave", ["mailto:" + to]) }
+    // Reel Book in a window of its own, without the browser around it.
+    function reel() { if (Programs.has("brave")) Programs.start("brave", ["--app=https://production.bmcplus.tv/"]); else browse("https://production.bmcplus.tv/") }
     function browse(url) {
         if (!url) return
         if (Programs.has("brave")) Programs.start("brave", [url]); else Shell.notify("hub", "Brave isn’t in this version", url)

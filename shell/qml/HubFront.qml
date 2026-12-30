@@ -13,7 +13,7 @@ HubPageBody {
     property bool busy: false
     property int at: 0
     readonly property var slide: slides[Math.min(at, slides.length - 1)] ?? null
-    readonly property var top: slide ? HubData.series.find(s => s.id === slide.id) : null
+    readonly property var shown: slide ? HubData.series.find(s => s.id === slide.id) : null
     function draft(list) { HubData.banner = list }
     function publish() {
         busy = true
@@ -35,14 +35,14 @@ HubPageBody {
             Btn { height: 38; visible: p.pending.length > 0; label: p.busy ? "Publishing…" : "Publish changes"; main: true; enabled: !p.busy; onClicked: p.publish() } } }
     // How the slide looks on a computer.
     Rectangle {
-        visible: !!p.top; width: parent.width; height: Math.min(280, width * .42); radius: 12; color: "#07101f"; clip: true
-        Image { id: art; anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1280; source: HubData.picture(p.top?.hero_wide_url || p.top?.backdrop_url || p.top?.cover_url) }
+        visible: !!p.shown; width: parent.width; height: Math.min(280, width * .42); radius: 12; color: "#07101f"; clip: true
+        Image { id: art; anchors.fill: parent; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1280; source: HubData.picture(p.shown?.hero_wide_url || p.shown?.backdrop_url || p.shown?.cover_url) }
         Rectangle { anchors.fill: parent; gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#e604070f" } GradientStop { position: .75; color: "#0004070f" } } }
         Column {
             x: 28; width: Math.min(420, parent.width * .6); spacing: 8; anchors.verticalCenter: parent.verticalCenter
-            T { text: { const m = p.slide?.mark || p.top?.studio_id || "bmc", l = p.slide?.label || (p.top ? Words.bannerLabel(p.top) : ""); return m === "none" ? l : HubData.studio(m) + "  " + l } color: "#c8d3e8"; font.pixelSize: 13; font.weight: Font.Medium; width: parent.width; elide: Text.ElideRight }
-            T { text: p.top?.name ?? ""; color: "#ffffff"; font.pixelSize: 32; font.weight: Font.Bold; font.letterSpacing: -.8; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
-            T { text: p.slide?.text || p.top?.description || ""; color: "#d6deec"; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight }
+            T { text: { const m = p.slide?.mark || p.shown?.studio_id || "bmc", l = p.slide?.label || (p.shown ? Words.bannerLabel(p.shown) : ""); return m === "none" ? l : HubData.studio(m) + "  " + l } color: "#c8d3e8"; font.pixelSize: 13; font.weight: Font.Medium; width: parent.width; elide: Text.ElideRight }
+            T { text: p.shown?.name ?? ""; color: "#ffffff"; font.pixelSize: 32; font.weight: Font.Bold; font.letterSpacing: -.8; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
+            T { text: p.slide?.text || p.shown?.description || ""; color: "#d6deec"; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight }
         }
         T { visible: p.pending.length > 0; text: "Not on the site yet"; color: "#ffffff"; font.pixelSize: 13; anchors { right: parent.right; top: parent.top; margins: 16 } }
     }
@@ -64,8 +64,8 @@ HubPageBody {
                     T { text: s.label; width: parent.width; elide: Text.ElideRight; font.pixelSize: 15; font.weight: Font.Medium }
                     T { text: s.title && !s.title.published && !s.title.coming_soon ? "Hidden, so it won’t show yet" : s.modelData.text || "Uses its description"; quiet: true; font.pixelSize: 13; width: parent.width; elide: Text.ElideRight } }
                 Row { id: tl; spacing: 6; anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                    Btn { label: ""; icon: "up"; enabled: s.index > 0; Accessible.name: "Move up"; onClicked: { p.draft(Words.moved(p.slides, s.index, s.index - 1)); p.at = s.index - 1 } }
-                    Btn { label: "Edit"; onClicked: p.app.edit("slide", s.modelData, s.title) }
+                    Btn { label: ""; icon: "up"; enabled: s.index > 0; Accessible.name: "Move up"; onClicked: { p.at = s.index - 1; p.draft(Words.moved(p.slides, s.index, s.index - 1)) } }
+                    Btn { label: "Edit"; onClicked: { p.at = s.index; p.app.edit("slide", s.modelData, s.title) } }
                     Btn { label: "Take off"; onClicked: p.draft(p.slides.filter(x => x.id !== s.modelData.id)) } }
             }
         }

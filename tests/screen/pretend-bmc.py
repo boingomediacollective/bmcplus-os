@@ -28,7 +28,7 @@ PEOPLE = [dict(id=i, email=e, name=n, role=r, joined=at(-j), last_sign_in=at(-l)
     ("sam", "sam@example.com", "Sam", "admin", 4000, 1, True, False, 12), ("alex", "alex@example.com", "Alex", "admin", 3900, 6, True, False, 7), ("jo", "jo@example.com", "Jo Rivera", "production_manager", 900, 30, True, False, 4),
     ("viewer", "viewer@example.com", "Viewer", "viewer", 700, 9, True, False, 5), ("new", "newcomer@example.com", "", "viewer", 3, 3, False, False, 0), ("bad", "loud@example.com", "Loud One", "viewer", 600, 200, True, True, 1))]
 T = dict(
-    series=[series("s1", "The Beginning"), series("s2", "The Awakening", "Movies", False, publish_at=at(50)), series("s3", "What's Up", "Skits"), series("s4", "Night Shift", cover_url="/art/s1.jpg")],
+    series=[series("s1", "The Beginning", featured=True, hero_order=0, backdrop_url="/art/s1.jpg"), series("s2", "The Awakening", "Movies", False, publish_at=at(50)), series("s3", "What's Up", "Skits"), series("s4", "Night Shift", cover_url="/art/s1.jpg", featured=True, hero_order=1, hero_text="New episodes every Friday")],
     episodes=[episode("e1", "s1", 1, "First light", "first-light.mp4"), episode("e2", "s1", 2, "Rooftop", "rooftop.mp4"), episode("e3", "s1", 3, "Last train", None, False), episode("e4", "s2", 1, "The Awakening", "awakening.mp4", False),
               episode("e5", "s3", 1, "What's Up", "whats-up.mp4")],
     streams=[stream("l1", "The Live Experience", 5), stream("l2", "Behind the scenes", 75, published=False, background_url="/art/s1.jpg"), stream("l3", "First stream", -400, ended=True)],
@@ -49,6 +49,9 @@ T = dict(
 FILES = [dict(name=n, size=int(s * GB), modified=int((NOW.timestamp() - h * 3600) * 1000), locked=False) for n, s, h in (("first-light.mp4", 1.4, 400), ("rooftop.mp4", 1.2, 300), ("awakening.mp4", 5.8, 20), ("whats-up.mp4", .4, 90), ("Trailer cut 2.mp4", .2, 2))]
 TRASH = [dict(name="old-cut.mp4", size=GB, modified=int((NOW.timestamp() - 700 * 3600) * 1000), locked=False)]
 STATS = [dict(episode_id="e1", viewers=23, finished=14, seconds=21000, last_watched=at(-2)), dict(episode_id="e5", viewers=17, finished=15, seconds=9000, last_watched=at(-5)), dict(episode_id="e2", viewers=9, finished=3, seconds=8000, last_watched=at(-9))]
+if os.environ.get("LIVE"):
+    T["streams"][0].update(is_live=True, starts_at=at(-1), background_url="/art/s1.jpg")
+    T["live_chat"] = [dict(id="m%d" % i, stream_id="l1", user_id=u, name=n, body=b, created_at=at(-.5), hidden=False, role=r) for i, (u, n, b, r) in enumerate([("viewer", "Viewer", "This looks amazing!", "viewer"), ("jo", "Jo Rivera", "Sound is good on our side.", "staff"), ("bad", "Loud One", "FIRST FIRST FIRST", "viewer")])]
 if os.environ.get("BARE"):
     PEOPLE = PEOPLE[:1]
     for k in T: T[k] = T[k] if k == "live_defaults" else []

@@ -84,7 +84,7 @@ HubPageBody {
                 Repeater { model: l.crowd ? l.people : []; Rectangle { required property var modelData; width: Math.min(cc.width, pn.implicitWidth + 22); height: 28; radius: 7; color: Theme.fill2; T { id: pn; text: parent.modelData.name || parent.modelData.email || "A viewer"; width: parent.width - 22; elide: Text.ElideRight; anchors.centerIn: parent } } } }
             Row {
                 width: parent.width; spacing: 8
-                HubWell { id: pin; width: parent.width - 80; hint: l.on?.pinned ? "Pinned: " + l.on.pinned : "Pin a message for everyone"; most: 300; onAccepted: pinIt.clicked() }
+                HubWell { id: pin; width: parent.width - pinIt.width - 8; hint: l.on?.pinned ? "Pinned: " + l.on.pinned : "Pin a message for everyone"; most: 300; onAccepted: pinIt.clicked() }
                 Btn { id: pinIt; height: 38; label: l.on?.pinned && !pin.text.trim() ? "Unpin" : "Pin"; enabled: pin.text.trim() !== "" || !!l.on?.pinned
                     onClicked: { if (!enabled) return; const t = pin.text.trim(); l.act("PATCH", "rest/v1/streams?id=eq." + l.on.id, { pinned: t || null }, t ? "Pinned." : "Unpinned."); pin.text = "" } }
             }
@@ -112,7 +112,7 @@ HubPageBody {
     Popup {
         id: rest
         property var about: ({})
-        y: 34; width: 230; padding: 6
+        x: (parent?.width ?? 0) - width; y: 34; width: 230; padding: 6
         background: Rectangle { radius: 10; color: Theme.light ? "#ffffff" : "#1a2030"; border.color: Theme.ring }
         component Pick: Press { id: k; property string text; label: text; solid: true; width: parent.width; height: 34; radius: 6; Rectangle { anchors.fill: parent; radius: 6; color: k.hovered ? Theme.fill2 : "transparent" } T { text: k.text; x: 10; width: parent.width - 20; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter } }
         contentItem: Column {

@@ -29,7 +29,6 @@ const QHash<QString, QString> &shapes()
         {u"maximize"_s, u"M5 5h14v14H5z"_s},
         {u"close"_s, u"M6 6l12 12M18 6L6 18"_s},
         {u"plus"_s, u"M12 5v14M5 12h14"_s},
-        {u"person"_s, u"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c.8-3.700 3.800-5.500 7.500-5.500s6.700 1.800 7.500 5.500"_s},
         {u"check"_s, u"M5 12.5l4.500 4.500L19 7.500"_s},
         {u"trash"_s, u"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"_s},
         {u"erase"_s, u"M9 6h11v12H9l-6-6zM12.5 9.5l5 5M17.5 9.5l-5 5"_s},
@@ -60,7 +59,6 @@ const QHash<QString, QString> &shapes()
         {u"mic"_s, u"M12 15a3.500 3.500 0 0 0 3.500-3.500v-5a3.500 3.500 0 0 0-7 0v5A3.500 3.500 0 0 0 12 15zM5 11a7 7 0 0 0 14 0M12 18v3"_s},
         {u"full"_s, u"M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"_s},
         {u"save"_s, u"M5 4h11l4 4v12H4V4zM8 4v5h7V4M8 20v-6h8v6"_s},
-<<<<<<< HEAD
         {u"banner"_s, u"M3 4h18v10H3zM3 18h5M10 18h5M17 18h4"_s},
         {u"people"_s, u"M9 11.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c.6-3.500 3.200-5 6.500-5s5.900 1.500 6.500 5M16 4.800a3.500 3.500 0 0 1 0 6.400M18 15.300c2 .6 3.200 2.200 3.500 4.700"_s},
         {u"news"_s, u"M4 10v4h3l9 5V5L7 10zM19 9.500a3.500 3.500 0 0 1 0 5M7 14l1.500 6h2.500l-1-4.500"_s},
@@ -75,9 +73,7 @@ const QHash<QString, QString> &shapes()
         {u"globe"_s, u"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"_s},
         {u"person"_s, u"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 21a7.500 7.500 0 0 1 15 0"_s},
         {u"list"_s, u"M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"_s},
-=======
         {u"motion"_s, u"M9 6h11v12H9zM5 8v8M2 10v4"_s},
->>>>>>> origin/claude/project-thread-tibw8w
         {u"plug"_s, u"M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"_s},
     };
     return s;
