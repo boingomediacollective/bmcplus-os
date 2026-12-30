@@ -1,2 +1,5 @@
 # Runs after the standard rules, so nothing puts the built-in drives back.
 SUBSYSTEM=="block", TEST!="/run/bmcplus/installed", KERNEL=="sd*|nvme*|mmcblk*|vd*|hd*", DEVPATH!="*/usb[0-9]*/*", ENV{UDISKS_IGNORE}="1", ENV{UDISKS_AUTO}="0", ENV{SYSTEMD_READY}="0"
+# The parts bmcOS itself lives on aren't places for files.
+SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="BMCPLUS|BMCOS|bmcOS-recovery|bmcOS-new|bmcOS-usb|bmcOS", ENV{UDISKS_IGNORE}="1", ENV{UDISKS_AUTO}="0"
+SUBSYSTEM=="block", ENV{DM_NAME}=="bmcos", ENV{UDISKS_IGNORE}="1", ENV{UDISKS_AUTO}="0"

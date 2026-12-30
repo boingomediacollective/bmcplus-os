@@ -8,7 +8,8 @@ QtObject {
 
     // Setup: intro, check, signin, user, pin, look, dock, ready. Then desk. The lock screen is a program of its own.
     // "laptop" is the installer or the recovery screen; from there nothing else can be reached.
-    property string stage: Laptop.mode === "install" || Laptop.mode === "recovery" ? "laptop" : Account.ready ? "desk" : "intro"
+    property string stage: Laptop.mode === "install" || Laptop.mode === "recovery" || Laptop.mode === "stick" && !Laptop.kept && !Laptop.fresh ? "laptop" : Account.ready ? "desk" : "intro"
+    property bool saveAsked: false        // the "save on this USB" step was opened from Settings
     readonly property bool inside: stage === "desk"
     property string pane: ""          // menu, power, find, widgets, notes, wifi or nothing
     property string ownFront: "bmcOS"

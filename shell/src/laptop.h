@@ -7,12 +7,16 @@
 // by itself what is allowed; this only carries questions and answers.
 class Laptop : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QString mode READ mode CONSTANT)   // install, recovery, desk (bmcOS is installed here) or nothing
+    Q_PROPERTY(QString mode READ mode CONSTANT)   // install, recovery, desk (bmcOS is installed here), stick (it runs from the USB) or nothing
+    Q_PROPERTY(bool kept READ kept CONSTANT)      // what you do survives a restart
+    Q_PROPERTY(bool fresh READ fresh CONSTANT)    // "Start fresh, without saving" was picked on the start menu
 public:
     explicit Laptop(QObject *parent = nullptr);
     Laptop(const QString &mode, const QString &socket, QObject *parent = nullptr);
     static QString modeFrom(const QByteArray &startLine);
     QString mode() const { return m_mode; }
+    bool kept() const;
+    bool fresh() const;
 
     // Ends in answered(name, reply). A reply with "problem" holds the words to show.
     Q_INVOKABLE void ask(const QString &name, const QVariantMap &with = {});

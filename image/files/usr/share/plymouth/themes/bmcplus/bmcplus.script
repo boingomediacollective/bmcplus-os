@@ -80,6 +80,10 @@ field.SetX(fx);
 field.SetY(fy);
 field.SetOpacity(0);
 hint = Sprite();
+keys = Sprite(Image.Text("US keyboard. Capital letters count.", 0.5, 0.55, 0.62, 1, "Geist 12"));
+keys.SetX(x0 + Math.Int((w - keys.GetImage().GetWidth()) / 2));
+keys.SetY(fy + 104);
+keys.SetOpacity(0);
 dot = Image("dot.png");
 most = 20;
 for (i = 0; i < most; i++) {
@@ -97,6 +101,7 @@ fun password(prompt, bullets) {
   hint.SetX(x0 + Math.Int((w - img.GetWidth()) / 2));
   hint.SetY(fy + 74);
   hint.SetOpacity(1);
+  keys.SetOpacity(1);
   for (i = 0; i < most; i++) {
     if (i < bullets) dots[i].SetOpacity(1); else dots[i].SetOpacity(0);
   }
@@ -106,6 +111,7 @@ fun normal() {
   global.asking = 0;
   field.SetOpacity(0);
   hint.SetOpacity(0);
+  keys.SetOpacity(0);
   for (i = 0; i < most; i++) dots[i].SetOpacity(0);
 }
 Plymouth.SetDisplayNormalFunction(normal);

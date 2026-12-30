@@ -8,7 +8,8 @@ class TestLaptop : public QObject {
 private Q_SLOTS:
     void knowsHowTheLaptopStarted()
     {
-        QCOMPARE(Laptop::modeFrom("boot=bmcplus bmcplus.id=A-B quiet\n"), QString());
+        QCOMPARE(Laptop::modeFrom("boot=bmcplus bmcplus.id=A-B quiet\n"), QStringLiteral("stick"));
+        QCOMPARE(Laptop::modeFrom("boot=casper quiet"), QString());
         QCOMPARE(Laptop::modeFrom("bmcplus.id=A-B bmcplus.install"), QStringLiteral("install"));
         QCOMPARE(Laptop::modeFrom("bmcplus.id=A-B bmcplus.recovery"), QStringLiteral("recovery"));
         QCOMPARE(Laptop::modeFrom("bmcplus.disk=1-2 bmcplus.slot=a"), QStringLiteral("desk"));

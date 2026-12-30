@@ -1,7 +1,6 @@
 [Unit]
-Description=bmcOS installer and drive settings
-ConditionKernelCommandLine=|bmcplus.install
-ConditionKernelCommandLine=|bmcplus.recovery
+Description=bmcOS installer, saved USB, updates and drive settings
+ConditionKernelCommandLine=|bmcplus.id
 ConditionKernelCommandLine=|bmcplus.disk
 Before=bmcplus-session.service
 [Service]

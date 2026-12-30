@@ -16,7 +16,21 @@ QString Laptop::modeFrom(const QByteArray &startLine)
     for (const QByteArray &w : words)
         if (w.startsWith("bmcplus.disk="))
             return u"desk"_s;
+    for (const QByteArray &w : words)
+        if (w.startsWith("bmcplus.id="))
+            return u"stick"_s;
     return {};
+}
+
+bool Laptop::kept() const
+{
+    return qEnvironmentVariableIsSet("BMC_LAPTOP") ? qEnvironmentVariableIntValue("BMC_KEPT") : QFile::exists(u"/run/bmcplus/kept"_s);
+}
+
+bool Laptop::fresh() const
+{
+    QFile f(u"/proc/cmdline"_s);
+    return f.open(QIODevice::ReadOnly) && f.readAll().simplified().split(' ').contains("bmcplus.fresh");
 }
 
 namespace {

@@ -81,6 +81,8 @@ class Hub:
             return self.open(urllib.request.Request(url, data=data, headers=head), timeout=30)
         except urllib.error.HTTPError as e:
             if e.code == 401:
+                if key:
+                    self.sign_out()
                 raise SignedOut("GitHub signed this laptop out. Sign in again.") from None
             if e.code in (403, 429):
                 raise Trouble("GitHub isn’t letting this laptop in right now. Try again later.") from None

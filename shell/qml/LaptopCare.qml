@@ -5,7 +5,9 @@ import BMC.System
 Item {
     id: s
     readonly property bool recovery: Laptop.mode === "recovery"
+    readonly property bool usb: Laptop.mode === "stick"
     // install: hello, checks, windows, erase, password, last, working, code, updated
+    // stick: save, savepass, working, code
     // recovery: home, repair, forgot, erase, password, last, working, code, updated
     property string step: "wait"
     property string problem
@@ -22,14 +24,19 @@ Item {
     readonly property string gb: disk ? Math.round(disk.size / 1e9) + " GB" : ""
 
     Component.onCompleted: Laptop.ask("look")
-    onStepChanged: { problem = ""; Qt.callLater(() => { const f = { password: pw1, last: word, repair: rpw, update: upw, forgot: fcode, code: proof }[step]; if (f) f.forceActiveFocus() }) }
+    onStepChanged: { problem = ""; Qt.callLater(() => { const f = { password: pw1, last: word, repair: rpw, update: upw, savepass: spw1, forgot: fcode, code: proof }[step]; if (f) f.forceActiveFocus() }) }
     function go(name, args) { problem = ""; busy = true; Laptop.ask(name, args ?? {}) }
-    function back() { const i = order.indexOf(step); step = i > 0 ? order[i - 1] : recovery ? "home" : "hello" }
+    function back() { if (usb) { step = "save"; return } const i = order.indexOf(step); step = i > 0 ? order[i - 1] : recovery ? "home" : "hello" }
     function savePassword() {
         if (pw1.text !== pw2.text) { problem = "The two passwords aren’t the same."; Audio.play("error"); return }
         if (pw1.text.length < 8) { problem = "Use at least 8 characters."; Audio.play("error"); return }
         password = pw1.text; step = "last"
     }
+    function saveHere() {
+        if (spw1.text !== spw2.text) { problem = "The two passwords aren’t the same."; Audio.play("error"); return }
+        doing = "save"; go("save_here", { password: spw1.text, word: sword.text })
+    }
+    function skip() { Shell.stage = Account.ready ? "desk" : "intro" }
     function start() { doing = "install"; go("install", { ticket: ticket, word: word.text, password: password }) }
 
     Connections {
@@ -46,7 +53,12 @@ Item {
                     return
                 }
                 s.info = r
-                if (s.step === "wait") s.step = s.job.code ? "code" : s.recovery ? "home" : "hello"
+                if (s.step === "wait" && s.usb && !s.job.code && !Shell.saveAsked && (!r.room || r.saved === "other")) {
+                    // Nothing to offer on this stick, so say why once and go on.
+                    Shell.notify("usb", "This USB can’t save", r.saved === "other" ? "There are other files on it. What you do is gone when you turn the laptop off." : "It needs 16 GB or more. What you do is gone when you turn the laptop off.")
+                    s.skip(); return
+                }
+                if (s.step === "wait") s.step = s.usb && !s.job.code ? "save" : s.job.code ? "code" : s.recovery ? "home" : "hello"
                 return
             }
             s.busy = false
@@ -54,7 +66,7 @@ Item {
             if (name === "checks") s.found = r.checks
             else if (name === "windows_usb") s.stick = r
             else if (name === "agree") { s.ticket = r.ticket; s.step = "password" }
-            else if (name === "install" || name === "update" || name === "repair") { pw1.text = pw2.text = word.text = rpw.text = upw.text = ""; s.step = "working"; follow.restart() }
+            else if (name === "install" || name === "update" || name === "repair" || name === "save_here") { spw1.text = spw2.text = sword.text = pw1.text = pw2.text = word.text = rpw.text = upw.text = ""; s.step = "working"; follow.restart() }
             else if (name === "password") { fcode.text = fnew.text = fagain.text = ""; s.step = "changed" }
             else if (name === "back") Sys.restart()
         }
@@ -116,6 +128,31 @@ Item {
         Column { x: 54; width: parent.width - 70; spacing: 2; anchors.verticalCenter: parent.verticalCenter
             T { text: ch.label; font.pixelSize: 15; font.weight: Font.DemiBold }
             T { text: ch.about; quiet: true; width: parent.width; elide: Text.ElideRight } }
+    }
+
+    // ---- the USB: save on it, or start fresh
+
+    Card {
+        name: "save"; title: s.info.saved === "closed" ? "Start over on this USB?" : "Save on this USB?"
+        about: s.info.saved === "closed" ? "This USB already has saved files. To use them, restart and pick “Run bmcOS from this USB”." : "Your files, apps, settings and sign-in can stay on this USB and come along to any laptop you plug it into."
+        Row_ { icon: "lock"; name: "Protected"; text: "Encrypted with a password, so a lost USB gives nothing away" }
+        Row_ { icon: "laptop"; name: "Not touched"; text: "This laptop’s own drive, and Windows on it" }
+        Gap {}
+        Go { label: s.info.saved === "closed" ? "Erase it and start over" : "Save on this USB"; onClicked: s.step = "savepass" }
+        Item { width: 1; height: 10 }
+        Btn { width: parent.width; big: true; label: Shell.saveAsked ? "Not now" : "Start fresh, without saving"; onClicked: s.skip() }
+    }
+    Card {
+        name: "savepass"; title: "Choose a USB password"; back: true
+        about: "You type it each time you start from this USB, before the desktop appears. It can be the same as your BMC+ password. Type it like on a US keyboard."
+        Label { visible: s.info.saved === "closed"; text: "Type ERASE to delete what’s saved now" }
+        Field { id: sword; visible: s.info.saved === "closed"; label: "Type ERASE to delete what’s saved now"; width: parent.width; onAccepted: spw1.forceActiveFocus() }
+        Label { text: "USB password" }
+        Field { id: spw1; label: "USB password"; secret: true; width: parent.width; onAccepted: spw2.forceActiveFocus() }
+        Label { text: "Type it again" }
+        Field { id: spw2; label: "Type it again"; secret: true; width: parent.width; onAccepted: s.saveHere() }
+        Problem {}
+        Go { enabled: !s.busy; label: s.busy ? "Starting" : "Continue"; onClicked: s.saveHere() }
     }
 
     // ---- installing
@@ -207,8 +244,8 @@ Item {
         Btn { width: parent.width; big: true; label: "Stop. Keep everything"; onClicked: s.recovery ? s.step = "home" : Sys.powerOff() }
     }
     Card {
-        name: "working"; title: s.doing === "update" ? "Updating bmcOS" : s.doing === "repair" ? "Repairing bmcOS" : "Installing bmcOS"
-        about: "Keep the charger" + (s.recovery ? "" : " and this USB") + " plugged in. The laptop stays awake by itself."
+        name: "working"; title: s.usb ? "Getting your USB ready" : s.doing === "update" ? "Updating bmcOS" : s.doing === "repair" ? "Repairing bmcOS" : "Installing bmcOS"
+        about: s.usb ? "Leave the USB plugged in. This takes about a minute." : "Keep the charger" + (s.recovery ? "" : " and this USB") + " plugged in. The laptop stays awake by itself."
         Gap {}
         Rectangle {
             width: parent.width; height: 8; radius: 4; color: Theme.fill2
@@ -223,13 +260,13 @@ Item {
     }
     Card {
         name: "code"; title: "Save your recovery code"
-        about: "bmcOS is on this laptop. If you ever forget your password, this code is the only other way in. Take a photo of it or write it down, and keep it away from the laptop."
+        about: (s.usb ? "This USB now saves what you do. If you forget its password" : "bmcOS is on this laptop. If you ever forget your password") + ", this code is the only other way in. Take a photo of it or write it down, and keep it away from the " + (s.usb ? "USB." : "laptop.")
         CodeCard { width: parent.width; code: s.job.code ?? "" }
         Label { topPadding: 18; text: "Type the last 5 characters, so I know you have it" }
         Field { id: proof; label: "The last 5 characters of the code"; width: parent.width }
         Gap {}
-        Go { enabled: proof.text.trim().toUpperCase() === (s.job.code ?? "-----x").slice(-5); label: "Restart into bmcOS"; onClicked: Sys.restart() }
-        Words { visible: !s.recovery; topPadding: 10; quiet: true; horizontalAlignment: Text.AlignHCenter; text: "Take the USB out when the screen goes dark." }
+        Go { enabled: proof.text.trim().toUpperCase() === (s.job.code ?? "-----x").slice(-5); label: s.usb ? "Restart to finish" : "Restart into bmcOS"; onClicked: Sys.restart() }
+        Words { visible: !s.recovery; topPadding: 10; quiet: true; horizontalAlignment: Text.AlignHCenter; text: s.usb ? "Leave the USB in. Pick “Run bmcOS from this USB” again, then type your new password." : "Take the USB out when the screen goes dark." }
     }
     Card {
         name: "update"; title: "Update to " + (s.info.version ?? "this version"); about: "Your files, apps and settings stay. If the new version doesn’t start, the laptop goes back to the one you have now."; back: true
@@ -244,7 +281,7 @@ Item {
     }
     Card {
         name: "failed"; title: "That didn’t work"; about: s.problem
-        Words { visible: !!s.job.erased; bottomPadding: 16; text: s.recovery ? "The drive is partly erased. Start over from here, or from your BMC+ USB." : "The drive is partly erased, so the laptop can’t start on its own yet. This USB still works. Try again." }
+        Words { visible: !!s.job.erased; bottomPadding: 16; text: s.usb ? "What was saved on this USB is erased. The laptop itself wasn’t touched." : s.recovery ? "The drive is partly erased. Start over from here, or from your BMC+ USB." : "The drive is partly erased, so the laptop can’t start on its own yet. This USB still works. Try again." }
         Words { visible: !s.job.erased; bottomPadding: 16; text: "Nothing was erased." }
         Go { label: "Start again"; onClicked: { s.job = {}; s.step = "wait"; Laptop.ask("look") } }
         Item { width: 1; height: 10 }

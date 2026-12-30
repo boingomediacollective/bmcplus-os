@@ -7,8 +7,9 @@ loader.exec_module(disk)
 
 words = disk.start_words()
 slot = words.get("bmcplus.slot")
-if disk.mode_from(words) == "desk" and slot in ("a", "b"):
-    w = disk.Work("desk", words)
+mode = disk.mode_from(words)
+if mode in ("desk", "stick") and slot in ("a", "b"):
+    w = disk.Work(mode, words)
     with w.boot(w.own()) as b:
         e = disk.unpack_env((b / "bmcplus/bootenv").read_text())
         # Trying the previous version once from the boot screen doesn't make it the usual one.

@@ -1,6 +1,6 @@
 # Starts bmcOS: a read-only system with a scratch layer in memory on top.
-# From the USB, and from the laptop's recovery partition, nothing else is touched, and built-in drives are locked
-# against writing (see 00-bmcplus-guard.rules). Installed, the system sits in the laptop's encrypted partition,
+# From the USB, and from the laptop's recovery partition, built-in drives are locked against writing (see
+# 00-bmcplus-guard.rules). If the USB has a saved part, it is opened with its password unless this is a fresh start. Installed, the system sits in the laptop's encrypted partition,
 # and the folders listed in /usr/lib/bmcplus/keep.d are kept there too.
 
 say() {
@@ -58,13 +58,14 @@ open_with() {
 	printf %s "$1" | cryptsetup open --type luks2 --allow-discards --key-file=- "$2" bmcos 2>/dev/null
 }
 
+# open_disk PARTITION WHAT
 open_disk() {
-	words="Password"
+	words="$2"
 	while :; do
 		typed=$(ask "$words")
 		words="That isn’t right. Try again, or type your recovery code."
-		[ -n "$typed" ] || { words="Password"; continue; }
-		say "Opening your laptop"
+		[ -n "$typed" ] || { words="$2"; continue; }
+		say "Opening"
 		open_with "$typed" "$1" && break
 		code=$(plain_code "$typed")
 		if [ ${#code} = 25 ] && open_with "$code" "$1"; then
@@ -80,14 +81,40 @@ open_disk() {
 start_usb() {
 	mkdir -p /run/bmcplus/usb
 	find_usb || give_up "Can’t find the BMC+ USB. Plug it into another port, then hold the power button to restart."
-	mount -t squashfs -o ro,loop /run/bmcplus/usb/bmcplus/system.img /run/bmcplus/system ||
-		give_up "The BMC+ USB looks damaged. Make it again on your Mac."
+	if [ -n "$BMC_SLOT" ]; then
+		mkdir -p /run/bmcplus/new
+		mount -t ext4 -o noatime,nosuid,nodev "${dev%1}2" /run/bmcplus/new &&
+			mount -t squashfs -o ro,loop "/run/bmcplus/new/systems/$BMC_SLOT/system.img" /run/bmcplus/system ||
+			give_up "This version of bmcOS is damaged. Hold the power button, then start again. After two tries the USB goes back by itself."
+	else
+		mount -t squashfs -o ro,loop /run/bmcplus/usb/bmcplus/system.img /run/bmcplus/system ||
+			give_up "The BMC+ USB looks damaged. Make it again on your Mac."
+	fi
 	: > /run/bmcplus/live
+	echo memory > /run/bmcplus/space
+	[ -z "$BMC_FRESH" ] && [ "$(blkid -p -o value -s LABEL "${dev%1}3" 2>/dev/null)" = bmcOS-usb ] || return 0
+	mkdir -p /run/cryptsetup
+	open_disk "${dev%1}3" "USB password"
+	# A stick can be pulled out at any moment, so little may wait in memory.
+	echo 500 > /proc/sys/vm/dirty_expire_centisecs
+	echo 200 > /proc/sys/vm/dirty_writeback_centisecs
+	echo 67108864 > /proc/sys/vm/dirty_bytes
+	open_kept kept "What’s saved on this USB couldn’t be opened. Hold the power button, then pick “Start fresh”."
+}
+
+# open_kept WORD IF_NOT
+open_kept() {
+	mkdir -p /run/bmcplus/disk
+	chmod 700 /run/bmcplus/disk
+	e2fsck -p /dev/mapper/bmcos >/dev/null 2>&1
+	mount -t ext4 -o noatime,nodev /dev/mapper/bmcos /run/bmcplus/disk || give_up "$2"
+	: > /run/bmcplus/unlocked
+	: > /run/bmcplus/kept
+	echo "$1" > /run/bmcplus/space
 }
 
 start_installed() {
-	mkdir -p /run/bmcplus/disk /run/cryptsetup
-	chmod 700 /run/bmcplus/disk
+	mkdir -p /run/cryptsetup
 	tries=0
 	until dev=$(find_id "$BMC_DISK"); do
 		tries=$((tries + 1))
@@ -99,13 +126,10 @@ start_installed() {
 	udevadm settle --timeout=10
 	name=${dev#/dev/}
 	for d in $(cd /sys/class/block/"$name"/.. && for x in "${PWD##*/}" *; do [ -b "/dev/$x" ] && echo "/dev/$x"; done); do blockdev --setrw "$d"; done
-	open_disk "$dev"
-	e2fsck -p /dev/mapper/bmcos >/dev/null 2>&1
-	mount -t ext4 -o noatime,nodev /dev/mapper/bmcos /run/bmcplus/disk ||
-		give_up "Your files couldn’t be opened. Hold the power button, then start Recovery from the boot screen."
+	open_disk "$dev" "Laptop password"
+	open_kept disk "Your files couldn’t be opened. Hold the power button, then start Recovery from the boot screen."
 	mount -t squashfs -o ro,loop "/run/bmcplus/disk/systems/$BMC_SLOT/system.img" /run/bmcplus/system ||
 		give_up "This copy of bmcOS is damaged. Hold the power button, then start the previous version from the boot screen."
-	: > /run/bmcplus/unlocked
 }
 
 # Puts the kept folders in place. A new one starts as a copy of what the system has there.
@@ -128,22 +152,23 @@ keep_folders() {
 }
 
 mountroot() {
-	BMC_SLOT=a
 	for x in $(cat /proc/cmdline); do
 		case $x in
 			bmcplus.id=*) BMC_ID=${x#bmcplus.id=} ;;
 			bmcplus.disk=*) BMC_DISK=${x#bmcplus.disk=} ;;
+			bmcplus.slot=a) BMC_SLOT=a ;;
 			bmcplus.slot=b) BMC_SLOT=b ;;
+			bmcplus.fresh|bmcplus.install|bmcplus.recovery) BMC_FRESH=1 ;;
 		esac
 	done
 	for m in loop squashfs overlay vfat nls_cp437 nls_iso8859-1 usb-storage uas sd_mod dm_crypt aesni_intel; do modprobe -q $m; done
 	mkdir -p /run/bmcplus/system /run/bmcplus/scratch
-	if [ -n "$BMC_DISK" ]; then start_installed; else start_usb; fi
+	if [ -n "$BMC_DISK" ]; then BMC_SLOT=${BMC_SLOT:-a}; start_installed; else start_usb; fi
 	mount -t tmpfs -o mode=755,size=70% scratch /run/bmcplus/scratch
 	mkdir /run/bmcplus/scratch/top /run/bmcplus/scratch/work
 	mount -t overlay -o lowerdir=/run/bmcplus/system,upperdir=/run/bmcplus/scratch/top,workdir=/run/bmcplus/scratch/work bmcplus "$rootmnt" ||
 		give_up "bmcOS couldn’t start. Make the USB again on your Mac."
-	[ -z "$BMC_DISK" ] || keep_folders
+	[ ! -e /run/bmcplus/kept ] || keep_folders
 }
 
 mount_top() { :; }

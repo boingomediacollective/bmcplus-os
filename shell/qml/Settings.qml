@@ -4,7 +4,7 @@ import BMC.System
 Item {
     id: s
     readonly property var pages: [["account", "Account", "person"], ["look", "Appearance", "paint"], ["dock", "Dock", "dock"], ["widgets", "Widgets", "grid"], ["sound", "Sound", "sound"], ["screen", "Screen and clock", "sun"],
-        ["touch", "Touchpad", "touchpad"], ["wifi", "Wi-Fi", "wifi"], ["power", "Power and performance", "power"], ["lock", "Lock and PIN", "lock"], ["keys", "Keyboard shortcuts", "keyboard"], ["about", "About", "info"]].concat(Laptop.mode === "desk" ? [["laptop", "This laptop", "laptop"]] : [])
+        ["touch", "Touchpad", "touchpad"], ["wifi", "Wi-Fi", "wifi"], ["power", "Power and performance", "power"], ["lock", "Lock and PIN", "lock"], ["keys", "Keyboard shortcuts", "keyboard"], ["about", "About", "info"]].concat(Laptop.mode === "desk" ? [["updates", "Updates", "restart"], ["laptop", "This laptop", "laptop"]] : Laptop.mode !== "stick" ? [] : Laptop.kept ? [["updates", "Updates", "restart"], ["laptop", "This USB", "usb"]] : [["laptop", "This USB", "usb"]])
     Rectangle { id: side; width: 218; height: parent.height; color: Theme.fill; Rectangle { width: 1; height: parent.height; anchors.right: parent.right; color: Theme.fill2 } }
     Column {
         x: 10; y: 12; width: side.width - 20; spacing: 2
@@ -31,7 +31,7 @@ Item {
             id: page
             x: 28; y: 22; width: Math.min(parent.width - 56, 640)
             T { text: s.pages.find(p => p[0] === Shell.settingsPage)[1]; font.pixelSize: 24; font.weight: Font.DemiBold; font.letterSpacing: -.5; bottomPadding: 14 }
-            Loader { width: parent.width; sourceComponent: ({ account: account, look: look, dock: dock, widgets: widgets, sound: sound, screen: screen, touch: touch, wifi: wifi, power: power, lock: lock, keys: keys, about: about, laptop: laptop })[Shell.settingsPage] }
+            Loader { width: parent.width; sourceComponent: ({ account: account, look: look, dock: dock, widgets: widgets, sound: sound, screen: screen, touch: touch, wifi: wifi, power: power, lock: lock, keys: keys, about: about, laptop: laptop, updates: updates })[Shell.settingsPage] }
         }
     }
     component Toggle: Line { id: tg; property bool on; signal flipped(bool on); Switch { label: tg.title; on: tg.on; onFlipped: v => tg.flipped(v) } }
@@ -43,6 +43,7 @@ Item {
             Field { id: un; label: "Name on this laptop"; width: 220; height: 38; text: Account.username; onAccepted: { parent.parent.why = Account.takeUsername(text); if (!parent.parent.why) Shell.notify("check", "Name changed", Account.displayName) } } }
         T { topPadding: 14; quiet: true; width: parent.width; wrapMode: Text.WordWrap; text: "Signing out keeps your files here, and your PIN or password still opens the laptop." } } }
     Component { id: laptop; LaptopPage {} }
+    Component { id: updates; UpdatePage {} }
     Component { id: look; LookPicker {} }
     Component { id: dock; DockPicker {} }
     Component { id: widgets; Column { Repeater { model: [["perf", "Performance"], ["export", "Exports"], ["cal", "Calendar"], ["clock", "Clock"], ["notes", "Notes"]]

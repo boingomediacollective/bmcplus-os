@@ -6,19 +6,24 @@ to do depends on how the laptop was started, read from the kernel's start line a
 
   bmcplus.install    from the USB, "Install bmcOS"      look, checks, windows_usb, agree, install, update
   bmcplus.recovery   the laptop's recovery screen       look, agree, install (fresh), back, repair, password
-  bmcplus.disk       bmcOS installed on the laptop      look, password, code, back, recovery
-  anything else      trying bmcOS from the USB          nothing: the service doesn't start
+  bmcplus.disk       bmcOS installed on the laptop      look, password, code, back, recovery, and new versions
+  bmcplus.id alone   running bmcOS from the USB         look, save_here, password, code, back, and new versions,
+                                                        on the USB itself and never on a built-in drive
 
 Layout of an installed laptop: 1 the start partition (kernels, not secret), 2 recovery (a full copy of bmcOS that
 can start without the password), 3 everything else, encrypted: systems/a, systems/b and keep/.
+Layout of a USB that saves: 1 what the USB maker wrote, never changed, 2 newer versions: systems/, bmcplus/ and
+bootenv, 3 what is saved, encrypted: keep/.
 Passwords go to cryptsetup through pipes, never on a command line, in a file or in a log.
 """
-import hashlib, json, os, pathlib, re, secrets, shutil, socket, socketserver, struct, subprocess, sys, tempfile, threading, time
+import hashlib, importlib.machinery, importlib.util, json, os, pathlib, re, secrets, shutil, socket, socketserver, struct, subprocess, sys, tempfile, threading, time
 
 RUN = pathlib.Path("/run/bmcplus")
 SHARE = pathlib.Path("/usr/share/bmcplus/boot")
 MAPPER = "bmcos"
 LABEL = "bmcOS"
+STICK, STICK_NEW = "bmcOS-usb", "bmcOS-new"
+MIN_STICK = 14.5 * 10 ** 9
 GB = 1000 ** 3
 MIB = 1 << 20
 MIN_DISK = 60 * GB
@@ -28,8 +33,16 @@ ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 WINDOWS_PARTS = {"e3c9e316-0b5c-4db8-817d-f92df00215ae", "de94bba4-06d1-4d40-a16a-bfd50179d6ac"}
 
 
-class Problem(Exception):
-    """Something to tell the person, in their words."""
+def beside(name):
+    """Loads another part of bmcOS that sits next to this file."""
+    loader = importlib.machinery.SourceFileLoader("bmcplus_" + name, os.path.join(os.path.dirname(os.path.realpath(__file__)), name))
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(m)
+    return m
+
+
+updates = beside("updates")
+Problem = updates.Trouble   # something to tell the person, in their words
 
 
 # ---- small tools
@@ -81,7 +94,7 @@ def mode_from(words):
         return "recovery"
     if words.get("bmcplus.disk"):
         return "desk"
-    return ""
+    return "stick" if words.get("bmcplus.id") else ""
 
 
 # ---- passwords and the recovery code
@@ -151,6 +164,16 @@ def inner_disks(sys_root="/sys"):
         if d.size:
             out.append(d)
     return out
+
+
+def usb_disk(uuid, sys_root="/sys"):
+    """The stick bmcOS started from. Only ever something plugged in over USB."""
+    for p in (pathlib.Path(sys_root) / "block").glob("sd*"):
+        if re.search(r"/usb\d", os.path.realpath(p)) and uuid:
+            d = Disk(p.name, sys_root)
+            if d.parts() and blkid(d.part(1)).get("UUID", "").upper() == uuid.upper():
+                return d
+    raise Problem("The USB can’t be found. Plug it back in and restart.")
 
 
 def blkid(dev):
@@ -321,6 +344,10 @@ class Work:
         self.deal = None      # what the person agreed to erase
         self.misses, self.wait_until = 0, 0.0
         self.source = RUN / "usb"
+        self.hub = updates.Hub() if mode in ("desk", "stick") else None
+        self.checking = False
+        self.signing = {}     # a GitHub code that is waiting to be typed
+        self.staged = ""      # the version that takes over at the next restart
 
     # -- called by the screens
 
@@ -328,11 +355,13 @@ class Work:
         out = {"mode": self.mode, "job": self.job}
         if self.job.get("running"):
             return out
-        out["version"] = self.about(self.source).get("version", "") if self.mode != "desk" else self.slot_version()
-        if self.mode == "desk":
-            boot = self.env()
-            other = "b" if self.words.get("bmcplus.slot") == "a" else "a"
-            out.update(previous=boot.get(f"v{other}", ""), fell_back="bmcplus.fellback" in self.words, by_code=(RUN / "by-code").exists())
+        running = self.mode in ("desk", "stick")
+        out["version"] = self.slot_version() if running else self.about(self.source).get("version", "")
+        if running:
+            out.update(previous=self.before(self.env())[1], fell_back="bmcplus.fellback" in self.words, by_code=(RUN / "by-code").exists())
+            if self.mode == "stick":
+                d = self.own()
+                out.update(saved=self.saved(d), size=d.size, room=d.size >= MIN_STICK, fresh="bmcplus.fresh" in self.words)
             return out
         out["disks"] = []
         for d in self.disks():
@@ -425,21 +454,214 @@ class Work:
         """Starts the previous version from the next restart on. Files are not touched."""
         with self.busy(), self.writing(self.own()) as d, self.boot(d) as b:
             e = unpack_env((b / "bmcplus/bootenv").read_text())
-            now = self.words.get("bmcplus.slot") or e.get("slot", "a")
-            other = "b" if now == "a" else "a"
-            if not e.get("v" + other) or not (b / "bmcplus" / other / "vmlinuz").exists():
-                raise Problem("There’s no previous version on this laptop yet.")
+            other, version = self.before(e)
+            if not version or (other and not (b / "bmcplus" / other / "vmlinuz").exists()):
+                raise Problem("There’s no previous version here yet.")
             write_env(b, slot=other, good=other, tries="", next="")
-        return {"version": e["v" + other]}
+        return {"version": version}
+
+    def before(self, e):
+        """The copy next to this one, and its version. On a USB that is what the USB maker wrote, until there are two newer ones."""
+        now = self.words.get("bmcplus.slot") or ("" if self.mode == "stick" else e.get("slot", "a"))
+        other = "b" if now == "a" else "a"
+        if self.mode == "stick" and now and not e.get("v" + other):
+            return "", self.about(self.source).get("version", "")
+        return other, e.get("v" + other, "")
+
+    # -- a USB that saves
+
+    def saved(self, d):
+        """open: in use now. closed: on the stick, but this start is a fresh one. other: something that isn't ours."""
+        if (RUN / "kept").exists():
+            return "open"
+        more = d.parts()[1:]
+        if not more:
+            return "none"
+        i = blkid(d.part(3))
+        return "closed" if i.get("TYPE") == "crypto_LUKS" and i.get("LABEL") == STICK else "other"
+
+    def save_here(self, q):
+        """Makes the encrypted part on the stick. What an earlier one held is only erased after the typed word."""
+        d, pw = self.own(), q.get("password")
+        state = self.saved(d)
+        if state == "open":
+            raise Problem("This USB already saves what you do.")
+        if state == "other":
+            raise Problem("There are other files on this USB. Make it again on your Mac first.")
+        if state == "closed" and str(q.get("word", "")).strip() != WORD:
+            raise Problem(f"Type {WORD} in capital letters.")
+        if d.size < MIN_STICK:
+            raise Problem("This USB is too small to save on. It needs 16 GB or more.")
+        if not isinstance(pw, str) or (why := password_problem(pw)):
+            raise Problem(why if isinstance(pw, str) else "Type a password.")
+        self.start(lambda: self.do_save_here(d, pw))
+        return {}
+
+    def do_save_here(self, d, pw):
+        """Everything after the first part, which bmcOS is running from and which stays as it is."""
+        if self.own().dev != d.dev or self.saved(d) not in ("none", "closed"):
+            raise Problem("The USB changed. Restart and try again.")
+        self.step("Making room", 5, erased=True)
+        if len(d.parts()) > 1:
+            run("cryptsetup", "erase", "--batch-mode", d.part(3), check=False)
+            self.wipe(d.part(3))
+            for n in (3, 2):
+                run("sfdisk", "--no-reread", "--no-tell-kernel", "--quiet", "--delete", d.dev, n, check=False)
+                run("partx", "--delete", "--nr", n, d.dev, check=False)
+        new = 6 if d.size > 28 * GB else 5
+        run("sfdisk", "--no-reread", "--no-tell-kernel", "--quiet", "--wipe-partitions", "always", "--append", d.dev,
+            feed=f"size={new << 21}, type=83\ntype=83\n")
+        run("partx", "--update", "--nr", "2:3", d.dev)
+        run("udevadm", "settle", "--timeout=20", check=False)
+        run("mkfs.ext4", "-q", "-F", "-m", "0", "-L", STICK_NEW, d.part(2))
+        self.step("Encrypting your space", 30)
+        run("cryptsetup", "luksFormat", "--type", "luks2", "--cipher", "aes-xts-plain64", "--key-size", "512", "--label", STICK,
+            *self.kdf(), "--key-file", "{0}", d.part(3), secrets_=(pw,))
+        code = self.add_code(d.part(3), pw)
+        self.step("Getting it ready", 70)
+        with Opened(d.part(3), pw) as inner:
+            run("mkfs.ext4", "-q", "-F", "-m", "1", "-L", "bmcOS", inner)
+            with Mounted(inner, "ext4") as t:
+                os.chmod(t, 0o700)
+        with self.boot(d) as b:
+            (b / "bmcplus").mkdir(exist_ok=True)
+            write_env(b)
+        self.step("Checking that it opens", 90)
+        self.test(d.part(3), plain_code(code))
+        os.sync()
+        return {"code": code}
 
     def recovery(self, _):
         with self.busy(), self.writing(self.own()) as d, self.boot(d) as b:
             write_env(b, next="recovery")
         return {}
 
+    # -- new versions, on an installed laptop
+
+    def news(self, _):
+        """Everything the updates page shows. Doesn't go online."""
+        new, at = self.hub.known(self.slot_version())
+        e = {} if self.job.get("running") else self.env()
+        here = self.words.get("bmcplus.slot", "")
+        if e.get("slot") not in ("", None, here):      # the other copy is set to start next, for the first time
+            self.staged = e.get("v" + e["slot"], "") if e.get("tries", "") == "" and e.get("good", "") == here else ""
+        failed = self.hub.read("failed.json").get("version")
+        return {"version": self.slot_version(), "job": self.job, "account": self.hub.login(), "first": self.hub.first(), "ready": bool(self.hub.client) and (RUN / "kept").exists(),
+                "new": {k: new[k] for k in ("version", "size", "notes", "early")} | {"failed": new["version"] == failed} if new else None,
+                "checked": int(at), "checking": self.checking, "staged": self.staged,
+                "code": self.signing.get("code", ""), "trouble": self.signing.get("trouble", "")}
+
+    def news_check(self, q):
+        """Looks on GitHub in the background; `news` has the answer once "checking" is over."""
+        if self.hub.login() and not self.checking:
+            self.checking, self.signing = True, {}
+
+            def go():
+                try:
+                    self.hub.newest(self.slot_version())
+                except Problem as e:
+                    self.signing = {"trouble": str(e)}
+                except Exception as e:
+                    log(f"check: {type(e).__name__}")
+                    self.signing = {"trouble": "Something went wrong. Try again later."}
+                finally:
+                    self.checking = False
+            threading.Thread(target=go, daemon=True).start()
+        return self.news(q)
+
+    def news_sign_in(self, q):
+        deal = self.signing = self.hub.begin()
+
+        def wait():
+            while self.signing is deal:
+                time.sleep(deal["every"])
+                try:
+                    if self.signing is not deal:
+                        return
+                    if self.hub.finished(deal):
+                        self.signing = {}
+                        self.hub.newest(self.slot_version())
+                        return
+                    if time.time() > deal["until"]:
+                        raise Problem("That code ran out. Get a new one.")
+                except Problem as e:
+                    if "reach GitHub" in str(e) and time.time() < deal["until"]:
+                        continue
+                    if self.signing is deal:
+                        self.signing = {"trouble": str(e)}
+                    return
+                except Exception as e:
+                    log(f"sign-in: {type(e).__name__}")
+                    self.signing = {"trouble": "Something went wrong. Get a new code."}
+                    return
+        threading.Thread(target=wait, daemon=True).start()
+        return self.news(q)
+
+    def news_sign_out(self, q):
+        self.signing = {}
+        self.hub.sign_out()
+        return self.news(q)
+
+    def news_get(self, q):
+        """Downloads the new version and puts it in the copy that isn't running. It takes over at the next restart."""
+        new, _ = self.hub.known(self.slot_version())
+        if not new:
+            raise Problem("bmcOS is up to date.")
+        if not (RUN / "kept").exists():
+            raise Problem("This start doesn’t save anything, so there’s nowhere to put a new version.")
+        self.start(lambda: self.do_get(new))
+        return self.news(q)
+
+    def do_get(self, new):
+        os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 15)   # whatever else is going on comes first
+        t = RUN / "disk"
+        room = shutil.disk_usage(t).free
+        have = sum(f.stat().st_size for f in (t / "update").glob(new["sha256"] + ".part"))
+        need = new["size"] * (1 if self.mode == "stick" else 2) + 300 * MIB
+        if room + have < need:
+            raise Problem(f"There isn’t enough free space. Free up {-(-(need - room - have) // GB)} GB and try again.")
+        self.step("Downloading", 0)
+        path = self.hub.fetch(new, t / "update", self.follow(0, 70, new["size"]))
+        self.step("Putting it next to this version", 70)
+        here = self.words.get("bmcplus.slot", "")
+        with Mounted(path, "vfat", "ro,loop,offset=1048576") as src, self.writing(self.own()) as d, self.boot(d) as b:
+            about = self.about(src)
+            if about.get("version") != new["version"]:
+                raise Problem("That download holds a different version, so I stopped.")
+            self.fill_slot(src, b if self.mode == "stick" else t, b, d, about, good=here, start=70, end=98)
+        shutil.rmtree(t / "update", ignore_errors=True)
+        (self.hub.kept / "failed.json").unlink(missing_ok=True)
+        os.sync()
+        self.staged = new["version"]
+        return {"got": new["version"]}
+
+    def after_start(self):
+        """Once this copy has proven itself: remembers a version that failed, and brings recovery and the start menu up to date."""
+        d, here, e = self.own(), self.words.get("bmcplus.slot", ""), self.env()
+        failed = e.get("v" + ("b" if here == "a" else "a"))
+        if "bmcplus.fellback" in self.words and failed:
+            self.hub.write("failed.json", {"version": failed})
+        if self.mode != "desk" or e.get("good") != here or e.get("slot") != here:
+            return
+        with Mounted(d.part(2), "ext4", "ro") as r:
+            if updates.number(self.about(r).get("version")) >= updates.number(self.slot_version()):
+                return
+        with self.busy(), self.writing(d), self.boot(d) as b, Mounted(d.part(2), "ext4") as r:
+            os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 19)
+            slot = RUN / "disk/systems" / here
+            about = json.loads((slot / "about.json").read_text())
+            self.check_about(about)
+            for n in ("vmlinuz", "initrd.img", "system.img"):
+                self.put((slot if n == "system.img" else b / "bmcplus" / here) / n, r / "bmcplus", about)
+            self.put_about(r / "bmcplus", about)
+            self.start_files(b, None, *(blkid(d.part(n))["UUID"] for n in (1, 2, 3)))
+            os.sync()
+
     ALLOWED = {"install": ("look", "checks", "windows_usb", "agree", "install", "update"),
                "recovery": ("look", "agree", "install", "back", "repair", "password"),
-               "desk": ("look", "password", "code", "back", "recovery")}
+               "desk": ("look", "password", "code", "back", "recovery",
+                        "news", "news_check", "news_sign_in", "news_sign_out", "news_get"),
+               "stick": ("look", "save_here", "password", "code", "back", "news", "news_check", "news_sign_in", "news_sign_out", "news_get")}
 
     def answer(self, q):
         name = q.get("do") if isinstance(q, dict) else None
@@ -460,6 +682,8 @@ class Work:
 
     def own(self):
         """The drive this bmcOS or this recovery screen started from."""
+        if self.mode == "stick":
+            return usb_disk(self.words.get("bmcplus.id"))
         want = self.words.get("bmcplus.disk") or self.words.get("bmcplus.id")
         for d in inner_disks():
             for n in d.parts():
@@ -547,9 +771,11 @@ class Work:
         return Freed(self.lock)
 
     def writing(self, disk):
-        return Writing(disk, always=self.mode == "desk")
+        return Writing(disk, always=self.mode in ("desk", "stick"))
 
     def boot(self, disk, how="rw"):
+        if self.mode == "stick":
+            return Mounted(disk.part(2), "ext4")   # may be in use already, and then only the same way works
         return Mounted(disk.part(1), "vfat", how + ",umask=0077")
 
     def start(self, work):
@@ -593,9 +819,8 @@ class Work:
         """Reads the whole stick once. A damaged stick must be found before the drive is erased, not after."""
         self.step("Checking the bmcOS files", 0)
         about = self.about(self.source)
-        sums = about.get("sha256", {})
-        if set(sums) != {"system.img", "vmlinuz", "initrd.img"} or not about.get("version"):
-            raise Problem("The bmcOS files are incomplete. Make the USB again on your Mac.")
+        self.check_about(about)
+        sums = about["sha256"]
         total = sum((self.source / "bmcplus" / n).stat().st_size for n in sums)
         seen = self.follow(0, end, total)
         for n, s in sums.items():
@@ -603,9 +828,15 @@ class Work:
                 raise Problem("The bmcOS files are damaged, so I stopped. Make the USB again on your Mac.")
         return about
 
-    def put(self, name, folder, about, start=None, end=None):
+    @staticmethod
+    def check_about(about):
+        if set(about.get("sha256", {})) != {"system.img", "vmlinuz", "initrd.img"} or not updates.number(about.get("version")):
+            raise Problem("The bmcOS files are incomplete. Make the USB again on your Mac.")
+
+    def put(self, src, folder, about, start=None, end=None):
         """Copies one file of bmcOS, then reads it back from the drive and compares."""
-        src, dst = self.source / "bmcplus" / name, pathlib.Path(folder) / name
+        name = src.name
+        dst = pathlib.Path(folder) / name
         dst.parent.mkdir(parents=True, exist_ok=True)
         size = src.stat().st_size
         seen = self.follow(start, end, size * 2) if end else lambda n: None
@@ -665,20 +896,20 @@ class Work:
                 self.step("Adding the recovery screen", 28)
                 with Mounted(rec, "ext4") as r:
                     for n, a, b in (("vmlinuz", 28, 29), ("initrd.img", 29, 31), ("system.img", 31, 55)):
-                        self.put(n, r / "bmcplus", about, a, b)
+                        self.put(self.source / "bmcplus" / n, r / "bmcplus", about, a, b)
                     self.put_about(r / "bmcplus", about)
             with Opened(data, pw) as inner:
                 run("mkfs.ext4", "-q", "-F", "-m", "1", "-L", "bmcOS", inner)
                 with Mounted(inner, "ext4") as t, self.boot(d) as b:
                     os.chmod(t, 0o700)
                     self.step("Copying bmcOS", 56)
-                    self.put("system.img", t / "systems/a", about, 56, 90)
+                    self.put(self.source / "bmcplus/system.img", t / "systems/a", about, 56, 90)
                     self.put_about(t / "systems/a", about)
                     self.step("Setting up startup", 91)
                     for n in ("vmlinuz", "initrd.img"):
-                        self.put(n, b / "bmcplus/a", about)
+                        self.put(self.source / "bmcplus" / n, b / "bmcplus/a", about)
                     shutil.rmtree(b / "bmcplus/b", ignore_errors=True)
-                    self.start_files(b, blkid(esp)["UUID"], blkid(rec)["UUID"], blkid(data)["UUID"])
+                    self.start_files(b, self.source, blkid(esp)["UUID"], blkid(rec)["UUID"], blkid(data)["UUID"])
                     p = b / "bmcplus/bootenv"
                     p.unlink(missing_ok=True)
                     write_env(b, slot="a", good="a", va=about["version"])
@@ -702,32 +933,37 @@ class Work:
                 run("e2fsck", "-p", inner, check=False)
                 with Mounted(inner, "ext4") as t, self.boot(d) as b:
                     e = unpack_env((b / "bmcplus/bootenv").read_text())
-                    good = e.get("good") or e.get("slot", "a")
-                    new = "b" if good == "a" else "a"
-                    if e.get("slot") == new:     # whatever is there never proved itself
-                        write_env(b, slot=good, tries="")
-                    self.step("Copying bmcOS", 21)
-                    shutil.rmtree(t / "systems" / new, ignore_errors=True)
-                    shutil.rmtree(b / "bmcplus" / new, ignore_errors=True)
-                    need = (self.source / "bmcplus/system.img").stat().st_size + 300 * MIB
-                    if shutil.disk_usage(t).free < need:
-                        raise Problem(f"There isn’t enough free space. Free up {-(-need // GB)} GB in bmcOS and try again.")
-                    self.put("system.img", t / "systems" / new, about, 21, 70)
-                    self.put_about(t / "systems" / new, about)
-                    for n in ("vmlinuz", "initrd.img"):
-                        self.put(n, b / "bmcplus" / new, about)
-                    self.start_files(b, blkid(d.part(1))["UUID"], blkid(d.part(2))["UUID"], blkid(data)["UUID"])
-                    write_env(b, slot=new, good=good, tries="", next="", **{"v" + new: about["version"]})
+                    self.fill_slot(self.source, t, b, d, about, good=e.get("good") or e.get("slot", "a"), start=21, end=70)
             if self.mode == "install":
                 self.step("Updating the recovery screen", 71)
                 with Mounted(d.part(2), "ext4") as r:
                     for n, a, z in (("vmlinuz", 71, 72), ("initrd.img", 72, 74), ("system.img", 74, 98)):
                         if n == "system.img" and shutil.disk_usage(r).free < (self.source / "bmcplus" / n).stat().st_size + 50 * MIB:
                             (r / "bmcplus" / n).unlink(missing_ok=True)
-                        self.put(n, r / "bmcplus", about, a, z)
+                        self.put(self.source / "bmcplus" / n, r / "bmcplus", about, a, z)
                     self.put_about(r / "bmcplus", about)
             os.sync()
         return {"version": about["version"]}
+
+    def fill_slot(self, source, t, b, d, about, good, start, end):
+        """Puts a version in the copy that isn't `good`, and has it take over at the next restart."""
+        self.check_about(about)
+        new = "b" if good == "a" else "a"
+        # From here until the end the start menu only knows the good copy.
+        write_env(b, slot=good, good=good, tries="", next="", **{"v" + new: ""})
+        shutil.rmtree(b / "bmcplus" / new, ignore_errors=True)
+        shutil.rmtree(t / "systems" / new, ignore_errors=True)
+        need = (source / "bmcplus/system.img").stat().st_size + 300 * MIB
+        if shutil.disk_usage(t).free < need:
+            raise Problem(f"There isn’t enough free space. Free up {-(-(need - shutil.disk_usage(t).free) // GB)} GB in bmcOS and try again.")
+        self.put(source / "bmcplus/system.img", t / "systems" / new, about, start, end)
+        self.put_about(t / "systems" / new, about)
+        for n in ("vmlinuz", "initrd.img"):
+            self.put(source / "bmcplus" / n, b / "bmcplus" / new, about)
+        if self.mode != "stick":
+            self.start_files(b, source, *(blkid(d.part(n))["UUID"] for n in (1, 2, 3)))
+        os.sync()
+        write_env(b, slot=new, **{"v" + new: about["version"]})
 
     @staticmethod
     def wipe(dev):
@@ -742,10 +978,10 @@ class Work:
                 f.write(zero)
             os.fsync(f.fileno())
 
-    def start_files(self, boot, esp_id, rec_id, data_id):
+    def start_files(self, boot, source, esp_id, rec_id, data_id):
         """Shim and GRUB as signed by Ubuntu, in every place a laptop may look for them."""
         efi = boot / "EFI"
-        src = self.source / "EFI/BOOT"
+        src = source / "EFI/BOOT" if source else efi / "BOOT"
         if not src.exists():                      # from the recovery screen, the start partition already has them
             src = efi / "BOOT"
         files = {n: (src / n).read_bytes() for n in ("BOOTX64.EFI", "grubx64.efi", "mmx64.efi")}
@@ -758,7 +994,7 @@ class Work:
         save(efi / "ubuntu/grub.cfg", f"search --no-floppy --set=root --fs-uuid {esp_id}\nset prefix=($root)/boot/grub\nconfigfile /boot/grub/grub.cfg\n".encode())
         look = boot / "boot/grub"
         look.mkdir(parents=True, exist_ok=True)
-        for f in (self.source / "boot/grub").glob("*") if (self.source / "boot/grub").exists() else ():
+        for f in (source / "boot/grub").glob("*") if source and (source / "boot/grub").exists() else ():
             if f.suffix in (".pf2", ".png", ".txt"):
                 save(look / f.name, f.read_bytes())
         for n in ("grub.cfg", "menu.cfg", "start.cfg"):
@@ -871,6 +1107,16 @@ def main():
     os.umask(0o077)
     with Server(str(path), Talk) as s:
         s.work = Work(mode, words)
+        if mode in ("desk", "stick"):
+            def later():
+                time.sleep(300)
+                if not (RUN / "kept").exists():
+                    return
+                try:
+                    s.work.after_start()
+                except Exception as e:
+                    log(f"after start: {type(e).__name__} at line {e.__traceback__.tb_lineno}")
+            threading.Thread(target=later, daemon=True).start()
         os.chown(path, FOUNDER, FOUNDER)
         s.serve_forever()
 

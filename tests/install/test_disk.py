@@ -8,6 +8,7 @@ PART = HERE / "image/parts/install/files"
 loader = importlib.machinery.SourceFileLoader("disk", str(PART / "usr/lib/bmcplus/disk"))
 disk = importlib.util.module_from_spec(importlib.util.spec_from_loader("disk", loader))
 loader.exec_module(disk)
+disk.updates.SETTINGS = PART / "usr/share/bmcplus/updates.json"
 ID = {"START": "1234-ABCD", "RECOVERY": "0b6b1c0e-1111-2222-3333-444455556666", "DISK": "9b6b1c0e-1111-2222-3333-444455556666"}
 
 
@@ -37,8 +38,44 @@ class Rules(unittest.TestCase):
         self.assertIn("ticket", a)
         return a["ticket"]
 
-    def test_trying_from_usb_can_do_nothing(self):
-        self.assertEqual(disk.mode_from(disk.start_words("boot=bmcplus bmcplus.id=1-2 quiet")), "")
+    def stick(self, saved="none", size=32 * disk.GB):
+        w = disk.Work("stick", {"bmcplus.id": "AAAA-BBBB"})
+        d = Fake(self.dir / "d"); d.size = size; w.own = lambda: d; w.saved = lambda d: saved; w.started = []; w.start = w.started.append
+        return w
+
+    def test_running_from_usb_never_reaches_a_built_in_drive(self):
+        self.assertEqual(disk.mode_from(disk.start_words("boot=bmcplus bmcplus.id=1-2 quiet")), "stick")
+        w = self.stick()
+        for name in ("agree", "install", "update", "repair", "recovery", "checks"):
+            self.assertIn("problem", w.answer({"do": name}))
+        sys = self.dir / "sys"; (sys / "block").mkdir(parents=True)
+        for n, at in (("sda", "pci/ata1/sda"), ("sdb", "pci/usb1/1-1/sdb")):
+            for part in ("", f"/{n}1"):
+                (sys / "devices" / (at + part)).mkdir(parents=True, exist_ok=True)
+            (sys / "devices" / at / f"{n}1/partition").write_text("1"); (sys / "devices" / at / "size").write_text("1000")
+            (sys / "block" / n).symlink_to(sys / "devices" / at)
+        with mock.patch.object(disk, "blkid", lambda p: {"UUID": "AAAA-BBBB"}):
+            self.assertEqual(disk.usb_disk("aaaa-bbbb", sys).name, "sdb")          # both claim the id; only the USB counts
+        with mock.patch.object(disk, "blkid", lambda p: {}), self.assertRaises(disk.Problem):
+            disk.usb_disk("AAAA-BBBB", sys)
+
+    def test_saving_on_the_usb(self):
+        ok = {"do": "save_here", "password": "Tall-tree-42"}
+        for w, q in ((self.stick("open"), ok), (self.stick("other"), {**ok, "word": "ERASE"}), (self.stick(size=8 * disk.GB), ok),
+                     (self.stick(), {**ok, "password": "short"}), (self.stick(), {"do": "save_here"}),
+                     (self.stick("closed"), ok), (self.stick("closed"), {**ok, "word": "erase"})):
+            self.assertIn("problem", w.answer(q)); self.assertEqual(w.started, [])
+        for w, q in ((self.stick(), ok), (self.stick("closed"), {**ok, "word": "ERASE"})):
+            self.assertEqual(w.answer(q), {}); self.assertEqual(len(w.started), 1)
+
+    def test_going_back_on_a_usb_ends_at_what_the_usb_maker_wrote(self):
+        w = self.stick(); w.about = lambda f: {"version": "0.2.0"}
+        self.assertEqual(w.before({"slot": "a", "va": "0.3.0"}), ("a", "0.3.0"))
+        w.words["bmcplus.slot"] = "a"; self.assertEqual(w.before({"slot": "a", "va": "0.3.0"}), ("", "0.2.0"))
+        self.assertEqual(w.before({"slot": "a", "va": "0.4.0", "vb": "0.3.0"}), ("b", "0.3.0"))
+
+    def test_an_unknown_start_can_do_nothing(self):
+        self.assertEqual(disk.mode_from(disk.start_words("boot=other quiet")), "")
         w = disk.Work("", {})
         for name in ("look", "agree", "install", "update", "repair", "password", "back"):
             self.assertIn("problem", w.answer({"do": name}))
@@ -85,8 +122,8 @@ class Rules(unittest.TestCase):
         self.w.source = self.dir; f = self.dir / "bmcplus"; f.mkdir()
         for n in ("system.img", "vmlinuz", "initrd.img"): (f / n).write_bytes(n.encode() * 99)
         sums = {n: disk.sha(f / n) for n in ("system.img", "vmlinuz", "initrd.img")}
-        (f / "about.json").write_text(json.dumps({"version": "1", "sha256": sums}))
-        self.assertEqual(self.w.check_source(10)["version"], "1")
+        (f / "about.json").write_text(json.dumps({"version": "1.0.0", "sha256": sums}))
+        self.assertEqual(self.w.check_source(10)["version"], "1.0.0")
         (f / "system.img").write_bytes(b"x")
         before = self.d.print_()
         with mock.patch.object(disk, "run", side_effect=AssertionError("touched the drive")):
