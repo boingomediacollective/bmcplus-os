@@ -134,6 +134,9 @@ QtObject {
         if (kind) { openFile(path, kind); return }
         unpin(path); notify("info", path.split("/").pop(), "It isn’t there anymore, so it left the dock.")
     }
+    property var places: Desk.load("places", [])      // folders added to the sidebar in Files
+    onPlacesChanged: Desk.save("places", places)
+    function terminal(folder) { Programs.start("terminal", ["--working-directory=" + folder]) }
     // Everything that is dropped goes through one mover, so closing a window never stops it halfway.
     property Browser mover: Browser { onProblemChanged: if (problem) shell.notify("info", "Files", problem) }
     function land(files, to, ours) { mover.bring(files, to, Desk.ctrl(), ours) }
@@ -187,12 +190,20 @@ QtObject {
     function openFile(path, kind) {
         pane = ""
         if (kind === "folder") openWith("files", path)
+        else if (kind === "zip") unzip(path)
         else if (kind === "picture") openWith("photos", path)
         else if (kind === "video" || kind === "sound") openWith("player", path)
         else if (kind === "text") openWith("text", path)
         else if (kind === "pdf" && Programs.has("brave")) Programs.start("brave", [Desk.fileUrl(path)])
-        else notify("info", path.split("/").pop(), kind === "program" ? "Windows programs start working in the next stage." : kind === "zip" ? "Opening ZIP files comes with the full Files stage." : "No app here opens this kind of file yet.")
+        else notify("info", path.split("/").pop(), kind === "program" ? "Windows programs start working in the next stage." : "No app here opens this kind of file yet.")
     }
+    property Browser unzipper: Browser {
+        onProblemChanged: if (problem) shell.notify("info", "ZIP", problem)
+        onMade: path => shell.reveal(path)
+        onLocked: file => { shell.zipWaiting = file; shell.fresh("files", file.slice(0, file.lastIndexOf("/"))) }
+    }
+    property string zipWaiting        // Files asks for its password
+    function unzip(path) { unzipper.unpack(path) }
     function closed(key) { for (let i = 0; i < openApps.count; i++) if (openApps.get(i).key === key) { openApps.remove(i); return } }
     function toggle(name) { if (inside) pane = pane === name ? "" : name }
     function flip(list, id) { return list.includes(id) ? list.filter(x => x !== id) : list.concat([id]) }

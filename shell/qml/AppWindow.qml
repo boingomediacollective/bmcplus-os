@@ -84,7 +84,8 @@ Window {
                     Btn { label: "Put back"; anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter } onClicked: Files.putBack(tr.modelData.name) }
                 }
             }
-            Btn { visible: Files.trashed.length > 0; label: "Empty trash"; icon: "trash"; anchors { right: parent.right; bottom: parent.bottom; margins: 16 } onClicked: { Files.emptyTrash(); Audio.play("trash") } }
+            Btn { visible: Files.trashed.length > 0; label: "Empty trash"; icon: "trash"; anchors { right: parent.right; bottom: parent.bottom; margins: 16 } onClicked: sure.shown = true }
+            Ask { id: sure; title: "Empty the trash?"; body: Files.trashed.length + (Files.trashed.length === 1 ? " item goes" : " items go") + " away for good."; yes: "Empty it"; onAnswered: ok => { shown = false; if (ok) { Files.emptyTrash(); Audio.play("trash") } } }
         }
     }
 }

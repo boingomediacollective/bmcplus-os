@@ -1,30 +1,82 @@
 #include "browser.h"
+#include "zip.h"
+#include <QClipboard>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
+#include <QElapsedTimer>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QHash>
 #include <QLocale>
+#include <QMimeData>
 #include <QStorageInfo>
+#include <QPointer>
 #include <QThread>
 #include <functional>
+#include <sys/syscall.h>
+#include <unistd.h>
+#include <linux/fs.h>
+#include <fcntl.h>
 
 using namespace Qt::StringLiterals;
 
 namespace {
 constexpr int kMostFound = 400;
 
+// Copied files sit on the clipboard the way every Linux app keeps them, so they can be pasted into Brave and back.
+constexpr auto kGnome = "x-special/gnome-copied-files", kCut = "application/x-kde-cutselection", kList = "text/uri-list";
+
 struct Clip {
     QStringList paths;
     bool move = false;
 };
-Clip g_clip;   // shared by every Files window
 
-QObject *clipBell()
+Clip clipNow()
+{
+    const QMimeData *d = qGuiApp ? QGuiApplication::clipboard()->mimeData() : nullptr;
+    Clip c;
+    if (!d || !d->hasUrls())
+        return c;
+    for (const QUrl &u : d->urls())
+        if (u.isLocalFile())
+            c.paths << QDir::cleanPath(u.toLocalFile());
+    c.move = d->data(QLatin1StringView(kCut)).startsWith('1') || d->data(QLatin1StringView(kGnome)).startsWith("cut");
+    return c;
+}
+
+// Moves and new names, newest last: where each thing is, and where it was. Shared by every window.
+using Step = QList<QPair<QString, QString>>;
+QList<Step> g_steps;
+
+// Never lands on top of something that is already there.
+bool shift(const QString &from, const QString &to)
+{
+    return syscall(SYS_renameat2, AT_FDCWD, QFile::encodeName(from).constData(), AT_FDCWD, QFile::encodeName(to).constData(), RENAME_NOREPLACE) == 0
+        || (errno == EINVAL && !QFileInfo::exists(to) && ::rename(QFile::encodeName(from).constData(), QFile::encodeName(to).constData()) == 0);
+}
+
+QObject *undoBell()
 {
     static auto *bell = new QObject(qApp);
     return bell;
+}
+
+void ring()
+{
+    static int times = 0;
+    undoBell()->setObjectName(QString::number(++times));
+}
+
+void remember(const Step &s)
+{
+    if (s.isEmpty())
+        return;
+    g_steps << s;
+    if (g_steps.size() > 40)
+        g_steps.removeFirst();
+    ring();
 }
 
 QString freeName(const QDir &dir, const QString &name)
@@ -104,12 +156,16 @@ Browser::Browser(QObject *parent, const QString &home) : QObject(parent), m_home
     m_soon.setInterval(120);
     connect(&m_soon, &QTimer::timeout, this, &Browser::refresh);
     connect(&m_watch, &QFileSystemWatcher::directoryChanged, &m_soon, qOverload<>(&QTimer::start));
-    connect(clipBell(), &QObject::objectNameChanged, this, &Browser::clipChanged);
+    if (qGuiApp)
+        connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &Browser::clipChanged);
+    connect(undoBell(), &QObject::objectNameChanged, this, &Browser::undoChanged);
     show(m_home);
 }
 
 Browser::~Browser()
 {
+    if (m_seek)
+        m_seek->stop = true;
     if (m_work) {
         m_work->stop = true;
         m_work->thread->wait();
@@ -182,7 +238,39 @@ QString Browser::room() const
 
 bool Browser::canPaste() const
 {
-    return !g_clip.paths.isEmpty();
+    const QMimeData *d = qGuiApp ? QGuiApplication::clipboard()->mimeData() : nullptr;
+    return d && d->hasUrls();
+}
+
+QStringList Browser::cut() const
+{
+    const Clip c = clipNow();
+    return c.move ? c.paths : QStringList();
+}
+
+bool Browser::canUndo() const { return !g_steps.isEmpty(); }
+
+void Browser::undo()
+{
+    if (g_steps.isEmpty())
+        return;
+    const Step step = g_steps.takeLast();
+    ring();
+    say({});
+    for (auto it = step.crbegin(); it != step.crend(); ++it) {
+        const auto &[now, was] = *it;
+        if (!QFileInfo::exists(now) && !QFileInfo(now).isSymLink())
+            say(tr("%1 isn’t there anymore.").arg(QFileInfo(now).fileName()));
+        else if (!shift(now, was))
+            say(tr("%1 couldn’t go back, because something is in its place.").arg(QFileInfo(was).fileName()));
+    }
+    refresh();
+}
+
+void Browser::setHidden(bool on)
+{
+    m_hidden = on;
+    refresh();
 }
 
 void Browser::setSort(const QString &s)
@@ -254,15 +342,50 @@ void Browser::refresh()
         show(m_home);
         return;
     }
-    QFileInfoList found;
-    if (m_query.isEmpty()) {
-        found = QDir(m_path).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
-    } else {
-        QDirIterator it(m_path, QDir::AllEntries | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
-        while (it.hasNext() && found.size() < kMostFound)
-            if (const QFileInfo f = it.nextFileInfo(); f.fileName().contains(m_query, Qt::CaseInsensitive))
+    if (m_seek)
+        m_seek->stop = true;
+    m_seek.reset();
+    if (!m_query.isEmpty())
+        return look();
+    fill(QDir(m_path).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | (m_hidden ? QDir::Hidden : QDir::Filter())));
+}
+
+// Searches beside the desktop and shows what it has every now and then.
+void Browser::look()
+{
+    m_seek = std::make_shared<Work>();
+    auto work = m_seek;
+    const auto flags = QDir::AllEntries | QDir::NoDotAndDotDot | (m_hidden ? QDir::Hidden : QDir::Filter());
+    work->thread = QThread::create([alive = QPointer(this), work, path = m_path, words = m_query.split(u' ', Qt::SkipEmptyParts), flags] {
+        QFileInfoList found;
+        QElapsedTimer since;
+        since.start();
+        const auto send = [&] { QMetaObject::invokeMethod(qApp, [alive, work, found] { if (alive && alive->m_seek == work) alive->fill(found); }); };
+        QDirIterator it(path, flags, QDirIterator::Subdirectories);
+        while (!work->stop && it.hasNext() && found.size() < kMostFound) {
+            const QFileInfo f = it.nextFileInfo();
+            const QString name = f.fileName();
+            if (std::all_of(words.begin(), words.end(), [&](const QString &w) { return name.contains(w, Qt::CaseInsensitive); }))
                 found << f;
-    }
+            if (since.elapsed() > 200 && !found.isEmpty()) {
+                send();
+                since.restart();
+            }
+        }
+        QMetaObject::invokeMethod(qApp, [alive, work, found] {
+            if (!alive || alive->m_seek != work)
+                return;
+            alive->m_seek.reset();
+            alive->fill(found);
+        });
+    });
+    connect(work->thread, &QThread::finished, work->thread, &QObject::deleteLater);
+    work->thread->start(QThread::LowPriority);
+    Q_EMIT itemsChanged();
+}
+
+void Browser::fill(QFileInfoList found)
+{
     std::stable_sort(found.begin(), found.end(), [this](const QFileInfo &a, const QFileInfo &b) {
         if (a.isDir() != b.isDir())
             return a.isDir();
@@ -308,19 +431,32 @@ QString Browser::rename(const QString &path, const QString &raw)
         return tr("That name is too long.");
     if (QFileInfo::exists(f.dir().filePath(to)))
         return tr("There is already something called %1.").arg(to);
-    if (!QFile::rename(path, f.dir().filePath(to)))
+    if (!shift(path, f.dir().filePath(to)))
         return tr("Couldn’t rename it.");
+    remember({{f.dir().filePath(to), path}});
     refresh();
     return {};
 }
 
 void Browser::hold(const QStringList &paths, bool move)
 {
-    g_clip = {paths, move};
-    clipBell()->setObjectName(QString::number(QDateTime::currentMSecsSinceEpoch()));
+    if (!qGuiApp || paths.isEmpty())
+        return;
+    auto *d = new QMimeData;
+    QList<QUrl> urls;
+    QByteArray gnome = move ? "cut" : "copy";
+    for (const QString &p : paths) {
+        urls << QUrl::fromLocalFile(p);
+        gnome += '\n' + urls.last().toEncoded();
+    }
+    d->setUrls(urls);
+    d->setText(paths.join(u'\n'));
+    d->setData(QLatin1StringView(kGnome), gnome);
+    d->setData(QLatin1StringView(kCut), move ? "1" : "0");
+    QGuiApplication::clipboard()->setMimeData(d);
 }
 
-void Browser::start(const QString &doing, std::function<QString(std::atomic_bool &)> job)
+void Browser::start(const QString &doing, std::function<QString(std::atomic_bool &)> job, std::function<void()> after)
 {
     if (m_work)
         return;
@@ -330,7 +466,7 @@ void Browser::start(const QString &doing, std::function<QString(std::atomic_bool
     auto work = m_work;
     auto result = std::make_shared<QString>();
     work->thread = QThread::create([work, result, job = std::move(job)] { *result = job(work->stop); });
-    connect(work->thread, &QThread::finished, this, [this, work, result] {
+    connect(work->thread, &QThread::finished, this, [this, work, result, after = std::move(after)] {
         work->thread->deleteLater();
         m_work.reset();
         m_doing.clear();
@@ -338,6 +474,8 @@ void Browser::start(const QString &doing, std::function<QString(std::atomic_bool
         if (!result->isEmpty())
             say(*result);
         refresh();
+        if (after)
+            after();
     });
     Q_EMIT busyChanged();
     work->thread->start();
@@ -351,9 +489,15 @@ void Browser::stop()
 
 void Browser::paste()
 {
-    const Clip clip = g_clip;
+    Clip clip = clipNow();
+    if (clip.move)
+        for (const QString &p : std::as_const(clip.paths))
+            if (fixed(p, m_home)) {
+                say(tr("%1 is one of your main folders, so it stays where it is.").arg(QFileInfo(p).fileName()));
+                return;
+            }
     if (carry(clip.paths, m_path, clip.move) && clip.move)
-        hold({}, false);
+        QGuiApplication::clipboard()->clear();
 }
 
 bool Browser::bring(const QList<QUrl> &files, const QString &to, bool copy, bool ours)
@@ -394,7 +538,8 @@ bool Browser::carry(const QStringList &paths, const QString &here, bool move)
             say(tr("A folder can’t go inside itself."));
             return false;
         }
-    start(move ? tr("Moving…") : tr("Copying…"), [paths, here, move](std::atomic_bool &stop) -> QString {
+    auto step = std::make_shared<Step>();
+    start(move ? tr("Moving…") : tr("Copying…"), [paths, here, move, step](std::atomic_bool &stop) -> QString {
         for (const QString &from : paths) {
             if (stop)
                 return {};
@@ -404,8 +549,10 @@ bool Browser::carry(const QStringList &paths, const QString &here, bool move)
             if (move && f.path() == here)
                 continue;
             const QString to = here + u'/' + freeName(QDir(here), f.fileName());
-            if (move && ::rename(QFile::encodeName(from).constData(), QFile::encodeName(to).constData()) == 0)
+            if (move && shift(from, to)) {
+                *step << qMakePair(to, from);
                 continue;
+            }
             if (const QString p = copyTree(from, to, stop); !p.isEmpty() || stop) {
                 removeTree(to);
                 return p;
@@ -414,7 +561,7 @@ bool Browser::carry(const QStringList &paths, const QString &here, bool move)
                 return tr("Copied %1, but couldn’t remove the original.").arg(f.fileName());
         }
         return {};
-    });
+    }, [step] { remember(*step); });
     return true;
 }
 
@@ -426,4 +573,81 @@ void Browser::remove(const QStringList &paths)
                 return tr("Couldn’t delete %1.").arg(QFileInfo(p).fileName());
         return {};
     });
+}
+
+void Browser::duplicate(const QStringList &paths)
+{
+    if (!paths.isEmpty())
+        carry(paths, QFileInfo(paths.first()).path(), false);
+}
+
+QString Browser::newText()
+{
+    const QString path = m_path + u'/' + freeName(QDir(m_path), tr("New text.txt"));
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+        say(tr("You can’t make a file here."));
+        return {};
+    }
+    f.close();
+    refresh();
+    return path;
+}
+
+void Browser::pack(const QStringList &paths, const QString &password)
+{
+    if (paths.isEmpty() || m_work)
+        return;
+    const QFileInfo first(paths.first());
+    const QString to = first.path() + u'/' + (paths.size() > 1 ? tr("Files") : first.isDir() ? first.fileName() : first.completeBaseName()) + u".zip"_s;
+    auto out = std::make_shared<Zip::Result>();
+    start(tr("Making a ZIP…"), [=](std::atomic_bool &stop) { *out = Zip::pack(paths, to, password, stop); return out->problem; },
+          [this, out] { if (!out->made.isEmpty()) Q_EMIT made(out->made); });
+}
+
+void Browser::unpack(const QString &file, const QString &password)
+{
+    if (m_work)
+        return;
+    const QString beside = QFileInfo(file).path();
+    const QString into = QFileInfo(beside).isWritable() ? beside : m_home + u"/Downloads"_s;
+    auto out = std::make_shared<Zip::Result>();
+    start(tr("Opening the ZIP…"), [=](std::atomic_bool &stop) { *out = Zip::unpack(file, into, password, stop); return out->problem; }, [this, out, file, password] {
+        if (out->password)
+            Q_EMIT locked(file, !password.isEmpty());
+        else if (!out->made.isEmpty())
+            Q_EMIT made(out->made);
+    });
+}
+
+void Browser::measure(const QStringList &paths)
+{
+    if (paths.isEmpty())
+        return;
+    auto *t = QThread::create([paths, alive = QPointer(this)] {
+        qint64 bytes = 0;
+        int files = 0, folders = 0;
+        for (const QString &p : paths) {
+            const QFileInfo f(p);
+            if (!f.isDir() || f.isSymLink()) {
+                bytes += f.size();
+                ++files;
+                continue;
+            }
+            QDirIterator it(p, QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+            while (it.hasNext()) {
+                const QFileInfo c = it.nextFileInfo();
+                c.isDir() ? ++folders : ++files;
+                if (!c.isDir())
+                    bytes += c.size();
+            }
+        }
+        const QFileInfo one(paths.first());
+        const QVariantMap about{{u"size"_s, QLocale().formattedDataSize(bytes, 1, QLocale::DataSizeTraditionalFormat)}, {u"files"_s, files}, {u"folders"_s, folders},
+                                {u"changed"_s, QLocale().toString(one.lastModified(), u"MMMM d, yyyy, h:mm AP"_s)}, {u"made"_s, one.birthTime().isValid() ? QLocale().toString(one.birthTime(), u"MMMM d, yyyy, h:mm AP"_s) : QString()},
+                                {u"locked"_s, !one.isWritable()}, {u"where"_s, one.path()}};
+        QMetaObject::invokeMethod(qApp, [alive, paths, about] { if (alive) Q_EMIT alive->measured(paths, about); });
+    });
+    connect(t, &QThread::finished, t, &QObject::deleteLater);
+    t->start(QThread::LowPriority);
 }

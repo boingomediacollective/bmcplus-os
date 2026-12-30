@@ -4,7 +4,7 @@ import BMC.System
 FocusScope {
     id: a
     readonly property string title: b.title
-    function show(path) { b.go(path) }
+    function show(path) { b.go(path); if (Shell.zipWaiting) { zipAsk.file = Shell.zipWaiting; Shell.zipWaiting = ""; zipAsk.packing = []; zipAsk.wrong = false; zipAsk.shown = true } }
     property var picked: []
     property string anchor
     property string hot             // what the pointer is over
@@ -18,10 +18,40 @@ FocusScope {
 
     Browser {
         id: b
+        hidden: Desk.load("filesHidden", false)
         onMoved: { a.picked = []; a.editing = ""; find.text = "" }
         onItemsChanged: { a.hot = ""; a.picked = a.picked.filter(p => b.items.some(i => i.path === p)) }
     }
-    function open(item) { item.folder ? b.go(item.path) : Shell.openFile(item.path, item.kind) }
+    Connections {
+        target: b
+        function onLocked(file, wrong) { zipAsk.file = file; zipAsk.packing = []; zipAsk.wrong = wrong; zipAsk.shown = true }
+        function onMade(path) { if (path.slice(0, path.lastIndexOf("/")) === b.path) a.picked = [path]; else Shell.notify("files", path.split("/").pop(), "It’s in Downloads.", [{ name: "Show", go: () => Shell.reveal(path) }]) }
+        function onMeasured(paths, about) { if (facts.paths.join() === paths.join()) facts.about = about }
+    }
+    function item(path) { return b.items.find(i => i.path === path) }
+    function menuFor() {
+        const one = picked.length === 1 ? item(picked[0]) : null, n = picked.length
+        if (!n) return [{ name: "New folder", icon: "files", side: "Ctrl Shift N", go: fresh }, { name: "New text file", icon: "lines", go: () => { const p = b.newText(); if (p) { picked = [p]; editing = p } } }, { line: true },
+            { name: "Paste", icon: "clipboard", side: "Ctrl V", off: !b.canPaste || b.busy, go: () => b.paste() }, { name: "Undo", icon: "back", side: "Ctrl Z", off: !b.canUndo, go: () => b.undo() }, { name: "Select all", side: "Ctrl A", go: () => picked = b.items.map(i => i.path) }, { line: true },
+            { name: "Show hidden files", side: "Ctrl H", on: b.hidden, go: hide }, { name: "New window", icon: "window", side: "Ctrl N", go: () => Shell.fresh("files", b.path) }, { name: "Open Terminal here", icon: "lines", go: () => Shell.terminal(b.path) }, { line: true },
+            { name: "Get info", icon: "info", go: () => facts.show([b.path]) }]
+        return [one ? { name: "Open", icon: "up", side: "Enter", go: () => open(one) } : null,
+            one?.folder ? { name: "Open in a new window", icon: "window", go: () => Shell.fresh("files", one.path) } : null,
+            one?.kind === "zip" ? { name: "Take everything out", icon: "zip", go: () => b.unpack(one.path) } : null,
+            one?.kind === "picture" && Shell.useWall ? { name: "Set as background", icon: "picture", go: () => Shell.useWall(one.path) } : null, { line: true },
+            { name: "Cut", side: "Ctrl X", go: () => b.hold(picked, true) }, { name: "Copy", side: "Ctrl C", go: () => b.hold(picked, false) },
+            one?.folder ? { name: "Paste into it", icon: "clipboard", off: !b.canPaste, go: () => { b.go(one.path); b.paste() } } : null,
+            { name: "Duplicate", side: "Ctrl D", go: () => b.duplicate(picked) }, { line: true },
+            { name: n > 1 ? "Make a ZIP of these " + n : "Make a ZIP", icon: "zip", go: () => b.pack(picked, "") },
+            { name: "Make a locked ZIP", icon: "lock", go: () => { zipAsk.packing = picked; zipAsk.wrong = false; zipAsk.shown = true } }, { line: true },
+            one ? { name: "Rename", side: "F2", go: rename } : null,
+            { name: "Keep in the dock", icon: "dock", go: () => Shell.pin(picked) },
+            one?.folder ? { name: Shell.places.includes(one.path) ? "Remove from the sidebar" : "Add to the sidebar", icon: "plus", go: () => Shell.places = Shell.flip(Shell.places, one.path) } : null,
+            { name: "Get info", icon: "info", side: "Alt Enter", go: () => facts.show(picked) }, { line: true },
+            { name: away ? "Delete" : "Move to Trash", icon: "trash", side: "Del", go: () => drop(picked) }]
+    }
+    function hide() { b.hidden = !b.hidden; Desk.save("filesHidden", b.hidden) }
+    function open(item) { item.folder ? b.go(item.path) : item.kind === "zip" ? b.unpack(item.path) : Shell.openFile(item.path, item.kind) }
     function pick(item, mods) {
         if (mods & Qt.ShiftModifier && anchor) {
             const all = b.items.map(i => i.path), x = all.indexOf(anchor), y = all.indexOf(item.path)
@@ -40,7 +70,6 @@ FocusScope {
     function lift(cell, item, at) {
         if (editing) return
         if (!picked.includes(item.path)) { picked = [item.path]; anchor = item.path }
-        menu.visible = false
         lifter.start(cell, at, picked)
     }
     Lift { id: lifter }
@@ -62,6 +91,12 @@ FocusScope {
         else if (c && e.key === Qt.Key_A) picked = b.items.map(i => i.path)
         else if (c && e.key === Qt.Key_F) find.forceActiveFocus()
         else if (c && (e.modifiers & Qt.ShiftModifier) && e.key === Qt.Key_N) fresh()
+        else if (c && e.key === Qt.Key_N) Shell.fresh("files", b.path)
+        else if (c && e.key === Qt.Key_Z) b.undo()
+        else if (c && e.key === Qt.Key_D) b.duplicate(picked)
+        else if (c && e.key === Qt.Key_H) hide()
+        else if (e.modifiers & Qt.AltModifier && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) facts.show(picked.length ? picked : [b.path])
+        else if (e.key === Qt.Key_Menu || (e.key === Qt.Key_F10 && e.modifiers & Qt.ShiftModifier)) menu.show(menuFor())
         else if (e.key === Qt.Key_Delete) drop(picked)
         else if (e.key === Qt.Key_F2) rename()
         else if (e.key === Qt.Key_Backspace || (e.modifiers & Qt.AltModifier && e.key === Qt.Key_Left)) b.back()
@@ -72,7 +107,7 @@ FocusScope {
         else if (e.key === Qt.Key_Left) step(-1)
         else if (e.key === Qt.Key_Down) step(list ? 1 : grid.across)
         else if (e.key === Qt.Key_Up) step(list ? -1 : -grid.across)
-        else if (e.key === Qt.Key_Escape) { picked = []; menu.visible = false; sure = [] }
+        else if (e.key === Qt.Key_Escape) { picked = []; facts.shown = false; sure = [] }
         else e.accepted = false
     }
 
@@ -153,6 +188,11 @@ FocusScope {
                 model: [["Home", "home", ""], ["Desktop", "desktop", "/Desktop"], ["Documents", "lines", "/Documents"], ["Downloads", "down", "/Downloads"], ["Music", "music", "/Music"], ["Pictures", "picture", "/Pictures"], ["Videos", "play", "/Videos"]]
                 Place { required property var modelData; label: modelData[0]; icon: modelData[1]; here: b.path === a.home + modelData[2]; to: a.home + modelData[2]; onClicked: b.go(a.home + modelData[2]) }
             }
+            Repeater {
+                model: Shell.places
+                Place { id: mine; required property string modelData; label: modelData.split("/").pop(); icon: "files"; here: b.path === modelData; to: modelData; onClicked: b.go(modelData)
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: menu.show([{ name: "Remove from the sidebar", icon: "close", go: () => Shell.places = Shell.places.filter(p => p !== mine.modelData) }]) } }
+            }
             Place { label: "Trash"; icon: "trash"; act: files => Shell.bin(Files.locals(files)); onClicked: Shell.open("trash") }
             T { visible: Drives.list.length > 0; text: "Drives"; quiet: true; font.pixelSize: 13; topPadding: 14; leftPadding: 10; bottomPadding: 5 }
             Repeater {
@@ -185,8 +225,8 @@ FocusScope {
             Tool { icon: "grid"; label: "Icons"; on: !a.list; onClicked: a.list = false }
             Tool { icon: "lines"; label: "List"; on: a.list; onClicked: a.list = true }
         }
-        TapHandler { onTapped: { if (a.hot) return; a.picked = []; menu.visible = false; grid.forceActiveFocus() } }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: e => { if (a.hot) return; a.picked = []; menu.show(e.position.x, e.position.y) } }
+        TapHandler { onTapped: { if (a.hot) return; a.picked = []; grid.forceActiveFocus() } }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: { if (a.hot) return; a.picked = []; grid.forceActiveFocus(); menu.show(a.menuFor()) } }
         component Namer: Rectangle {
             property var item
             height: 26; radius: 5; color: Theme.solid; border.color: "#6ea8ff"; border.width: 2
@@ -212,8 +252,8 @@ FocusScope {
             Spot { enabled: parent.item.folder; to: parent.item.path }
             DragHandler { target: null; onActiveChanged: if (active) a.lift(parent.parent, parent.item, centroid.pressPosition) }
             HoverHandler { id: hv; onHoveredChanged: if (hovered) a.hot = parent.item.path; else if (a.hot === parent.item.path) a.hot = "" }
-            TapHandler { onTapped: { menu.visible = false; a.pick(parent.item, point.modifiers) } onDoubleTapped: a.open(parent.item) }
-            TapHandler { acceptedButtons: Qt.RightButton; onTapped: e => { if (!a.picked.includes(parent.item.path)) a.picked = [parent.item.path]; const p = parent.mapToItem(main, e.position.x, e.position.y); menu.show(p.x, p.y) } }
+            TapHandler { onTapped: { a.pick(parent.item, point.modifiers) } onDoubleTapped: a.open(parent.item) }
+            TapHandler { acceptedButtons: Qt.RightButton; onTapped: { if (!a.picked.includes(parent.item.path)) a.picked = [parent.item.path]; grid.forceActiveFocus(); menu.show(a.menuFor()) } }
         }
         GridView {
             id: grid
@@ -228,7 +268,7 @@ FocusScope {
                 Accessible.role: Accessible.ListItem; Accessible.name: modelData.name
                 Rectangle { anchors { fill: parent; margins: 3 } radius: 10; color: cell.on ? Qt.alpha(Theme.on, .4) : to.over ? Theme.fill2 : "transparent" }
                 Touch { id: to; item: cell.modelData }
-                FileFace { size: 60; y: 10; kind: cell.modelData.kind; path: cell.modelData.path; name: cell.modelData.name; anchors.horizontalCenter: parent.horizontalCenter }
+                FileFace { opacity: b.cut.includes(cell.modelData.path) ? .45 : 1; size: 60; y: 10; kind: cell.modelData.kind; path: cell.modelData.path; name: cell.modelData.name; anchors.horizontalCenter: parent.horizontalCenter }
                 T { visible: a.editing !== cell.modelData.path; y: 76; x: 7; width: parent.width - 14; text: cell.modelData.name; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; font.pixelSize: 13 }
                 Loader { active: a.editing === cell.modelData.path; x: 5; y: 76; width: parent.width - 10; sourceComponent: Namer { width: 106; item: cell.modelData } }
             }
@@ -244,33 +284,39 @@ FocusScope {
                 Accessible.role: Accessible.ListItem; Accessible.name: modelData.name
                 Rectangle { anchors.fill: parent; radius: 7; color: row.on ? Qt.alpha(Theme.on, .4) : rt.over ? Theme.fill2 : "transparent" }
                 Touch { id: rt; item: row.modelData }
-                FileFace { size: 26; x: 6; kind: row.modelData.kind; path: row.modelData.path; anchors.verticalCenter: parent.verticalCenter }
+                FileFace { opacity: b.cut.includes(row.modelData.path) ? .45 : 1; size: 26; x: 6; kind: row.modelData.kind; path: row.modelData.path; anchors.verticalCenter: parent.verticalCenter }
                 T { visible: a.editing !== row.modelData.path; x: 48; width: parent.width - 300; text: row.modelData.name; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter }
                 Loader { active: a.editing === row.modelData.path; x: 44; y: 6; sourceComponent: Namer { width: 260; item: row.modelData } }
                 T { text: row.modelData.changed; quiet: true; font.pixelSize: 13; anchors { right: parent.right; rightMargin: 96; verticalCenter: parent.verticalCenter } }
                 T { text: row.modelData.size; quiet: true; font.pixelSize: 13; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } }
             }
         }
-        T { visible: b.items.length === 0; quiet: true; anchors.centerIn: parent; text: b.query ? "Nothing here matches “" + b.query + "”." : "This folder is empty." }
+        T { visible: b.items.length === 0; quiet: true; anchors.centerIn: parent; text: b.looking ? "Looking…" : b.query ? "Nothing here matches “" + b.query + "”." : "This folder is empty." }
 
-        Glass {
-            id: menu
-            visible: false; tint: Theme.solid; width: 200; height: mc.implicitHeight + 12; radius: 11; z: 20
-            function show(x_, y_) { visible = true; x = Math.min(x_, main.width - width - 6); y = Math.max(4, Math.min(y_, main.height - height - 6)) }
-            readonly property bool any: a.picked.length > 0
-            Column {
-                id: mc
-                x: 6; y: 6; width: parent.width - 12
-                component Do: MenuLine { onClicked: menu.visible = false }
-                Do { visible: a.picked.length === 1; label: "Open"; side: "Enter"; onClicked: a.open(b.items.find(i => i.path === a.picked[0])) }
-                Do { visible: menu.any; label: "Cut"; side: "Ctrl X"; onClicked: b.hold(a.picked, true) }
-                Do { visible: menu.any; label: "Copy"; side: "Ctrl C"; onClicked: b.hold(a.picked, false) }
-                Do { visible: !menu.any; label: "New folder"; onClicked: a.fresh() }
-                Do { visible: b.canPaste; label: "Paste"; side: "Ctrl V"; onClicked: b.paste() }
-                Do { visible: a.picked.length === 1; label: "Rename"; side: "F2"; onClicked: a.rename() }
-                Do { visible: menu.any; label: a.away ? "Delete" : "Move to Trash"; side: "Del"; onClicked: a.drop(a.picked) }
-            }
+        // Dragging over empty room picks everything the box touches.
+        DragHandler {
+            id: band
+            target: null; acceptedButtons: Qt.LeftButton; grabPermissions: PointerHandler.CanTakeOverFromAnything
+            property point from
+            property var kept: []
+            property bool real: false
+            onActiveChanged: { if (active) { real = !a.hot && centroid.pressPosition.y > 52; from = Qt.point(centroid.pressPosition.x, centroid.pressPosition.y + main.scrolled); kept = centroid.modifiers & Qt.ControlModifier ? a.picked : [] } else real = false }
+            onCentroidChanged: if (active && real) main.sweep()
         }
+        readonly property real scrolled: a.list ? rows.contentY : grid.contentY
+        function sweep() {
+            const p = band.centroid.position, x0 = Math.min(band.from.x, p.x) - 10, x1 = Math.max(band.from.x, p.x) - 10, y0 = Math.min(band.from.y, p.y + scrolled) - 52, y1 = Math.max(band.from.y, p.y + scrolled) - 52
+            const cw = a.list ? rows.width : grid.cellWidth, ch = a.list ? 38 : grid.cellHeight, across = a.list ? 1 : grid.across, out = band.kept.slice()
+            for (let r = Math.max(0, Math.floor(y0 / ch)); r <= Math.floor(y1 / ch); r++) for (let c = 0; c < across; c++)
+                if ((c + 1) * cw - 8 > x0 && c * cw + 8 < x1 && (r + 1) * ch - 6 > y0 && r * ch + 6 < y1) { const it = b.items[r * across + c]; if (it && !out.includes(it.path)) out.push(it.path) }
+            a.picked = out
+        }
+        Rectangle {
+            visible: band.active && band.real; z: 9; color: Qt.alpha(Theme.on, .18); border.color: Theme.on; radius: 3
+            x: Math.min(band.from.x, band.centroid.position.x); y: Math.max(52, Math.min(band.from.y - main.scrolled, band.centroid.position.y))
+            width: Math.abs(band.from.x - band.centroid.position.x); height: Math.abs(Math.max(52, band.from.y - main.scrolled) - Math.max(52, band.centroid.position.y))
+        }
+        Pop { id: menu }
     }
     Item {
         x: side.width + 1; width: parent.width - x; height: 36; anchors.bottom: parent.bottom
@@ -278,6 +324,7 @@ FocusScope {
         Row {
             x: 14; spacing: 18; anchors.verticalCenter: parent.verticalCenter
             T { text: a.picked.length ? a.picked.length + " selected" : b.items.length + (b.items.length === 1 ? " item" : " items"); quiet: true; font.pixelSize: 13 }
+            T { visible: b.looking; text: "Still looking…"; quiet: true; font.pixelSize: 13 }
             T { text: b.room; quiet: true; font.pixelSize: 13 }
             T { visible: b.problem; text: b.problem; color: Theme.error; font.pixelSize: 13 }
         }
@@ -288,6 +335,8 @@ FocusScope {
             Btn { label: "Stop"; height: 26; onClicked: parent.worker.stop() }
         }
     }
+    FileFacts { id: facts; onWanted: paths => b.measure(paths) }
+    ZipAsk { id: zipAsk; onAnswered: word => { packing.length ? b.pack(packing, word) : b.unpack(file, word); grid.forceActiveFocus() } }
     Ask {
         shown: a.sure.length > 0; title: a.sure.length === 1 ? "Delete “" + a.sure[0].split("/").pop() + "”?" : "Delete " + a.sure.length + " items?"
         body: "This drive has no trash, so it can’t be undone."; yes: "Delete"
