@@ -10,10 +10,12 @@ mkdir -p "$OUT" ~/Downloads; : > "$OUT/results.txt"
 tell() { [ -z "${TELL:-}" ] || { exec 7<> "/dev/tcp/${TELL%:*}/${TELL#*:}" && echo "$*" >&7 && read -r -t 20 <&7; exec 7>&-; } 2>/dev/null; }
 shot() { tell "shot $1"; command -v import >/dev/null && import -window root "$OUT/$1.png"; }
 note() { echo "$1" | tee -a "$OUT/results.txt"; tell "say $1"; }
-over() { $WIN stop "$sp"; sleep 2; [ "${KEEP:-1}" = 1 ] || rm -rf "${S:?}/$sp" ~/.local/share/applications/bmcwin-"$sp"-*; }
+over() { $WIN stop "$sp"; sleep 2; }
+clear_last() { [ -z "${sp:-}" ] || [ "${KEEP:-1}" = 1 ] || rm -rf "${S:?}/$sp" ~/.local/share/applications/bmcwin-"$sp"-*; }
 while IFS='|' read -r name what file url args exe look more; do
 	case $name in ''|\#*) continue ;; esac
 	[ $# = 0 ] || [[ " $* " == *" ${name// /_} "* ]] || continue
+	case $name in +*) ;; *) clear_last ;; esac   # a "+" program goes into the one before it
 	id=$(tr -c 'A-Za-z0-9\n' - <<<"$name"); look=$look${more:+|$more}
 	[ -s "$FILES/$file" ] || { note "$name|no file"; continue; }
 	sp=$($WIN space "$FILES/$file"); t=$(date +%s); state= took=0

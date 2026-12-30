@@ -11,7 +11,7 @@ seen() { local i; for i in $(seq $((${2:-60} * 2))); do xdotool search --onlyvis
 gone() { local i; for i in $(seq $((${2:-40} * 2))); do xdotool search --onlyvisible --name "$1" >/dev/null 2>&1 || return 0; sleep .5; done; return 1; }
 front() { xdotool search --onlyvisible --name "$1" windowactivate --sync; sleep .7; }
 until_true() { local i; for i in $(seq 60); do eval "$1" && return 0; sleep .5; done; return 1; }
-cp /files/* ~/Downloads/; cd ~/Downloads
+rm -f /tmp/opened.txt; cp /files/* ~/Downloads/; cd ~/Downloads
 
 echo "--- An installer made with NSIS, 64-bit (Notepad++)"
 t=$(date +%s); $WIN run npp.8.8.5.Installer.x64.exe > /tmp/npp.txt & 
@@ -49,6 +49,8 @@ printf 'dir /a Z:\\ > C:\\out.txt 2>&1\r\ntype Z:\\.local\\share\\bmc\\session >
 $WIN run look.bat; cat $S/look/drive_c/out.txt
 ok "a program can save in Documents" '[ -s ~/Documents/from-windows.txt ]'
 ok "a program can't read the BMC+ sign-in" '[ -s $S/look/drive_c/out.txt ] && ! grep -q "do not show" $S/look/drive_c/out.txt'
+printf 'start https://example.com/a?b=1^&c=2\r\nstart "" "file:///etc/passwd"\r\nping -n 4 127.0.0.1 >nul\r\n' > ~/Downloads/web.bat
+$WIN run web.bat; ok "a web address opens outside, and nothing but web addresses" '[ "$(cat /tmp/opened.txt)" = "https://example.com/a?b=1&c=2" ]'
 ok "a broken file gives a reason" '(printf "MZ broken" > broken.exe; $WIN run broken.exe | tee /dev/stderr | grep -q ^failed)'
 
 echo "--- Size and taking away"

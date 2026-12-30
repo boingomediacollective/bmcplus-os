@@ -18,6 +18,7 @@ Git|developer tools|Git-2.48.1-64-bit.exe|https://github.com/git-for-windows/git
 AutoHotkey|automation|AutoHotkey_2.0.19_setup.exe|https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.19/AutoHotkey_2.0.19_setup.exe|/silent|Program Files/AutoHotkey/UX/AutoHotkeyUX.exe|AutoHotkey
 Rufus|USB stick maker, talks to drives|rufus-4.6.exe|https://github.com/pbatard/rufus/releases/download/v4.6/rufus-4.6.exe|-|*|Rufus
 HandBrake|video converter, needs .NET 8 from Microsoft|HandBrake-1.9.2-x86_64-Win_GUI.exe|https://github.com/HandBrake/HandBrake/releases/download/1.9.2/HandBrake-1.9.2-x86_64-Win_GUI.exe|/S|Program Files/HandBrake/HandBrake.exe|HandBrake
++HandBrake with .NET 8|the same, after installing Microsoft's .NET 8|windowsdesktop-runtime-8-win-x64.exe|https://aka.ms/dotnet/8.0/windowsdesktop-runtime-win-x64.exe|/install /quiet /norestart|Program Files/HandBrake/HandBrake.exe|HandBrake$
 VLC|video player|vlc-3.0.21-win64.exe|https://get.videolan.org/vlc/3.0.21/win64/vlc-3.0.21-win64.exe|/S|Program Files/VideoLAN/VLC/vlc.exe|VLC
 GIMP|photo editor, GTK|gimp-2.10.38-setup-1.exe|https://download.gimp.org/gimp/v2.10/windows/gimp-2.10.38-setup-1.exe|/VERYSILENT /ALLUSERS|Program Files/GIMP 2/bin/gimp-2.10.exe|GNU Image|GIMP
 Krita|painting, Qt and graphics card|krita-x64-5.2.9-setup.exe|https://download.kde.org/stable/krita/5.2.9/krita-x64-5.2.9-setup.exe|/S|Program Files/Krita (x64)/bin/krita.exe|Krita
