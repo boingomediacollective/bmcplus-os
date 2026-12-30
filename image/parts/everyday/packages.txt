@@ -1,0 +1,11 @@
+# PDF Reader
+qml6-module-qtquick-pdf
+# Calendar
+libkf6calendarcore6
+# Mail
+libkpim6imap6
+libkpim6mime6
+libkpim6smtp6
+libsasl2-modules
+# Disks: FAT32
+dosfstools

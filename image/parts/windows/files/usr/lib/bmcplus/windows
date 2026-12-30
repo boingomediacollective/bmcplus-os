@@ -1,0 +1,247 @@
+#!/bin/bash
+# Runs Windows programs. Each one gets a space of its own: a separate C: drive under ROOT/windows.
+#   windows run FILE [WORDS]   opens an .exe, .msi or .bat and picks its space
+#   windows open SPACE FILE    starts a program that is installed in a space (used by the entries below)
+#   windows remove ENTRY       takes away an installed program, and its space when nothing else is in it
+#   windows space FILE         says which space a file would use
+#   windows stop [SPACE]       closes everything running in one space, or all of them
+# "run" prints a line for each thing the desktop should know:  installed ENTRY NAME  |  failed REASON
+# A program sees its own C: drive, the person's Desktop, Documents, Downloads, Music, Pictures and Videos, plugged-in
+# drives, the screen, sound and the internet. It doesn't see the rest of Home, such as the BMC+ sign-in or Brave's data.
+set -u
+trap '' PIPE
+WINE=${BMC_WINE:-/usr/lib/bmcplus/wine}
+FRESH=${BMC_WINDOWS_START:-/usr/lib/bmcplus/windows-start}
+DATA=${XDG_DATA_HOME:-$HOME/.local/share}
+# Big things live in the roomy folder: unused space on the USB stick, or a normal folder on an installed laptop.
+# It is ready a few seconds after bmcOS starts.
+if [ -d /run/bmcplus ] && read -r up _ < /proc/uptime && [ "${up%.*}" -lt 90 ]; then for _ in {1..40}; do [ -e /run/bmcplus/space ] && break; sleep .5; done; fi
+ROOT=/var/lib/bmcplus/space; [ -w "$ROOT" ] || ROOT=$DATA/bmcplus
+SPACES=$ROOT/windows
+NOTES=$ROOT/windows-notes
+ENTRIES=$DATA/applications
+OFFLINE=${XDG_CONFIG_HOME:-$HOME/.config}/bmcplus/offline   # spaces cut off from the internet in Settings, one a line
+SELF=$(readlink -f "$0")
+BEFORE=("XDG_DATA_HOME=$DATA" "XDG_CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}" "XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-}" "PATH=$PATH")   # what use() changes
+
+slug() { tr '[:upper:]' '[:lower:]' <<<"$1" | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-40 | sed 's/-*$//'; }
+
+# The program's name without words like "setup" and version numbers, so a newer installer finds the same space.
+base() {
+	local n; n=$(slug "${1%.*}")
+	n=$(sed -E ':a; s/(^|-)(setup|set-up|install|installer|win|windows|win32|win64|x64|x86|x86-64|amd64|64bit|32bit|64|32|bit|portable|full|offline|v?[0-9]+)(-|$)/\1\3/; ta; s/([a-z])[0-9]{2,}(-|$)/\1\2/g; s/--+/-/g; s/^-+|-+$//g' <<<"$n")
+	echo "$n"
+}
+
+part() { case $(basename "${1,,}") in windowsdesktop-runtime*|dotnet-runtime*|dotnet-sdk*|aspnetcore-runtime*|ndp4*|vc_redist*|vcredist*|microsoftedgewebview*|dxwebsetup*|directx_*|oalinst*) ;; *) return 1 ;; esac; }
+
+space_for() {
+	local file=$1 rest n
+	case $file in "$SPACES"/*) rest=${file#"$SPACES"/}; echo "${rest%%/*}"; return ;; esac
+	# Adobe's programs share their sign-in and common files, so they share one space.
+	case ${file,,} in *adobe*|*photoshop*|*creative?cloud*|*creative_cloud*) echo adobe; return ;; esac
+	# Microsoft's extra parts, which a program sends people to fetch, belong with the program that was used last.
+	if part "$file"; then n=$(cat "$NOTES/last" 2>/dev/null); case $n in ''|*/*|.*) ;; *) [ -d "$SPACES/$n" ] && { echo "$n"; return; } ;; esac; fi
+	n=$(base "$(basename "$file")")
+	[ -n "$n" ] || n=$(base "$(basename "$(dirname "$file")").x")
+	case $n in ''|downloads|desktop|documents) n=program-$(head -c 1048576 "$file" | sha256sum | cut -c1-8) ;; esac
+	echo "$n"
+}
+
+# Runs a command where the current space and the shared folders are all there is. The first program in a space makes
+# this box; later ones step into the same one, because Wine's programs have to see each other. What the box may not
+# touch (its log, its temporary folder, which box is open) is kept in NOTES, outside of it.
+box() {
+	local space=$1 pid held f key; shift
+	mkdir -p "$NOTES/$space.tmp"
+	exec 9> "$NOTES/$space.lock"; flock -w 20 9
+	if read -r pid held < "$NOTES/$space.box" && [ -n "$held" ] && [ "$(readlink "/proc/$pid/ns/mnt")" = "$held" ]; then
+		exec 9>&-
+		setsid -w nsenter -t "$pid" -U -m -p --preserve-credentials --wdns="$PWD" -- "$@" < /dev/null
+		return
+	fi 2>/dev/null
+	local a=(--unshare-user --unshare-pid --unshare-ipc --new-session --die-with-parent
+		--ro-bind /usr /usr --ro-bind /etc /etc --symlink usr/lib /lib --symlink usr/lib64 /lib64 --symlink usr/bin /bin --symlink usr/sbin /sbin
+		--proc /proc --dev-bind /dev /dev --ro-bind /sys /sys --bind "$NOTES/$space.tmp" /tmp --tmpfs /run --tmpfs /home --dir "$HOME"
+		--bind "$SPACES/$space" "$SPACES/$space" --bind "$DATA/Trash" "$DATA/Trash" --ro-bind-try /run/systemd/resolve /run/systemd/resolve
+		--ro-bind-try /var/cache/fontconfig /var/cache/fontconfig --bind-try /run/media /run/media --bind-try /media /media --ro-bind-try /tmp/.X11-unix /tmp/.X11-unix
+		--unsetenv DBUS_SESSION_BUS_ADDRESS --unsetenv WAYLAND_DISPLAY)
+	for f in "${FOLDERS[@]}"; do [ -L "$HOME/$f" ] || a+=(--bind-try "$HOME/$f" "$HOME/$f"); done
+	[ -d "$HOME/Shared" ] && a+=(--bind-try "$HOME/Shared" "$HOME/Shared")
+	grep -qxF -- "$space" "$OFFLINE" 2>/dev/null && a+=(--unshare-net)
+	[ -n "${XDG_RUNTIME_DIR:-}" ] && a+=(--ro-bind-try "$XDG_RUNTIME_DIR/pulse" "$XDG_RUNTIME_DIR/pulse")
+	[ -n "${XAUTHORITY:-}" ] && a+=(--ro-bind-try "$XAUTHORITY" "$XAUTHORITY")
+	# The file itself, when it is somewhere a program can't see.
+	[ -n "${SHOWN:-}" ] && a+=(--ro-bind "$SHOWN" "$SHOWN")
+	{
+		bwrap "${a[@]}" --info-fd 8 --chdir "$PWD" -- sh -c '"$@"; c=$?; "$WINESERVER" -w; exit $c' sh "$@" 8> >(
+			while read -r key pid; do case $key in *child-pid*) break ;; esac; done; pid=${pid%%[!0-9]*}
+			echo "$pid $(readlink "/proc/$pid/ns/mnt")" > "$NOTES/$space.box") 9>&- &
+		pid=$!
+		for f in {1..40}; do sleep .05; [ "$NOTES/$space.box" -nt "$NOTES/$space.lock" ] && break; done
+		exec 9>&-
+	}
+	wait $pid
+}
+FOLDERS=(Desktop Documents Downloads Music Pictures Videos)
+
+use() {   # makes the space if it is new, and points Wine at it
+	local at=$SPACES/$1
+	export WINEPREFIX=$at WINEDEBUG=${WINEDEBUG:--all,err+module} WINELOADER=$WINE/bin/wine WINESERVER=$WINE/bin/wineserver
+	export PATH=${SELF%/*}/windows-tools:$WINE/bin:$PATH
+	# Wine writes its menu entries here; keep() turns them into ours.
+	mkdir -p "$NOTES/entries" "$SPACES" "$DATA/Trash/files" "$DATA/Trash/info"
+	export XDG_DATA_HOME=$at/menu XDG_CONFIG_HOME=$at/menu/config XDG_CURRENT_DESKTOP=BMC   # without a desktop's name it writes none
+	if [ ! -e "$at/system.reg" ]; then
+		mkdir -p "$SPACES"
+		rm -rf "$at.new"
+		cp -a "$FRESH" "$at.new" || { rm -rf "$at.new"; echo "failed There isn’t enough room for this program."; return 1; }
+		mkdir -p "$at.new/menu/applications" "$at.new/menu/config" "$DATA/Trash/files" "$DATA/Trash/info"
+		ln -s "$DATA/Trash" "$at.new/menu/Trash"
+		home_folders "$at.new"
+		[ -e "$at" ] && rm -rf "$at.new" || mv "$at.new" "$at"
+	fi
+}
+
+home_folders() {   # Documents, Desktop and the others are the same folders the person sees in Files
+	local f u=$1/drive_c/users/$USER_NAME
+	mkdir -p "$u"
+	for f in "${FOLDERS[@]}"; do
+		mkdir -p "$HOME/$f"
+		{ [ -L "$u/$f" ] || rmdir "$u/$f" 2>/dev/null || [ ! -e "$u/$f" ]; } && ln -sfn "$HOME/$f" "$u/$f"
+	done
+	ln -sfn "$HOME" "$1/dosdevices/z:"
+}
+USER_NAME=$(id -un)
+
+value() { sed -n "s/^$2=//p" "$1" | head -1; }
+
+# Turns what an installer put in the Windows start menu, or on the desktop, into entries for the dock, search and
+# the Toolbox. Each entry keeps Wine's own start line in NOTES/entries, so odd file names need no second quoting.
+keep() {
+	local space=$1 from name class icon id best f new
+	local at=$SPACES/$space
+	mkdir -p "$ENTRIES" "$NOTES/entries" "$at/menu/desktop"
+	# Shortcuts an installer put on the desktop: ours to handle, not files the person made.
+	for from in "$HOME"/Desktop/*.desktop; do
+		[ -f "$from" ] && grep -qF "WINEPREFIX=$at\"" "$from" || continue
+		name=$(basename "$from" .desktop); mv -f "$from" "$at/menu/desktop/"; rm -f "$HOME/Desktop/$name.lnk"
+	done
+	while IFS= read -r -d '' from; do
+		name=$(value "$from" Name); class=$(value "$from" StartupWMClass); class=${class,,}
+		[ -n "$name" ] || continue
+		case $class in ''|unins*|uninst*|msiexec.exe|cmd.exe|notepad.exe|winhlp32.exe|hh.exe|iexplore.exe|winebrowser.exe) continue ;; *.exe) ;; *) continue ;; esac
+		case ${name,,} in uninstall*|*\ uninstall|*uninstaller*|remove\ *|*readme*|*read\ me*|*\ help|*\ manual|*documentation|*website*|*release\ notes*|*license*) continue ;; esac
+		id=bmcwin-$space-$(slug "$name")
+		[ -e "$ENTRIES/$id.desktop" ] && [ ! "$from" -nt "$ENTRIES/$id.desktop" ] && continue
+		icon=$(value "$from" Icon); best=/usr/share/bmcplus/icons/program.png
+		for f in 256x256 128x128 64x64 48x48 32x32 16x16; do
+			[ -n "$icon" ] && [ -e "$at/menu/icons/hicolor/$f/apps/$icon.png" ] && { mkdir -p "$DATA/icons/bmcwin"; best=$DATA/icons/bmcwin/$id.png; cp -f "$at/menu/icons/hicolor/$f/apps/$icon.png" "$best"; break; }
+		done
+		[ -e "$ENTRIES/$id.desktop" ] && new=0 || new=1
+		sed -n '/^Exec=/{s/^Exec=.* wine "/"/; s/^Exec=wine "/"/; s/\\\\/\\/g; p; q}' "$from" > "$NOTES/entries/$id"
+		printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s open %s %s\nIcon=%s\nCategories=X-Windows;\nStartupWMClass=%s\nX-BMC-Windows=%s\n' \
+			"$name" "$SELF" "$space" "$id" "$best" "$class" "$space" > "$ENTRIES/.$id.part" && mv "$ENTRIES/.$id.part" "$ENTRIES/$id.desktop"
+		[ $new = 1 ] && printf 'installed %s %s\n' "$id" "$name"
+	done < <(find "$at/menu/applications" "$at/menu/desktop" -name '*.desktop' -print0 2>/dev/null)
+}
+
+# Web pages a program wants to show, opened out here in Brave. Only web addresses, and a few at a time.
+links() {
+	local at=$SPACES/$1/links out=$NOTES/$1.links url good='^https?://[^[:space:][:cntrl:]"\\]+$'
+	while sleep 1; do
+		[ -s "$at" ] && [ -f "$at" ] && [ ! -L "$at" ] || continue
+		mv -f "$at" "$out" && [ ! -L "$out" ] || continue
+		head -c 20000 "$out" | head -3 | while IFS= read -r url; do
+			[[ $url =~ $good ]] || continue
+			if command -v brave-browser >/dev/null; then set -- brave-browser --ozone-platform=wayland --password-store=basic --no-first-run --no-default-browser-check; else set -- xdg-open; fi
+			env -u WINEPREFIX -u WINEDEBUG -u WINELOADER -u WINESERVER "${BEFORE[@]}" setsid "$@" "$url" </dev/null >/dev/null 2>&1 &
+		done
+		sleep 2
+	done
+}
+
+# Starts something in the current space and stays until it, and whatever it started, is closed.
+# Installers often hand over to a second program, so new entries are looked for the whole time.
+follow() {
+	local space=$1 log=$NOTES/$1.log pid links wait=2 told= ; shift
+	: > "$log"
+	links "$space" & links=$!
+	box "$space" sh -c '"$WINELOADER" start /wait "$@"; echo "ended $?"' sh "$@" > "$log" 2>&1 &
+	pid=$!
+	while kill -0 $pid 2>/dev/null; do
+		sleep $wait; keep "$space"; [ $wait -lt 10 ] && wait=$((wait + 1))
+		[ -z "$told" ] && grep -q '^ended' "$log" && { told=1; tell "$log"; }
+	done
+	wait $pid; sleep 1.2; kill $links 2>/dev/null; keep "$space"; [ -n "$told" ] || tell "$log"
+	head -c 200000 "$log" > "$log.part"; mv "$log.part" "$log"
+}
+
+tell() {   # programs end with all sorts of numbers, so only Wine's own words count as a failure
+	grep -q '^ended 0' "$1" && return
+	local part; part=$(sed -n 's/.*import_dll Library \([^ ]*\) .*not found.*/\1/p' "$1" | head -1)
+	if [ -n "$part" ]; then echo "failed It needs something that isn’t here: $part."
+	elif grep -qiE 'Bad EXE|not a valid|ended 193' "$1"; then echo "failed This file isn’t a complete Windows program, or it was made for a different kind of processor."
+	elif grep -qiE 'ShellExecuteEx failed|could not be started|^bwrap|^nsenter' "$1"; then echo "failed It couldn’t be started."; fi
+}
+
+# Many installers only work from a drive with a letter. Home is Z:, and anything else, such as a USB drive, gets the
+# next free one.
+letter() {
+	local at=$SPACES/$1/dosdevices dir l
+	case $2 in "$HOME"/*|"$SPACES"/*) return ;; esac
+	case $2 in /run/media/*/*/*|/media/*/*/*) dir=$(cut -d/ -f1-5 <<<"$2"); [ -d "$dir" ] || dir=$(dirname "$2") ;; *) dir=$(dirname "$2") ;; esac
+	for l in e f g h i j k l m n o p q r s t u v w x y; do
+		[ "$(readlink "$at/$l:")" = "$dir" ] && return
+		[ -e "$at/$l:" ] || { ln -sfn "$dir" "$at/$l:"; return; }
+	done
+}
+
+entries_of() { grep -lx "X-BMC-Windows=$1" "$ENTRIES"/bmcwin-*.desktop 2>/dev/null; }
+
+case ${1:-} in
+run)
+	file=$(readlink -f -- "${2:?}"); [ -f "$file" ] || { echo "failed That file isn’t there anymore."; exit 1; }
+	[ -x "$WINE/bin/wine" ] || { echo "failed This version of bmcOS can’t open Windows programs."; exit 1; }
+	space=$(space_for "$file")
+	# The defender looks first. 10 means it said no; anything else but 0 means it isn't answering.
+	if [ -x /usr/bin/bmc-guard ]; then
+		why=$(/usr/bin/bmc-guard check "$file" 2>/dev/null); [ $? != 10 ] || { echo "failed ${why:-The defender stopped this file.}"; exit 1; }
+	fi
+	use "$space" || exit 1
+	cd "$(dirname "$file")" || exit 1
+	case $file in "$HOME"/Desktop/*|"$HOME"/Documents/*|"$HOME"/Downloads/*|"$HOME"/Music/*|"$HOME"/Pictures/*|"$HOME"/Videos/*|"$HOME"/Shared/*|"$SPACES"/*|/run/media/*|/media/*) ;; */.*|/tmp/*|"$HOME/$(basename "$file")") SHOWN=$file ;; *) SHOWN=$(dirname "$file") ;; esac
+	letter "$space" "$file"; part "$file" || echo "$space" > "$NOTES/last"
+	follow "$space" /unix "$file" "${@:3}" ;;
+open)
+	space=${2:?}; line=$(cat "$NOTES/entries/${3:?}") || exit 1
+	use "$space" || exit 1
+	# "C:\\folder\\program.lnk" "words": double backslashes and quotes were escaped by Wine.
+	words=(); while [[ $line =~ ^[[:space:]]*\"(([^\"\\]|\\.)*)\"(.*)$ ]]; do words+=("$(sed -E 's/\\(.)/\1/g' <<<"${BASH_REMATCH[1]}")"); line=${BASH_REMATCH[3]}; done
+	echo "$space" > "$NOTES/last"
+	cd "$HOME/Documents" 2>/dev/null || cd /; follow "$space" "${words[@]}" ;;
+remove)
+	id=${2:?}; case $id in */*|.*) exit 1 ;; bmcwin-*) ;; *) exit 1 ;; esac
+	space=$(value "$ENTRIES/$id.desktop" X-BMC-Windows); case $space in ''|*/*|.*) exit 1 ;; esac
+	[ -d "$SPACES/$space" ] || { rm -f "$ENTRIES/$id.desktop"; exit 0; }
+	use "$space" || exit 1
+	list=$(box "$space" "$WINELOADER" uninstaller --list 2>/dev/null | tr -d '\r' | grep -v 'Wine Mono\|Wine Gecko')
+	if [ "$(grep -c '|||' <<<"$list")" -gt 1 ]; then
+		# Other programs live here too, so this one's own uninstaller has to do it.
+		name=$(value "$ENTRIES/$id.desktop" Name)
+		key=$(grep -iF "|||$name" <<<"$list" | head -1); key=${key%%|||*}
+		if [ -n "$key" ]; then box "$space" "$WINELOADER" uninstaller --remove "$key" >/dev/null 2>&1; else box "$space" "$WINELOADER" uninstaller >/dev/null 2>&1; fi
+		box "$space" "$WINESERVER" -w
+		[ -e "$NOTES/entries/$id" ] && find "$SPACES/$space/menu/applications" "$SPACES/$space/menu/desktop" -name "$name.desktop" | grep -q . && exit 1
+		rm -f "$ENTRIES/$id.desktop" "$NOTES/entries/$id" "$DATA/icons/bmcwin/$id.png"
+	else
+		box "$space" "$WINESERVER" -k; box "$space" "$WINESERVER" -w
+		entries_of "$space" | while IFS= read -r f; do rm -f "$f" "$DATA/icons/bmcwin/$(basename "$f" .desktop).png"; done
+		rm -rf "${SPACES:?}/$space" "${NOTES:?}/$space".* "$NOTES/entries/bmcwin-$space-"*
+	fi
+	echo "removed $id" ;;
+space) space_for "$(readlink -f -- "${2:?}")" ;;
+stop)
+	for at in "$SPACES"/${2:-*}/; do [ -e "$at/system.reg" ] && (space=$(basename "$at"); use "$space" && box "$space" "$WINESERVER" -k); done; exit 0 ;;
+*) sed -n '2,9p' "$SELF"; exit 1 ;;
+esac

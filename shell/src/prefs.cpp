@@ -77,7 +77,7 @@ const QList<Rule> &Prefs::rules()
         yes("awakeBusy", true), number("lowAt", 15, 5, 40), word("lowDo", "warn", "warn quiet"),
         // Apps, storage, time, privacy
         list("startApps"), here(number("trashDays", 30, 0, 90)), yes("spaceWarn", true), word("dateStyle", "words", "words us iso eu"), yes("recents", true),
-        word("usb", "ask", "ask open nothing"),
+        word("usb", "ask", "ask open nothing"), yes("clips", true), yes("clipPaste", true), yes("cameraCards", true),
         // Developer tools
         here(yes("dev", false)), here(yes("fps", false)), here(yes("paint", false)), here(yes("slowMotion", false)), number("termSize", 11, 7, 24),
         word("termColors", "bmc", "bmc black paper matrix"), here(list("undo")),
@@ -292,7 +292,7 @@ void Prefs::saveLook(const QString &raw)
     for (const QString &k : kLook)
         if (every.contains(k))
             keep[k] = every[k];
-    for (const char *k : {"accent", "accentOwn", "glassDark", "round", "font", "iconStyle", "iconTile", "iconRound", "folderColor", "ownWall", "plainColor", "wallDim", "wallBlur",
+    for (const char *k : {"accent", "glassDark", "round", "font", "iconStyle", "iconTile", "iconRound", "folderColor", "ownWall", "plainColor", "wallDim", "wallBlur",
                           "wallColor", "wallFit", "dockGlass", "dockGap", "dockGrow", "barShape"})
         keep[QString::fromLatin1(k)] = every[QString::fromLatin1(k)];
     QSettings().setValue(u"looks/"_s + QString::fromLatin1(name.toUtf8().toHex()), keep);

@@ -1,0 +1,92 @@
+# Settings on the real thing: the parts behind it, every page, and changes that must really happen.
+film start 95 5
+shot intro
+click 1049 953
+wait 8
+shot desktop
+key ctrl-alt-t
+wait 5
+type clear; systemctl is-active bmcplus-tune.service bmcplus-tune-now.path bluetooth cups.socket cups.path avahi-daemon ssh; id -nG; which orca lpinfo pactl kscreen-doctor plasma-keyboard; ls /etc/ssh/ssh_host*
+key ret
+wait 4
+shot parts
+type clear; systemd-analyze; systemd-analyze blame --no-pager | head -25
+key ret
+wait 4
+shot start-times
+type clear; cd /var/lib/bmcplus/settings; ls -ld .; echo swap=150 > tuning; sleep 2; cat /proc/sys/vm/swappiness; echo ssh=on > tuning; sleep 3; systemctl is-active ssh; sudo -n true; rm tuning; echo > tuning; sleep 3; systemctl is-active ssh; cat /proc/sys/vm/swappiness; cd
+key ret
+wait 14
+shot tuning-works
+type clear; lpstat -r; lpadmin -p Test -E -v socket://127.0.0.1:9100 -m everywhere; lpstat -p; pactl info; journalctl --user -b -p 4 --no-pager -q -o cat; systemctl --failed --no-pager
+key ret
+wait 12
+shot printing-sound
+type clear; kscreen-doctor -o; journalctl -b --no-pager -q -o cat -u bmcplus-session -g rror
+key ret
+wait 4
+shot screens
+type clear; p() { dbus-send --session --dest=tv.bmcplus.Shell /Shell tv.bmcplus.Shell.trigger string:$1; }; for i in account wifi bluetooth network look wall widgets dock bar control windows notify sound screen keyboard keys touch printers power storage lock privacy apps access time about dev; do p settings/$i; sleep 8; done
+key ret
+wait 5
+shot p-account
+wait 7.6
+shot p-wifi
+wait 7.6
+shot p-bluetooth
+wait 7.6
+shot p-network
+wait 7.6
+shot p-look
+wait 7.6
+shot p-wall
+wait 7.6
+shot p-widgets
+wait 7.6
+shot p-dock
+wait 7.6
+shot p-bar
+wait 7.6
+shot p-control
+wait 7.6
+shot p-windows
+wait 7.6
+shot p-notify
+wait 7.6
+shot p-sound
+wait 7.6
+shot p-screen
+wait 7.6
+shot p-keyboard
+wait 7.6
+shot p-keys
+wait 7.6
+shot p-touch
+wait 7.6
+shot p-printers
+wait 7.6
+shot p-power
+wait 7.6
+shot p-storage
+wait 7.6
+shot p-lock
+wait 7.6
+shot p-privacy
+wait 7.6
+shot p-apps
+wait 7.6
+shot p-access
+wait 7.6
+shot p-time
+wait 7.6
+shot p-about
+wait 7.6
+shot p-dev
+wait 9
+key ctrl-alt-t
+wait 4
+type clear; dbus-send --session --dest=org.kde.krunner /App org.kde.krunner.App.display
+key ret
+wait 3
+shot corner-search
+key esc

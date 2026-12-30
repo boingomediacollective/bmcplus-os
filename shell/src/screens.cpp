@@ -1,11 +1,15 @@
 #include "screens.h"
 #include "run.h"
+#include <QCryptographicHash>
+#include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSaveFile>
 #include <QScreen>
+#include <QStandardPaths>
 #include <algorithm>
 
 using namespace Qt::StringLiterals;
@@ -267,12 +271,34 @@ void Screens::setVrr(const QString &name, const QString &when)
         set({name + u".vrrpolicy."_s + when});
 }
 
+QString Screens::keepProfile(const QString &file, const QString &folder)
+{
+    QFile f(file);
+    if (!f.open(QIODevice::ReadOnly) || f.size() < 132 || f.size() > 32 * 1024 * 1024)
+        return {};
+    const QByteArray all = f.readAll();
+    if (all.mid(36, 4) != "acsp" || all.mid(12, 4) != "mntr")
+        return {};
+    const QString to = folder + u'/' + QString::fromLatin1(QCryptographicHash::hash(all, QCryptographicHash::Sha256).toHex().left(16)) + u".icc"_s;
+    if (QFile::exists(to))
+        return to;
+    QDir().mkpath(folder);
+    QSaveFile out(to);
+    return out.open(QIODevice::WriteOnly) && out.write(all) == all.size() && out.commit() ? to : QString();
+}
+
 void Screens::setProfile(const QString &name, const QString &file)
 {
-    if (file.isEmpty())
+    if (file.isEmpty()) {
         set({name + u".colorProfileSource.sRGB"_s});
-    else if (QFileInfo::exists(file) && !file.contains(u' '))
-        set({name + u".iccprofile."_s + file, name + u".colorProfileSource.ICC"_s});
+        return;
+    }
+    // A copy of our own: the file may be on a USB stick, and the tool can't read names with spaces.
+    const QString kept = keepProfile(file, QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/icc"_s);
+    if (kept.isEmpty())
+        Q_EMIT failed(tr("That file isn’t a color profile for a screen."));
+    else
+        set({name + u".iccprofile."_s + kept, name + u".colorProfileSource.ICC"_s});
 }
 
 void Screens::bright(const QString &name, int percent) { set({u"%1.brightness.%2"_s.arg(name).arg(qBound(5, percent, 100))}); }

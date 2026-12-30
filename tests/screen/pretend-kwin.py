@@ -27,8 +27,26 @@ class Shots(dbus.service.Object):
     def CaptureWindow(self, handle, options, pipe): return self.shoot(640, 400, pipe)
 
 
+class Scripts(dbus.service.Object):
+    """Answers the shell's question about open windows with two that are always there."""
+    @dbus.service.method("org.kde.kwin.Scripting", in_signature="ss", out_signature="i")
+    def loadScript(self, path, name):
+        import json, re
+        text = open(path).read()
+        ticket = re.search(r'"tell", "([0-9a-f-]+)"', text)
+        if ticket:
+            at = lambda n, app, space, x, y, w, h: dict(id="{00000000-0000-0000-0000-00000000000%d}" % n, pid=1, app=app, title=app, space=space, x=x, y=y, w=w, h=h, aw=1536, ah=818, full=False, small=False, screen="A")
+            told = json.dumps(dict(count=2, now=0, windows=[at(1, "foot", 0, 700, 60, 700, 420), at(2, "brave-browser", 1, 0, 0, 1536, 818)]))
+            GLib.idle_add(lambda: bus.call_async("tv.bmcplus.Shell", "/Spaces", "tv.bmcplus.Spaces", "tell", "ss", (ticket[1], told), None, None) and False)
+        return -1
+
+    @dbus.service.method("org.kde.kwin.Scripting", in_signature="s", out_signature="b")
+    def unloadScript(self, name): return True
+
+
 DBusGMainLoop(set_as_default=True)
 bus = dbus.SessionBus()
 name = dbus.service.BusName("org.kde.KWin", bus)
 Shots(bus, "/org/kde/KWin/ScreenShot2")
+Scripts(bus, "/Scripting")
 GLib.MainLoop().run()

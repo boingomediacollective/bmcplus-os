@@ -13,7 +13,15 @@ FocusScope {
     activeFocusOnTab: true
     Accessible.role: Accessible.Slider
     Accessible.name: label
+    Accessible.onIncreaseAction: go(value + step)
+    Accessible.onDecreaseAction: go(value - step)
+    readonly property real minimumValue: 0     // the screen reader asks for these by name
+    readonly property real maximumValue: 1
+    readonly property real stepSize: step
     function go(v) { moved(Math.max(0, Math.min(1, v))) }
+    Keys.onPressed: e => { if (e.key === Qt.Key_Home) go(0); else if (e.key === Qt.Key_End) go(1); else return; e.accepted = true }
+    Keys.onDownPressed: go(value - step)
+    Keys.onUpPressed: go(value + step)
     Keys.onLeftPressed: go(value - step)
     Keys.onRightPressed: go(value + step)
     Rectangle { id: track; visible: !s.bare; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 4; radius: 2; color: Theme.fill2 }

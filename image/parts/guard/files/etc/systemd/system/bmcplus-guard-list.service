@@ -1,0 +1,31 @@
+[Unit]
+Description=Update the bmcOS list of known harmful files
+After=network.target
+[Service]
+Type=oneshot
+ExecStart=+/usr/lib/bmcplus/guard-list prepare
+ExecStart=/usr/lib/bmcplus/guard-list
+User=clamav
+StateDirectory=bmcplus/guard-list
+UMask=0022
+TimeoutStartSec=1h
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+MemoryHigh=500M
+LimitCORE=0
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=-/var/lib/bmcplus/space
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service

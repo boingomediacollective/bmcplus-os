@@ -4,6 +4,7 @@ import BMC.System
 FocusScope {
     id: a
     readonly property string title: b.title
+    readonly property string folder: b.path
     function show(path) { sharedTrash = false; b.go(path); if (Shell.zipWaiting) { zipAsk.file = Shell.zipWaiting; Shell.zipWaiting = ""; zipAsk.packing = []; zipAsk.wrong = false; zipAsk.shown = true } }
     property var picked: []
     property string anchor

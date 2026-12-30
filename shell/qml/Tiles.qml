@@ -46,6 +46,8 @@ QtObject {
         { id: "still", name: "Less motion", group: 6, icon: "motion", sizes: ["s", "w"], on: () => Theme.motion === "off", state: () => Theme.motion === "off" ? "On" : "Off", tap: () => Shell.motion = Theme.motion === "off" ? "" : "off" },
         { id: "desktop", name: "Show desktop", group: 7, icon: "desktop", sizes: ["s", "w"], state: () => "Move windows away", tap: () => { Shell.pane = ""; Programs.clearDesk() } },
         { id: "windows", name: "All windows", group: 7, icon: "grid", sizes: ["s", "w"], state: () => "See them side by side", tap: () => { Shell.pane = ""; Desk.overview() } },
+        { id: "spaces", name: "Workspaces", group: 7, icon: "windows", sizes: ["s", "w"], state: () => Pref.spaces + (Pref.spaces === 1 ? " workspace" : " workspaces"), tap: () => Shell.pane = "spaces" },
+        { id: "clips", name: "Clipboard history", group: 7, icon: "clipboard", sizes: ["s", "w"], state: () => Clips.on ? Clips.list.length + " kept" : "Off", tap: () => Shell.pane = "clips" },
         { id: "widgets", name: "Widgets", group: 7, icon: "sliders", sizes: ["s", "w"], state: () => Shell.widgets.length + " on the desktop", tap: () => Shell.pane = "widgets" },
         { id: "wall", name: "Next background", group: 7, icon: "picture", sizes: ["s", "w"], state: () => Shell.walls.find(w => w.id === Shell.wall)?.name ?? "Your own", tap: () => Shell.nextWall() },
         { id: "lock", name: "Lock", group: 8, icon: "lock", sizes: ["s", "w"], state: () => "Windows key and L", tap: () => Shell.lock() },

@@ -1,0 +1,12 @@
+#!/bin/sh
+# What an installed laptop needs before its drive is open.
+[ "$1" = prereqs ] && exit 0
+. /usr/share/initramfs-tools/hook-functions
+manual_add_modules dm_crypt aesni_intel cryptd
+copy_exec /usr/sbin/cryptsetup
+copy_exec /usr/sbin/e2fsck
+copy_exec /usr/lib/x86_64-linux-gnu/libgcc_s.so.1   # cryptsetup's key work runs in threads, which need it to stop
+mkdir -p "$DESTDIR/usr/lib/bmcplus"
+cp /usr/lib/bmcplus/may-write "$DESTDIR/usr/lib/bmcplus/"
+mkdir -p "$DESTDIR/usr/local/share/fonts"
+cp /usr/local/share/fonts/Geist-Regular.ttf "$DESTDIR/usr/local/share/fonts/"   # for the password screen

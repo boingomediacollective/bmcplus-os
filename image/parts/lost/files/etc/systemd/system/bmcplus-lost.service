@@ -1,0 +1,23 @@
+[Unit]
+Description=Lock or erase this laptop when a founder says it is lost
+After=systemd-tmpfiles-setup.service systemd-logind.service
+Before=bmcplus-session.service
+# It never gives up, whatever goes wrong.
+StartLimitIntervalSec=0
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/lib/bmcplus/lost
+Restart=on-failure
+RestartSec=2
+TimeoutStartSec=20
+UMask=0077
+OOMScoreAdjust=-900
+ProtectHome=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SYS_BOOT CAP_IPC_LOCK CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_SYS_RESOURCE CAP_MKNOD
+[Install]
+WantedBy=graphical.target

@@ -1,0 +1,3 @@
+#!/bin/sh
+# What a Windows program gets instead of a browser: it can't see one, so the address is left for the helper outside.
+case ${1:-} in http://*|https://*) printf '%s\n' "$1" >> "$WINEPREFIX/links" ;; *) exit 1 ;; esac

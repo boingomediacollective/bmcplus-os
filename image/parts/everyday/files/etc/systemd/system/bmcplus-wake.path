@@ -1,0 +1,6 @@
+[Unit]
+Description=Watch for the next alarm
+[Path]
+PathModified=/run/bmcplus/wake
+[Install]
+WantedBy=graphical.target

@@ -1,0 +1,41 @@
+win32u: Lay out a menu bar with owner-drawn items before taking the menu lock.
+
+Otherwise asking for an item's place sends WM_MEASUREITEM with the lock held, Wine stops the call halfway, and the
+program never gets past it. Seen with MPC-HC, whose dark menus are owner-drawn.
+
+diff -u -r a/dlls/win32u/menu.c b/dlls/win32u/menu.c
+--- a/dlls/win32u/menu.c	2026-12-30 03:41:55.570922632 +0000
++++ b/dlls/win32u/menu.c	2026-12-30 03:41:55.591760706 +0000
+@@ -547,6 +547,14 @@
+     NtUserReleaseDC( hwnd, hdc );
+ }
+ 
++/* Same, before the caller takes the menu lock: measuring owner-drawn items sends messages to the owner. */
++static void prepare_menu_bar_layout( HMENU handle )
++{
++    struct menu *menu = unsafe_menu_ptr( handle );
++
++    if (menu && menu->hWnd) update_invalid_menu_bar_layout( menu, menu->hWnd );
++}
++
+ /***********************************************************************
+  *           find_item_by_coords
+  *
+@@ -844,6 +852,8 @@
+     if (!rect)
+         return FALSE;
+ 
++    prepare_menu_bar_layout( handle );
++
+     if (!(menu = find_menu_item( handle, item, MF_BYPOSITION, &pos )))
+         return FALSE;
+ 
+@@ -1603,6 +1613,8 @@
+     struct menu *menu;
+     UINT pos;
+ 
++    prepare_menu_bar_layout( handle );
++
+     if (!(menu = grab_menu_ptr(handle))) return -1;
+     if (find_item_by_coords( menu, pt, &pos ) != ht_item) pos = -1;
+     release_menu_ptr(menu);

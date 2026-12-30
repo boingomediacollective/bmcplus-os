@@ -145,7 +145,7 @@ void Games::tell(const QString &id, const Answer &a)
 
 void Games::check(const QString &id)
 {
-    static const QRegularExpression number(u"^\\d{1,10}$"_s);
+    static const QRegularExpression number(u"^\\d{1,10}\\z"_s);
     const QString now = m_answers.value(id).toMap().value(u"state"_s).toString();
     if (!number.match(id).hasMatch() || (!now.isEmpty() && now != "offline"_L1))
         return;

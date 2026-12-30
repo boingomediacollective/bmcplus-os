@@ -2,4 +2,5 @@ out
 .git
 node_modules
 usb-maker
+guard/target
 drive/target

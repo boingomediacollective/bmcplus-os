@@ -22,7 +22,7 @@ rm -f /etc/os-release; mv /etc/os-release.new /etc/os-release
 
 # One person, no administrator rights, no password that works anywhere.
 userdel -r ubuntu 2>/dev/null || true
-useradd -m -u 1000 -s /bin/bash -G video,render,audio founder
+useradd -m -u 1000 -s /bin/bash -G video,render,audio,lpadmin,systemd-journal founder
 passwd -l founder >/dev/null
 passwd -l root >/dev/null
 
@@ -66,10 +66,6 @@ cp /usr/lib/shim/shimx64.efi.signed.latest /start/bootx64.efi 2>/dev/null || cp 
 cp /usr/lib/shim/mmx64.efi /start/
 cp /usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed /start/grubx64.efi
 cp /usr/lib/grub/x86_64-efi-signed/gcdx64.efi.signed /start/gcdx64.efi 2>/dev/null || true
-for s in "Medium 26 title" "Regular 18 text" "SemiBold 46 head"; do
-	set -- $s
-	grub-mkfont -s "$2" -n "Geist$3" -o /start/$3.pf2 /usr/share/bmcplus/fonts/Geist-$1.ttf 2>/dev/null
-done
 rm -rf /usr/sbin/policy-rc.d /boot/*
 rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/cache/debconf/*-old /var/log/* /usr/lib/x86_64-linux-gnu/cmake
 apt-get clean
