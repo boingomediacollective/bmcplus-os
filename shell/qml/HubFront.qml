@@ -114,6 +114,7 @@ HubPageBody {
                 Rectangle { visible: c.index > 0; width: parent.width; height: 1; color: Theme.fill2 }
                 Rectangle { anchors { fill: parent; topMargin: 1 } radius: 8; color: c.hovered ? Theme.fill : "transparent" }
                 Rectangle { x: 8; width: 70; height: 38; radius: 5; color: "#0b1322"; anchors.verticalCenter: parent.verticalCenter
+                    Glyph { visible: c.index > 0 && !c.modelData.logo_url; name: "film"; size: 18; color: "#a9b4c6"; anchors.centerIn: parent }
                     Image { visible: c.index > 0; anchors { fill: parent; margins: 6 } fillMode: Image.PreserveAspectFit; asynchronous: true; sourceSize.width: 200; source: HubData.picture(c.modelData.logo_url) }
                     T { visible: c.index === 0; text: "BMC+"; color: "#ffffff"; font.weight: Font.Bold; anchors.centerIn: parent } }
                 Column { x: 92; spacing: 2; width: parent.width - 180; anchors.verticalCenter: parent.verticalCenter

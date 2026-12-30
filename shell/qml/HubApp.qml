@@ -49,7 +49,7 @@ FocusScope {
         AppIcon { app: "hub"; size: 88; anchors.horizontalCenter: parent.horizontalCenter }
         T { text: "Sign in to run bmcplus.tv"; topPadding: 10; font.pixelSize: 24; font.weight: Font.DemiBold; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
         T { text: "BMC Hub uses the BMC+ account you use on the site."; quiet: true; font.pixelSize: 15; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; bottomPadding: 10 }
-        Btn { label: "Sign in with BMC+"; main: true; big: true; focus: true; anchors.horizontalCenter: parent.horizontalCenter; onClicked: Shell.signIn ? Shell.signIn() : Shell.open("settings", "account") }
+        Btn { label: "Sign in with BMC+"; main: true; big: true; focus: !Session.signedIn; anchors.horizontalCenter: parent.horizontalCenter; onClicked: Shell.signIn ? Shell.signIn() : Shell.open("settings", "account") }
     }
 
     // ---- Signed in ----
