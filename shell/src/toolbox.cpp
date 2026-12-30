@@ -27,7 +27,11 @@ Toolbox::Toolbox(Programs *programs, QObject *parent) : QObject(parent), m_progr
         while (m_run.canReadLine())
             heard(QJsonDocument::fromJson(m_run.readLine()).object().toVariantMap());
     });
-    connect(&m_run, &QProcess::finished, this, [this] { finish(m_ended || m_now.verb == "check"_L1 ? QString() : u"other"_s); });
+    connect(&m_run, &QProcess::finished, this, [this] {
+        if (!m_ended && m_stopping)
+            put(m_now.id, {});
+        finish(m_ended || m_stopping ? QString() : u"other"_s);
+    });
     connect(&m_run, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
         if (e == QProcess::FailedToStart)
             finish(u"other"_s);
@@ -134,7 +138,7 @@ void Toolbox::next()
     if (!m_now.verb.isEmpty() || m_queue.isEmpty())
         return;
     m_now = m_queue.takeFirst();
-    m_ended = m_changed = false;
+    m_ended = m_changed = m_stopping = false;
     m_need = 0;
     m_newSizes.clear();
     QStringList words{m_now.verb == "check"_L1 ? u"size"_s : m_now.verb};
@@ -198,7 +202,7 @@ void Toolbox::finish(const QString &why)
     } else if (w.verb != "check"_L1 && !alreadyFailed) {
         const bool stopped = !m_jobs.contains(w.id);
         put(w.id, {});
-        if (!stopped && m_programs)
+        if (m_programs)   // also after a stop, which can come too late
             m_programs->rescan();
         if (!stopped && w.verb == "install"_L1)
             Q_EMIT installed(w.id);
@@ -218,6 +222,7 @@ void Toolbox::stop(const QString &id)
     if (m_now.id == id && m_run.state() != QProcess::NotRunning && m_jobs.value(id).toMap().value(u"state"_s) != "failed"_L1) {
         if (m_now.verb == "remove"_L1)
             return;
+        m_stopping = true;
         m_run.terminate();
         return;
     }

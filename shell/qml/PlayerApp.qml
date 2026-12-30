@@ -27,7 +27,8 @@ FocusScope {
     Keys.onEscapePressed: if (wide) big()
     Keys.onPressed: e => { if (e.key === Qt.Key_F && path) big() }
     Rectangle { anchors.fill: parent; color: v.video ? "black" : Theme.solid }
-    MediaPlayer { id: play; videoOutput: out; audioOutput: AudioOutput { id: ao } onMediaStatusChanged: if (mediaStatus === MediaPlayer.EndOfMedia && !hasVideo) v.step(1) }
+    Relay { id: relay; to: out.videoSink }
+    MediaPlayer { id: play; videoOutput: relay.sink; audioOutput: AudioOutput { id: ao } onMediaStatusChanged: if (mediaStatus === MediaPlayer.EndOfMedia && !hasVideo) v.step(1) }
     VideoOutput { id: out; anchors { fill: parent; bottomMargin: v.wide ? 0 : 56 } visible: v.video }
     HoverHandler { id: hv; onPointChanged: { v.still = false; rest.restart() } cursorShape: v.still && v.wide ? Qt.BlankCursor : Qt.ArrowCursor }
     Timer { id: rest; interval: 2200; onTriggered: v.still = true }

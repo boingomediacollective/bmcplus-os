@@ -25,7 +25,7 @@ void push(QVariantList &list, double v)
 }
 }
 
-System::System(QObject *parent) : QObject(parent)
+System::System(bool onlyReads, QObject *parent) : QObject(parent), m_onlyReads(onlyReads)
 {
     m_time.start();
     m_memTotal = m_read.memoryTotalGb();
@@ -99,6 +99,8 @@ void System::setMode(const QString &mode)
 // Three words for /usr/lib/bmcplus/power, which runs with the rights to change the processor.
 void System::tellPower()
 {
+    if (m_onlyReads)
+        return;
     QFile f(kPowerFile);
     if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
         f.write(u"%1 %2 %3\n"_s.arg(m_mode).arg(m_limit).arg(m_burst ? u"burst"_s : u"steady"_s).toLatin1());

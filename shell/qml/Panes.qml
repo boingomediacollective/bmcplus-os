@@ -1,5 +1,4 @@
 import QtQuick
-import QtMultimedia
 import BMC.System
 // Everything that drops from the top bar. Click outside or press Escape to close.
 Item {
@@ -100,16 +99,16 @@ Item {
 
     Sheet {
         id: find
-        name: "find"; x: (parent.width - width) / 2; y: 8; width: Math.min(420, p.width * .3) + 16; gap: 6
+        name: "find"; x: (parent.width - width) / 2; y: 8; width: Math.max(440, Math.min(560, p.width * .36)); gap: 8
         property int at: 0
         readonly property var pages: [["Background and look", "look"], ["Dock", "dock"], ["Widgets", "widgets"], ["Sound", "sound"], ["Brightness", "screen"], ["Touchpad", "touch"], ["Power and performance", "power"], ["Wi-Fi", "wifi"], ["Lock and PIN", "lock"], ["Account and BMC+ sign-in", "account"], ["Keyboard shortcuts", "keys"], ["About this laptop", "about"]]
         readonly property var hits: {
             const q = query.text.trim().toLowerCase()
-            const all = Shell.apps.map(a => ({ name: a.name, kind: "App", go: () => Shell.open(a.id) }))
-                .concat(find.pages.map(s => ({ name: s[0], kind: "Setting", go: () => Shell.open("settings", s[1]) })))
-                .concat(Files.items.map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", go: () => Shell.openFile(f.path, f.kind) })))
-                .concat(q && seek.query ? seek.items.filter(f => !Files.items.some(d => d.path === f.path)).map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", go: () => Shell.openFile(f.path, f.kind) })) : [])
-                .concat([{ name: "Lock", kind: "Action", go: () => Shell.lock() }, { name: "Restart", kind: "Action", go: () => Sys.restart() }, { name: "Shut down", kind: "Action", go: () => Sys.powerOff() }])
+            const all = Shell.apps.map(a => ({ name: a.name, kind: "App", app: a.id, go: () => Shell.open(a.id) }))
+                .concat(find.pages.map(s => ({ name: s[0], kind: "Setting", app: "settings", go: () => Shell.open("settings", s[1]) })))
+                .concat(Files.items.map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", path: f.path, face: f.kind, go: () => Shell.openFile(f.path, f.kind) })))
+                .concat(q && seek.query ? seek.items.filter(f => !Files.items.some(d => d.path === f.path)).map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", path: f.path, face: f.kind, go: () => Shell.openFile(f.path, f.kind) })) : [])
+                .concat([{ name: "Lock", kind: "Action", icon: "lock", go: () => Shell.lock() }, { name: "Restart", kind: "Action", icon: "restart", go: () => Sys.restart() }, { name: "Shut down", kind: "Action", icon: "power", go: () => Sys.powerOff() }])
             const hit = q ? all.filter(x => x.name.toLowerCase().includes(q)) : all.slice(0, 5)
             return hit.sort((a, b) => q ? (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) : 0).slice(0, 7)
         }
@@ -138,9 +137,22 @@ Item {
                 Item {
                     required property var modelData
                     required property int index
-                    width: parent.width; height: 34
-                    Rectangle { visible: parent.index === find.at; anchors.fill: parent; radius: 7; color: Theme.fill2 }
-                    MenuLine { label: parent.modelData.name; side: parent.modelData.kind; activeFocusOnTab: false; onClicked: { Shell.pane = ""; parent.modelData.go() } }
+                    id: hitRow
+                    width: parent.width; height: 46
+                    Rectangle { visible: hitRow.index === find.at; anchors.fill: parent; radius: 9; color: Theme.fill2 }
+                    Press {
+                        anchors.fill: parent; radius: 9; ringInside: true; activeFocusOnTab: false; label: hitRow.modelData.name + ", " + hitRow.modelData.kind
+                        onClicked: { Shell.pane = ""; hitRow.modelData.go() }
+                        onHoveredChanged: if (hovered) find.at = hitRow.index
+                        Item {
+                            x: 8; width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter
+                            AppIcon { visible: !!hitRow.modelData.app; app: hitRow.modelData.app ?? ""; size: 32 }
+                            FileFace { visible: !!hitRow.modelData.path; kind: hitRow.modelData.face ?? ""; path: hitRow.modelData.path ?? ""; name: hitRow.modelData.name; size: 30; anchors.centerIn: parent }
+                            Rectangle { visible: !!hitRow.modelData.icon; anchors.fill: parent; radius: 8; color: Theme.fill2; Glyph { name: hitRow.modelData.icon ?? ""; anchors.centerIn: parent } }
+                        }
+                        T { x: 52; width: parent.width - 52 - side.width - 24; text: hitRow.modelData.name; elide: Text.ElideRight; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
+                        T { id: side; text: hitRow.modelData.kind; quiet: true; font.pixelSize: 13; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } }
+                    }
                 }
             }
         }
@@ -153,38 +165,6 @@ Item {
         Head { text: "Sign in to BMC+" }
         T { quiet: true; width: parent.width; wrapMode: Text.WordWrap; topPadding: 4; text: "Your BMC+ account, the same one as bmcplus.tv." }
         SignIn { id: bmc; width: parent.width; visible: parent.parent.shown; onDone: { Shell.pane = ""; Shell.notify("check", "Signed in to BMC+", Session.email) } }
-    }
-
-    Sheet {
-        id: rec
-        name: "record"; x: (parent.width - width) / 2; width: 400
-        property int screen: 0
-        MediaDevices { id: gear }
-        Head { text: "Capture"; bottomPadding: 10 }
-        Grid {
-            columns: 2; spacing: 8; bottomPadding: 6
-            component Take: Press {
-                property string icon
-                width: 180; height: 74; radius: 10
-                Rectangle { anchors.fill: parent; radius: 10; color: parent.hovered ? Theme.fill2 : Theme.fill }
-                Glyph { name: parent.icon; size: 22; anchors.horizontalCenter: parent.horizontalCenter; y: 14 }
-                T { text: parent.label; font.weight: Font.Medium; anchors.horizontalCenter: parent.horizontalCenter; y: 44 }
-            }
-            Take { icon: "crop"; label: "Part of the screen"; onClicked: Shell.capture("part") }
-            Take { icon: "desktop"; label: "Whole screen"; onClicked: Shell.capture("screen") }
-        }
-        T { text: "Recording"; quiet: true; topPadding: 8; bottomPadding: 2 }
-        Line { visible: Qt.application.screens.length > 1; first: true; title: "Screen"; Chips { options: Qt.application.screens.map((s, i) => ({ id: "" + i, name: "" + (i + 1) })); value: "" + rec.screen; onPicked: id => rec.screen = parseInt(id) } }
-        Line { first: true; title: "Computer sound"; Switch { label: "Computer sound"; on: Shell.recSound; onFlipped: v => Shell.recSound = v } }
-        Line { title: "Microphone"; info: gear.audioInputs.length ? "Kept on its own track." : "No microphone found."; Switch { visible: gear.audioInputs.length > 0; label: "Microphone"; on: Shell.recMic !== ""; onFlipped: v => Shell.recMic = v ? "default" : "" } }
-        Column {
-            width: parent.width; visible: Shell.recMic !== "" && gear.audioInputs.length > 1; bottomPadding: 6
-            Repeater { model: gear.audioInputs; MenuLine { required property var modelData; readonly property string own: "" + modelData.id; icon: Shell.recMic === own || (Shell.recMic === "default" && modelData.isDefault) ? "check" : "mic"; label: modelData.description; onClicked: Shell.recMic = own } }
-        }
-        Item {
-            width: parent.width; height: 52
-            Btn { big: true; main: true; width: parent.width; anchors.bottom: parent.bottom; enabled: !Capture.finishing; label: Capture.recording ? "Stop recording" : Capture.finishing ? "Saving…" : "Start recording"; onClicked: { Shell.recordScreen = rec.screen; Shell.capture("record") } }
-        }
     }
 
     Sheet {

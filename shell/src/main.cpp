@@ -9,6 +9,7 @@
 #include "glyphs.h"
 #include "network.h"
 #include "programs.h"
+#include "relay.h"
 #include "session.h"
 #include "share.h"
 #include "system.h"
@@ -51,7 +52,7 @@ int main(int argc, char **argv)
     app.setFont(font);
 
     Account account;
-    System system;
+    System system(greeting);
     Audio audio;
     Desk desk(greeting);
     Files files;
@@ -80,6 +81,7 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Share", &share.emplace(&programs));
     }
     qmlRegisterType<Browser>("BMC.System", 1, 0, "Browser");
+    qmlRegisterType<Relay>("BMC.System", 1, 0, "Relay");
 
     QQmlApplicationEngine engine;
     engine.addImageProvider(u"glyph"_s, new Glyphs);

@@ -47,6 +47,13 @@ def platinum(width):
     return metal
 
 
+def white(width):
+    mark = svg(HERE / "logo/bmc-plus.svg", width).getchannel("A")
+    out = Image.new("RGBA", mark.size, (255, 255, 255, 255))
+    out.putalpha(mark)
+    return out
+
+
 def pictures():
     walls = folder("walls")
     for f in sorted((HERE / "walls").glob("*.webp")):
@@ -86,9 +93,9 @@ def pictures():
 
 
 def startup_frames(width=475, frames=48):
-    """Light sweeping across the platinum logo, and the loading circle under it."""
+    """Light sweeping across the white logo, and the loading circle under it."""
     ply = folder("plymouth")
-    base = platinum(width)
+    base = white(width)
     w, h = base.size
     alpha = base.getchannel("A")
     xs, ys = np.meshgrid(np.arange(w), np.arange(h))
@@ -101,8 +108,8 @@ def startup_frames(width=475, frames=48):
         d = np.abs(xs + (ys * .325) - pos) / band
         core = np.clip(1 - d * 3.4, 0, 1) ** 1.4
         halo = np.clip(1 - d, 0, 1) ** 2 * .75
-        out = rgb * (1 - halo[..., None]) + np.array([140, 192, 255.]) * halo[..., None]
-        out = out * (1 - core[..., None]) + 255 * core[..., None]
+        out = rgb * (1 - halo[..., None]) + np.array([214, 231, 255.]) * halo[..., None]
+        out = out * (1 - core[..., None]) + np.array([150, 194, 255.]) * core[..., None]
         im = Image.fromarray(np.clip(out, 0, 255).astype("uint8"), "RGB")
         im.putalpha(alpha)
         im.save(ply / f"logo-{n:02d}.png", optimize=True)
