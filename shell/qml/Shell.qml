@@ -107,6 +107,7 @@ QtObject {
         { id: "notes", name: "Notes", group: 2, page: "NotesApp.qml", size: [860, 580, 520] },
         { id: "clock", name: "Clock", group: 2, page: "ClockApp.qml", size: [560, 600, 480] },
         { id: "camera", name: "Camera", group: 2, page: "CameraApp.qml", size: [820, 620, 620] },
+        { id: "phones", name: "Phones", group: 2, page: "PhonesApp.qml", size: [860, 620, 700] },
         { id: "voice", name: "Voice Recorder", group: 2, page: "VoiceApp.qml", size: [620, 600, 440] },
         { id: "pdf", name: "PDF Reader", group: 2, page: "PdfApp.qml", size: [980, 680, 560] },
         { id: "fonts", name: "Fonts", group: 2, page: "FontsApp.qml", size: [900, 600, 620] },
@@ -203,6 +204,10 @@ QtObject {
     }
     property var places: Desk.load("places", [])      // folders added to the sidebar in Files
     onPlacesChanged: Desk.save("places", places)
+    // Files waiting for a phone to be picked, in Phones.
+    property var phoneFiles: []
+    property string phonesPage: "send"
+    function sendToPhone(paths) { phoneFiles = phoneFiles.concat(paths.filter(p => !phoneFiles.includes(p))); phonesPage = "send"; open("phones") }
     function terminal(folder) { Programs.start("terminal", ["--working-directory=" + folder]) }
     // Everything that is dropped goes through one mover, so closing a window never stops it halfway.
     property Browser mover: Browser { onProblemChanged: if (problem) shell.notify("info", "Files", problem) }
@@ -256,6 +261,7 @@ QtObject {
         if (id === "shared") { openWith("files", Shared.at); return }
         if (Programs.has(id)) { if (!isOpen(id)) launch(id); Programs.show(id); return }
         if (id === "mail") { openWith(id, page ?? ""); return }     // a page is an address to write to
+        if (id === "phones" && page) { phonesPage = page; page = "" }
         if (page) id === "toolbox" ? toolboxPage = page : settingsPage = page
         openWith(id, "")
     }

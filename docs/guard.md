@@ -10,7 +10,7 @@ runs, it stays closed. Then `bmc-guard` puts its own rules in place (`guard/src/
 | Where | What gets in |
 | --- | --- |
 | Everywhere | Replies to what the laptop asked for, and what a network needs to work (address, router) |
-| Networks marked as home | Also device discovery (mDNS 5353) and LocalSend (53317), and SSH (22) while "Sign in from another computer" is on |
+| Networks marked as home | Also device discovery (mDNS 5353), LocalSend (53317), the phone camera's page (53318, only answers while it is on), and SSH (22) while "Sign in from another computer" is on |
 | Ports opened by hand | On every network |
 | "Block everything" on | Only the first row |
 

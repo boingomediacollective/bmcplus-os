@@ -53,6 +53,7 @@ FocusScope {
             one ? { name: "Rename", side: "F2", go: rename } : null,
             { name: one?.kind === "app" ? "Add to dock" : "Keep in the dock", icon: "dock", go: () => Shell.pin(picked) },
             one?.folder ? { name: Shell.places.includes(one.path) ? "Remove from the sidebar" : "Add to the sidebar", icon: "plus", go: () => Shell.places = Shell.flip(Shell.places, one.path) } : null,
+            { name: "Send to a phone", icon: "phone", go: () => Shell.sendToPhone(picked) },
             { name: "Get info", icon: "info", side: "Alt Enter", go: () => facts.show(picked) }, { line: true },
             { name: away ? "Delete" : shared ? "Move to shared trash" : "Move to Trash", icon: "trash", side: "Del", go: () => drop(picked) }]
     }
