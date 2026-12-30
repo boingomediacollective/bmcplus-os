@@ -30,22 +30,25 @@ Item {
         if (e.key >= Qt.Key_0 && e.key <= Qt.Key_9) press(String.fromCharCode(e.key))
         else if (e.key === Qt.Key_Backspace) typed = typed.slice(0, -1)
     }
-    Image { anchors.fill: parent; source: Theme.pic("art/welcome.jpg"); sourceSize.width: 1920; fillMode: Image.PreserveAspectCrop }
-    T { x: l.width * .061; y: l.height * .08; text: "Founders Edition"; font.pixelSize: 24; font.weight: Font.DemiBold; font.letterSpacing: -.4; color: "#f6f8fc" }
-    Image { source: Theme.pic("logo/bmc-plus-white.png"); width: 104; height: width * sourceSize.height / Math.max(1, sourceSize.width); mipmap: true; anchors { left: hi.left; bottom: hi.top; bottomMargin: 36 } }
+    LockFace { anchors.fill: parent }
+    T { visible: Pref.lockEdition; x: l.width * .061; y: l.height * .08; text: "Founders Edition"; font.pixelSize: 24; font.weight: Font.DemiBold; font.letterSpacing: -.4; color: "#f6f8fc" }
+    Image { visible: Pref.lockLogo !== "none"; source: Theme.pic(Pref.lockLogo === "platinum" ? "logo/bmc-plus.png" : "logo/bmc-plus-white.png"); width: 104; height: width * sourceSize.height / Math.max(1, sourceSize.width); mipmap: true; anchors { left: hi.left; bottom: hi.top; bottomMargin: 36 } }
     T {
         id: hi
         x: l.width * .061; width: l.width * .5; anchors.verticalCenter: parent.verticalCenter
-        text: "Welcome back,\n" + Account.displayName; elide: Text.ElideRight
+        text: Pref.lockName ? "Welcome back,\n" + Account.displayName : "Welcome back"; elide: Text.ElideRight
         font.pixelSize: Math.min(76, l.width * .053); font.weight: Font.DemiBold; font.letterSpacing: -3; lineHeightMode: Text.FixedHeight; lineHeight: font.pixelSize * 1.05; color: "#f6f8fc"
     }
 
     Column {
         x: l.width * .061; anchors { bottom: parent.bottom; bottomMargin: l.height * .089 }
+        id: foot
         property date now: new Date()
-        Timer { interval: 1000; running: true; repeat: true; onTriggered: parent.now = new Date() }
-        T { text: Qt.formatTime(parent.now, Shell.clock24 ? "HH:mm" : "h:mm AP"); font.pixelSize: 44; font.weight: Font.DemiBold; font.letterSpacing: -1.4; color: "#f6f8fc" }
-        T { text: Qt.formatDate(parent.now, "dddd, MMMM d"); font.pixelSize: 18; color: "#c4cddd" }
+        property int waiting: 0
+        Timer { interval: 1000; running: true; repeat: true; triggeredOnStart: true; onTriggered: { foot.now = new Date(); if (Pref.noteLocked) foot.waiting = Desk.load("waiting", 0) } }
+        T { visible: Pref.noteLocked && foot.waiting > 0; text: foot.waiting === 1 ? "1 notification" : foot.waiting + " notifications"; font.pixelSize: 16; color: "#c4cddd"; bottomPadding: 10 }
+        T { text: Qt.formatTime(parent.now, Shell.clock24 ? "HH:mm" : "h:mm AP"); visible: Pref.lockClock !== "none"; font.pixelSize: ({ small: 44, thin: 76, big: 104 })[Pref.lockClock] ?? 44; font.weight: Pref.lockClock === "thin" ? Font.Normal : Font.DemiBold; font.letterSpacing: -font.pixelSize * .032; color: "#f6f8fc" }
+        T { visible: Pref.lockClock !== "none"; text: Qt.formatDate(parent.now, "dddd, MMMM d"); font.pixelSize: 18; color: "#c4cddd" }
     }
 
     // Asks for whichever was set: a PIN pad or a password box. "Forgot" goes to the account password.

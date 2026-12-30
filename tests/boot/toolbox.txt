@@ -67,22 +67,22 @@ key ret
 wait 4
 shot weights
 wait 60
-type clear; head -c 6400M /dev/urandom | tail -c 6400M | sleep 45; free -m; grep . */cgroup.freeze */memory.current
+type clear; (head -c 4500M /dev/zero | tail -c 4500M | sleep 75) &
 key ret
-wait 40
+wait 45
 shot low
-wait 25
-shot low-words
-type systemctl --user list-units --no-pager app-* run-*
-key ret
-wait 2
-shot units
-key meta-s
-wait 2
-type localsend
-wait 2
+type clear; free -m; grep . */cgroup.freeze */memory.current
 key ret
 wait 3
+shot paused
+wait 25
+shot low-words
+key meta-s
+wait 2
+type brave
+wait 2
+key ret
+wait 5
 shot awake-again
 key meta-s
 wait 2

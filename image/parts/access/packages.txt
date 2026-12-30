@@ -1,0 +1,8 @@
+# Reads the screen aloud
+orca
+speech-dispatcher
+speech-dispatcher-espeak-ng
+speech-dispatcher-audio-plugins
+at-spi2-core
+# The keyboard on the screen
+plasma-keyboard

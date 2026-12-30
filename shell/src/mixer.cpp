@@ -207,3 +207,16 @@ void Mixer::testMic(bool on)
     else
         m_mic.kill();
 }
+
+void Mixer::start(bool mono, int rate, int buffer)
+{
+    // The sound system may still be coming up.
+    QTimer::singleShot(4000, this, [this, mono, rate, buffer] {
+        if (mono)
+            setMono(true);
+        if (rate)
+            setRate(rate);
+        if (buffer)
+            setBuffer(buffer);
+    });
+}

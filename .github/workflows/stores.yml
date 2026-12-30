@@ -1,0 +1,27 @@
+name: Stores
+# The Toolbox leans on Flathub, Steam and ProtonDB. This checks that they still answer the way it expects, and that every app it offers exists.
+on:
+  workflow_dispatch:
+  push:
+    paths: [shell/src/games.cpp, shell/qml/catalog.js, tests/test_live.cpp, .github/workflows/stores.yml]
+permissions:
+  contents: read
+jobs:
+  ask:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every app is on Flathub
+        run: |
+          bad=0
+          for id in $(sed -n 's/.*{ id: "\([A-Za-z0-9_.-]*\)", pic.*/\1/p' shell/qml/catalog.js); do
+            out=$(curl -fsS --retry 3 "https://flathub.org/api/v2/summary/$id" | jq -r '"\(.installed_size) \(.arches | join(","))"') || out=MISSING
+            echo "$id $out"; case $out in *x86_64*) ;; *) bad=1 ;; esac
+          done
+          exit $bad
+      - name: Steam and ProtonDB answer
+        if: always()
+        run: |
+          docker build --target build -t bmc-build -f image/Dockerfile .
+          docker run --rm -e BMC_LIVE=1 -e QT_QPA_PLATFORM=offscreen bmc-build /b/test-live

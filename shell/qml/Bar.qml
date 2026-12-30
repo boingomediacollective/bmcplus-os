@@ -5,8 +5,10 @@ Glass {
     id: bar
     property date now: new Date()
     live: true
-    topLeftRadius: 0; topRightRadius: 0; radius: Shell.filled ? 0 : 14
-    Timer { interval: 1000; running: true; repeat: true; onTriggered: { const n = new Date(); if (n.getMinutes() !== bar.now.getMinutes()) bar.now = n } }
+    readonly property bool flat: Shell.filled || Pref.barShape === "full"
+    readonly property bool floats: !flat && Pref.barShape === "floating"
+    radius: flat ? 0 : Theme.r(14); topLeftRadius: floats ? radius : 0; topRightRadius: floats ? radius : 0
+    Timer { interval: 1000; running: true; repeat: true; onTriggered: { const n = new Date(); if (Pref.barSeconds || n.getMinutes() !== bar.now.getMinutes()) bar.now = n } }
     component Tab: Press {
         property bool open: false
         height: 32; anchors.verticalCenter: parent.verticalCenter
@@ -18,11 +20,11 @@ Glass {
             label: "BMC+ menu"; width: 76; open: Shell.pane === "menu"; onClicked: Shell.toggle("menu")
             Image { source: Theme.pic("logo/bmc-plus" + (Theme.light ? "-ink" : "") + ".png"); width: 56; height: width * 1526 / 4887; anchors.centerIn: parent; mipmap: true }
         }
-        T { text: Shell.frontName; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+        T { visible: Pref.barApp; text: Shell.frontName; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
     }
     Press {
         id: find
-        label: "Search"; anchors.centerIn: parent; width: Math.min(420, bar.width * .3); height: 30; radius: 8
+        visible: Pref.barSearch; label: "Search"; anchors.centerIn: parent; width: Math.min(420, bar.width * .3); height: 30; radius: 8
         onClicked: Shell.toggle("find")
         Rectangle { anchors.fill: parent; radius: 8; color: find.hovered ? Theme.fill2 : Theme.fill }
         Row { x: 14; spacing: 10; anchors.verticalCenter: parent.verticalCenter; Glyph { name: "search"; size: 16; anchors.verticalCenter: parent.verticalCenter } T { text: "Search"; quiet: true } }
@@ -40,6 +42,7 @@ Glass {
         }
         Tab {
             id: pw
+            visible: Pref.barPower
             readonly property var names: ({ auto: "Automatic", edit: "Edit", render: "Render", live: "Live", quiet: "Quiet" })
             label: "Power: " + names[Sys.mode]; width: pr.implicitWidth + 20; open: Shell.pane === "power"; onClicked: Shell.toggle("power")
             Row {
@@ -87,13 +90,13 @@ Glass {
                     Item {
                         width: 23; height: 12; anchors.verticalCenter: parent.verticalCenter
                         Rectangle { width: 20; height: 12; radius: 3; color: "transparent"; border.width: 1.5; border.color: Theme.ink }
-                        Rectangle { x: 3; y: 3; height: 6; radius: 1; width: Math.max(1, 14 * Sys.battery / 100); color: Sys.charging ? Theme.good : Sys.battery <= 15 ? "#ff6b7a" : Theme.ink }
+                        Rectangle { x: 3; y: 3; height: 6; radius: 1; width: Math.max(1, 14 * Sys.battery / 100); color: Sys.charging ? Theme.good : Sys.battery <= Pref.lowAt ? "#ff6b7a" : Theme.ink }
                         Rectangle { x: 21; y: 4; width: 2; height: 4; radius: 1; color: Theme.ink }
                     }
-                    T { text: Sys.battery + "%" }
+                    T { visible: Pref.barPercent; text: Sys.battery + "%" }
                 }
             }
         }
-        T { text: Qt.formatDateTime(bar.now, "ddd " + (Shell.clock24 ? "HH:mm" : "h:mm AP")); font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter; rightPadding: 8; leftPadding: 4 }
+        T { text: ({ none: "", day: Qt.formatDate(bar.now, "ddd "), date: Qt.formatDate(bar.now, "ddd ") + Shell.day(bar.now, true) + "  " })[Pref.barDate] + Qt.formatTime(bar.now, (Shell.clock24 ? "HH:mm" : "h:mm") + (Pref.barSeconds ? ":ss" : "") + (Shell.clock24 ? "" : " AP")); font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter; rightPadding: 8; leftPadding: 4 }
     }
 }

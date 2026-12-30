@@ -101,7 +101,15 @@ double Toolbox::room() const
 
 void Toolbox::check(const QString &id) { queue(u"check"_s, id); }
 void Toolbox::install(const QString &id) { queue(u"install"_s, id); }
-void Toolbox::remove(const QString &id) { queue(u"remove"_s, id); }
+void Toolbox::remove(const QString &id)
+{
+    // An app that is still open would go on running without its files.
+    if (m_programs)
+        for (const QVariant &v : m_programs->installed())
+            if (const QVariantMap a = v.toMap(); a.value(u"flatpak"_s) == id)
+                m_programs->closeAll(a.value(u"id"_s).toString());
+    queue(u"remove"_s, id);
+}
 void Toolbox::update() { queue(kUpdate, kUpdate); }
 
 void Toolbox::refresh()
