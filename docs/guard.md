@@ -50,6 +50,9 @@ and Krita. None was set aside (limit 0.999). One, AutoHotkey, would be held back
 program took 0.9 s and 113 MB of memory on GitHub's machine; the Gateway will be slower. The other EMBER2024 models
 weren't better: the .NET one was wrong 52 times.
 
+The list, built by the real service from ClamAV's files that day, held 3.2 million fingerprints, took 29 MB (plus 113 MB for
+ClamAV's own files) and called none of the 1,223 harmful.
+
 ### What it can't do
 
 - It misses things. The model's makers measured 94.5% found when 1% of harmless files may be flagged; our limit is stricter,
