@@ -27,6 +27,7 @@
 #include "mixer.h"
 #include "network.h"
 #include "notebook.h"
+#include "phones.h"
 #include "playing.h"
 #include "posts.h"
 #include "prefs.h"
@@ -135,6 +136,7 @@ int main(int argc, char **argv)
     std::optional<Printers> printers;
     std::optional<Machine> machine;
     std::optional<Posts> posts;
+    std::optional<Phones> phones;
     std::optional<Playing> playing;
     std::optional<Spaces> spaces;
     std::optional<Clips> clips;
@@ -180,6 +182,7 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Printers", &printers.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Machine", &machine.emplace(&prefs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Posts", &posts.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Phones", &phones.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Playing", &playing.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Spaces", &spaces.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Clips", &clips.emplace());

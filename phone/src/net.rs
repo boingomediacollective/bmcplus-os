@@ -86,10 +86,14 @@ impl Identity {
 
 // ---- letting others in
 
+/// `ring` is small and quick on the Gateway. What it lacks guards against computers that don't exist yet.
+#[allow(deprecated)]
+fn provider() -> rustls::crypto::CryptoProvider { ring::default_provider() }
+
 /// Answers on a port until the task it returns is stopped.
 pub fn serve<F, R>(port: u16, id: &Identity, most: usize, handle: F) -> io::Result<tokio::task::JoinHandle<()>>
 where F: Fn(IpAddr, Request<Incoming>) -> R + Clone + Send + Sync + 'static, R: Future<Output = Answer> + Send + 'static {
-    let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(ring::default_provider())).with_safe_default_protocol_versions().map_err(io::Error::other)?
+    let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(provider())).with_safe_default_protocol_versions().map_err(io::Error::other)?
         .with_no_client_auth().with_single_cert(vec![id.cert.clone()], PrivateKeyDer::Pkcs8(id.key.clone().into())).map_err(io::Error::other)?;
     tls.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
     let tls = tokio_rustls::TlsAcceptor::from(Arc::new(tls));
@@ -142,7 +146,7 @@ impl Drop for Line { fn drop(&mut self) { self.hold.abort(); } }
 impl Line {
     pub async fn open(to: SocketAddr, wait: Duration) -> io::Result<Line> {
         tokio::time::timeout(wait, async {
-            let p = ring::default_provider();
+            let p = provider();
             let note = Arc::new(Note(Mutex::default(), p.signature_verification_algorithms));
             let tls = rustls::ClientConfig::builder_with_provider(Arc::new(p)).with_safe_default_protocol_versions().map_err(io::Error::other)?
                 .dangerous().with_custom_certificate_verifier(note.clone()).with_no_client_auth();

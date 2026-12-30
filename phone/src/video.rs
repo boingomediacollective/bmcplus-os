@@ -130,7 +130,7 @@ impl Unpacker {
         let mut c = Command::new("bwrap");
         c.args(["--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64", "--symlink", "usr/bin", "/bin",
             "--ro-bind-try", "/etc/alternatives", "/etc/alternatives", "--ro-bind-try", "/etc/ld.so.cache", "/etc/ld.so.cache", "--dev", "/dev", "--proc", "/proc", "--cap-drop", "ALL", "--", "/usr/bin/ffmpeg"]);
-        c.args(["-hide_banner", "-loglevel", "fatal", "-nostdin", "-max_pixels", "4194304", "-probesize", "32", "-analyzeduration", "0", "-fflags", "nobuffer", "-flags", "low_delay", "-threads", "1"]);
+        c.args(["-hide_banner", "-loglevel", "fatal", "-nostdin", "-max_pixels", "4194304", "-probesize", "32", "-analyzeduration", "0", "-flags", "low_delay", "-threads", "1"]);
         c.args(match kind { Kind::H264 => ["-f", "h264"], Kind::Vp8 => ["-f", "ivf"], Kind::Jpeg => ["-f", "mjpeg"] });
         c.args(["-i", "pipe:0", "-fps_mode", "passthrough", "-filter_threads", "1", "-vf", "scale=1280:720:force_original_aspect_ratio=decrease:flags=bilinear:out_range=tv:out_color_matrix=bt601,pad=1280:720:(ow-iw)/2:(oh-ih)/2",
             "-f", "rawvideo", "-pix_fmt", "yuv420p", "-flush_packets", "1", "pipe:1"]);

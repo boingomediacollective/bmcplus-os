@@ -78,6 +78,8 @@ const QList<Rule> &Prefs::rules()
         // Apps, storage, time, privacy
         list("startApps"), here(number("trashDays", 30, 0, 90)), yes("spaceWarn", true), word("dateStyle", "words", "words us iso eu"), yes("recents", true),
         word("usb", "ask", "ask open nothing"), yes("clips", true), yes("clipPaste", true), yes("cameraCards", true),
+        // Phones
+        yes("phoneReceive", true), text("phoneName"), word("phoneFolder", "Downloads", "Downloads Desktop Pictures Videos Documents"),
         // Developer tools
         here(yes("dev", false)), here(yes("fps", false)), here(yes("paint", false)), here(yes("slowMotion", false)), number("termSize", 11, 7, 24),
         word("termColors", "bmc", "bmc black paper matrix"), here(list("undo")),

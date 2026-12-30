@@ -35,12 +35,12 @@ type exit
 key ret
 key meta-s
 wait 2
-type localsend
+type inkscape
 wait 2
 shot search
 key ret
 wait 15
-shot localsend
+shot inkscape
 key esc
 wait 1
 key meta-s

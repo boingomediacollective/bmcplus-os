@@ -47,7 +47,7 @@ impl Cam {
             let s = match Screen::open() { Ok(s) => s, Err(e) => { eprintln!("camera: {e}"); door.abort(); return Err("driver") } };
             let to = s.clone();
             if let Ok(mut u) = Unpacker::start(Kind::Jpeg, move |f| to.waiting(f)) {
-                std::thread::spawn(move || { let _ = u.give(include_bytes!("waiting.jpg")); u.to = None; std::thread::sleep(Duration::from_secs(4)); });
+                std::thread::spawn(move || { let _ = u.give(include_bytes!("waiting.jpg")); drop(u.to.take()); std::thread::sleep(Duration::from_secs(4)); });
             }
             s
         } };

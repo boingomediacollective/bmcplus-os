@@ -12,7 +12,7 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
 FROM tools AS build
 COPY branding /src/branding
 RUN python3 /src/branding/build.py /brand
-COPY tests/test_*.cpp tests/hub_words.js /src/tests/
+COPY tests/test_*.cpp tests/hub_words.js tests/phones-pretend.sh /src/tests/
 COPY image/files/usr/lib/bmcplus/power /src/image/files/usr/lib/bmcplus/power
 COPY shell /src/shell
 RUN cmake -S /src/shell -B /b -G Ninja -DCMAKE_INSTALL_PREFIX=/usr && ninja -C /b && \
@@ -32,6 +32,12 @@ RUN mkdir /ai && if [ "$AI" = 1 ]; then sh /src/guard/fetch-model.sh /ai/model.t
 FROM rust:1.100-trixie AS drive
 COPY drive /src/drive
 RUN cd /src/drive && cargo build --release --locked -p bmc-drive && install -D target/release/bmc-drive /out/usr/bin/bmc-drive
+
+# Files with phones, and a phone as the camera.
+FROM tools AS phone
+RUN apt-get install -y -qq --no-install-recommends cargo ca-certificates >/dev/null
+COPY phone /src/phone
+RUN cd /src/phone && cargo test --release --locked && cargo build --release --locked && cp target/release/bmc-phone /bmc-phone && python3 tests/live.py /bmc-phone
 
 FROM ubuntu:26.04 AS packages
 ENV DEBIAN_FRONTEND=noninteractive
@@ -56,6 +62,7 @@ COPY --from=build /out/usr/ /usr/
 COPY --from=drive /out/usr/ /usr/
 COPY --from=build /brand/ /usr/share/bmcplus/
 COPY --from=guard /bmc-guard /usr/bin/
+COPY --from=phone /bmc-phone /usr/bin/
 COPY --from=guard /ai/ /usr/share/bmcplus/guard/
 ARG BMC_VERSION=0.1.1
 COPY image/setup.sh /tmp/
