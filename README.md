@@ -1,4 +1,4 @@
-# bmcOS
+[# bmcOS
 
 The Founders Edition of bmcOS: its own startup, setup, lock screen, desktop, dock and apps on a Linux base (Ubuntu 26.04 packages, KWin, Qt Quick). From a USB stick it starts fresh every time and never writes to the laptop's own drives. It can also be installed in place of Windows: see `image/parts/install/README.md`.
 
@@ -20,3 +20,4 @@ Start it in a virtual laptop and take pictures:
 The "bmcOS image" workflow does both. Run it with "Share it as a release" ticked to publish the version in `VERSION` for the USB maker app.
 
 `shell/src/session.*` is the one connection to BMC+ accounts. Set `BMC_API=http://127.0.0.1:PORT` to use a pretend one while testing. Pieces that add packages or system files go in `image/parts/`.
+](https://github.com/boingomediacollective/bmcplus-os/tree/claude/project-thread-c1dskp)
