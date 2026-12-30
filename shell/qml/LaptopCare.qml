@@ -209,7 +209,7 @@ Item {
         name: "erase"; back: true; title: s.disk && s.disk.windows ? "Erase Windows and all files?" : "Erase everything on this laptop?"
         about: s.recovery ? "This deletes every file, app and account on this laptop for good, then sets bmcOS up as new." : "This deletes every file, photo, app and account on this laptop’s own drive for good. It can’t be undone."
         Row_ { icon: "laptop"; name: "Drive"; text: s.disk ? s.gb + (s.disk.name ? ", " + s.disk.name : "") : "None found" }
-        Row_ { visible: !s.recovery; icon: "trash"; name: "On it now"; text: !s.disk ? "" : (s.disk.windows ? "Windows, " : s.disk.bmcos ? "bmcOS, " : "") + s.disk.parts.length + (s.disk.parts.length === 1 ? " section" : " sections") }
+        Row_ { visible: !s.recovery; icon: "trash"; name: "On it now"; text: !s.disk ? "" : !s.disk.parts.length ? "Nothing" : (s.disk.windows ? "Windows, " : s.disk.bmcos ? "bmcOS, " : "") + s.disk.parts.length + (s.disk.parts.length === 1 ? " section" : " sections") }
         Row_ { visible: !s.recovery; icon: "usb"; name: "Not touched"; text: "This USB and anything else you plug in" }
         Gap {}
         Tick { id: copied; width: parent.width; label: "I’ve copied everything I want to keep" }
