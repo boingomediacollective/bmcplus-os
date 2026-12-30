@@ -274,6 +274,7 @@ Parts {
             else if (!Shell.inside) return
             else if (name === "power-key") Rest.press()
             else if (name === "controls") Shell.toggle("quick")
+            else if (name === "spaces" || name === "clips") Shell.toggle(name)
             else if (name === "menu" || name === "power") Shell.toggle("menu")
             else if (name === "all-windows") Desk.overview()
             else if (name === "show-desktop") Programs.clearDesk()
@@ -309,14 +310,45 @@ Parts {
         target: Drives
         function onPluggedIn(id, name) {
             Audio.play("plugged")
-            if (Pref.usb === "open") { Drives.open(id); return }
-            if (Pref.usb === "nothing") return
-            Shell.notify("usb", name, "What do you want to do with it?", [{ name: "Open in Files", go: () => Drives.open(id) }, { name: "Eject", go: () => Drives.eject(id) }, { name: "Nothing" }])
+            root.sticks[id] = name
+            if (Pref.cameraCards) Drives.peek(id); else root.greetDrive(id)
         }
+        function onPeeked(id, path) { if (path) Cards.look(id, path); else root.greetDrive(id) }
         function onUnplugged(name) { Audio.play("unplugged") }
         function onOpened(path) { Shell.openFile(path, "folder") }
         function onEjected(name) { Shell.notify("usb", name, "You can take it out now.") }
         function onFailed(why) { Shell.notify("info", "USB drive", why) }
+    }
+    // A drive that isn't from a camera, or that nobody wants to copy.
+    property var sticks: ({})
+    function greetDrive(id) {
+        if (Pref.usb === "open") Drives.open(id)
+        else if (Pref.usb === "ask") Shell.notify("usb", sticks[id] ?? "USB drive", "What do you want to do with it?", [{ name: "Open in Files", go: () => Drives.open(id) }, { name: "Eject", go: () => Drives.eject(id) }, { name: "Nothing" }])
+    }
+    Connections {
+        target: Cards
+        function onFound(id, at, count, bytes) {
+            if (!count) { root.greetDrive(id); return }
+            const to = place => () => Cards.copy(id, at, place + "/Camera")
+            Shell.notify("camera", root.sticks[id] ?? "Camera card", count + (count === 1 ? " photo or video, " : " photos and videos, ") + Catalog.size(bytes) + ". Copy them into a folder for each day?",
+                [{ name: "Copy", go: to(Desk.home + "/Pictures") }, { name: "Open in Files", go: () => Drives.open(id) }, { name: "Not now" }], undefined, true)
+        }
+        function onFinished(id, copied, there, failed, into, stopped) {
+            const said = [copied ? copied + (copied === 1 ? " file copied and checked" : " files copied and checked") : "", there ? there + " already here" : "", failed ? failed + " couldn’t be copied" : ""].filter(x => x).join(", ")
+            Shell.notify(failed ? "info" : "camera", stopped ? "Copying stopped" : failed ? "Some files didn’t copy" : "Camera card copied", (said || "Nothing was copied") + ". The card itself wasn’t changed.",
+                [{ name: "Show", go: () => Shell.openFile(into, "folder") }, { name: "Eject the card", go: () => Drives.eject(id) }], undefined, failed > 0)
+        }
+    }
+    readonly property bool carding: Cards.busy
+    onCardingChanged: Care.hold("card", carding ? "Copying a camera card" : "")
+    Binding { target: Clips; property: "on"; value: Pref.clips && Shell.inside }
+    Connections {
+        target: Screens
+        function onArrived(name, title) {
+            if (!Shell.inside) return
+            Shell.newScreen = { name: name, title: title }
+            if (Pref.newScreen === "ask") Shell.pane = "screen"; else Shell.useScreen(Pref.newScreen)
+        }
     }
     Snipping {}
     Connections {

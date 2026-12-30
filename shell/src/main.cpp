@@ -4,13 +4,16 @@
 #include "blue.h"
 #include "browser.h"
 #include "capture.h"
+#include "cards.h"
 #include "care.h"
+#include "clips.h"
 #include "desk.h"
 #include "drives.h"
 #include "files.h"
 #include "games.h"
 #include "glow.h"
 #include "glyphs.h"
+#include "hub.h"
 #include "links.h"
 #include "machine.h"
 #include "mixer.h"
@@ -25,6 +28,7 @@
 #include "screens.h"
 #include "session.h"
 #include "share.h"
+#include "spaces.h"
 #include "store.h"
 #include "system.h"
 #include "toolbox.h"
@@ -89,6 +93,7 @@ int main(int argc, char **argv)
     std::optional<Session> session;
     std::optional<Network> network;
     std::optional<Drives> drives;
+    std::optional<Hub> hub;
     std::optional<Toolbox> toolbox;
     std::optional<Share> share;
     std::optional<Care> care;
@@ -105,11 +110,15 @@ int main(int argc, char **argv)
     std::optional<Machine> machine;
     std::optional<Posts> posts;
     std::optional<Playing> playing;
+    std::optional<Spaces> spaces;
+    std::optional<Clips> clips;
+    std::optional<Cards> cards;
     std::optional<Games> games;
     if (!greeting) {
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Session", &session.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Net", &network.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Drives", &drives.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Hub", &hub.emplace(&*session));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Toolbox", &toolbox.emplace(&programs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Share", &share.emplace(&programs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Care", &care.emplace(&programs, &*share, &system));
@@ -125,6 +134,9 @@ int main(int argc, char **argv)
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Machine", &machine.emplace(&prefs));
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Posts", &posts.emplace());
         qmlRegisterSingletonInstance("BMC.System", 1, 0, "Playing", &playing.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Spaces", &spaces.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Clips", &clips.emplace());
+        qmlRegisterSingletonInstance("BMC.System", 1, 0, "Cards", &cards.emplace());
     }
     if (!greeting) {
         const QVariantMap parts = system.property("hardware").toMap();

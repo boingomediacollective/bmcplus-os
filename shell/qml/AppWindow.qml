@@ -22,7 +22,11 @@ Window {
     function settle() { if (active || (Shell.ownFilled && fillsLast)) { fillsLast = active && fills; Shell.ownFilled = fillsLast } }
     property bool fillsLast: false
     Component.onCompleted: { Desk.windowIcon(w, Theme.pic("icons/" + appId + ".png")); }
-    Component.onDestruction: { if (fillsLast) Shell.ownFilled = false; if (Shell.ownFront === app?.name && !Shell.openApps.count) Shell.ownFront = "bmcOS" }
+    // How a saved layout knows this window again.
+    readonly property string holds: body.item?.path ?? body.item?.folder ?? w.file
+    onTitleChanged: Layouts.own[key] = { app: appId, title: title, file: holds }
+    onHoldsChanged: Layouts.own[key] = { app: appId, title: title, file: holds }
+    Component.onDestruction: { delete Layouts.own[key]; if (fillsLast) Shell.ownFilled = false; if (Shell.ownFront === app?.name && !Shell.openApps.count) Shell.ownFront = "bmcOS" }
     Connections {
         target: Shell
         function onRaise(id, file) {

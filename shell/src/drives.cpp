@@ -116,6 +116,21 @@ void Drives::open(const QString &id)
     });
 }
 
+void Drives::peek(const QString &id)
+{
+    for (const QVariant &x : std::as_const(m_list))
+        if (const auto d = x.toMap(); d[u"id"_s] == id && !d[u"at"_s].toString().isEmpty()) {
+            Q_EMIT peeked(id, d[u"at"_s].toString());
+            return;
+        }
+    auto *w = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call(id, kFs, u"Mount"_s)), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w, id] {
+        w->deleteLater();
+        const QDBusPendingReply<QString> r = *w;
+        Q_EMIT peeked(id, r.isError() ? QString() : r.value());
+    });
+}
+
 void Drives::eject(const QString &id)
 {
     QString name;

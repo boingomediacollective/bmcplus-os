@@ -55,7 +55,7 @@ key meta-alt-r
 wait 7
 shot recorded
 click 1662 142
-wait 6
+wait 4
 shot recording-plays
 key alt-f4
 wait 1
@@ -112,9 +112,9 @@ wait 2
 shot search
 key esc
 wait 1
-drag 1100 330 1100 700
+drag 1100 262 1100 640
 wait 3
 shot dock-away
-drag 1100 700 1100 330
+drag 1100 640 1100 262
 wait 3
 shot dock-back

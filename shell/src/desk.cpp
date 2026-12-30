@@ -43,6 +43,8 @@ Desk::Desk(bool greeting, QObject *parent) : QObject(parent), m_greeting(greetin
     shortcut(u"files"_s, tr("Files"), {Qt::META | Qt::Key_E});
     shortcut(u"notifications"_s, tr("Notifications"), {Qt::META | Qt::Key_N});
     shortcut(u"controls"_s, tr("Control center"), {Qt::META | Qt::Key_A});
+    shortcut(u"spaces"_s, tr("Workspaces and layouts"), {Qt::META | Qt::Key_W});
+    shortcut(u"clips"_s, tr("Clipboard history"), {Qt::META | Qt::Key_V});
     shortcut(u"play"_s, tr("Play or pause"), {Qt::Key_MediaPlay, Qt::Key_MediaTogglePlayPause, Qt::Key_MediaPause});
     shortcut(u"next-song"_s, tr("Next song"), {Qt::Key_MediaNext});
     shortcut(u"last-song"_s, tr("Previous song"), {Qt::Key_MediaPrevious});

@@ -37,6 +37,8 @@ Item {
         Item { width: 1; height: 8 }
         MenuLine { icon: "sliders"; label: "Settings"; side: "Win I"; onClicked: Shell.open("settings") }
         MenuLine { icon: "grid"; label: "Edit widgets"; onClicked: Shell.pane = "widgets" }
+        MenuLine { icon: "windows"; label: "Workspaces and layouts"; side: "Win W"; onClicked: Shell.pane = "spaces" }
+        MenuLine { icon: "clipboard"; label: "Clipboard history"; side: "Win V"; onClicked: Shell.pane = "clips" }
         MenuLine { icon: "sun"; label: "Edit control center"; onClicked: Shell.editControls() }
         MenuLine { icon: "info"; label: "Show me around"; onClicked: Shell.lookAround() }
         MenuLine { icon: "keyboard"; label: "Keyboard shortcuts"; onClicked: Shell.open("settings", "keys") }
@@ -74,6 +76,10 @@ Item {
     }
 
     Loader { anchors.fill: parent; active: Shell.pane === "tour"; sourceComponent: Tour {} }
+    component Full: Loader { id: fl; property string name; anchors.fill: parent; active: Shell.pane === name; onLoaded: { item.show?.(); p.rise(item) } }
+    Full { name: "spaces"; sourceComponent: Item { function show() { sp.show() } SpacesPane { id: sp; anchors.horizontalCenter: parent.horizontalCenter; y: 58 } } }
+    Full { name: "clips"; sourceComponent: Item { function show() { cp.show() } ClipsPane { id: cp; anchors.centerIn: parent } } }
+    Full { name: "screen"; sourceComponent: Item { ScreenAsk { anchors.centerIn: parent } } }
     ControlCenter { id: quick; visible: Shell.pane === "quick"; x: parent.width - width - 14; y: 54; onVisibleChanged: if (visible) { show(); rise(this) } }
     Loader { anchors.fill: parent; active: Shell.pane === "controls"; onLoaded: { item.show(); p.rise(item) }
         sourceComponent: Item { function show() { ed.show() } function leave() { ed.leave() } MouseArea { anchors.fill: parent; onPressed: Shell.pane = "" } ControlEditor { id: ed; anchors.horizontalCenter: parent.horizontalCenter; y: 58 } } }
@@ -90,7 +96,8 @@ Item {
                 .concat(q ? Pref.find(q).slice(0, 5).map(s => ({ name: s.title, kind: s.whole ? "Settings" : "Settings, " + s.pageName, app: "settings", sure: true, go: () => Shell.openSetting(s.page, s.whole ? "" : s.title) })) : Shell.recent.slice(0, 3).map(f => ({ name: f.split("/").pop(), kind: "Opened lately", path: f, face: Files.kindAt(f), go: () => Shell.openFile(f, Files.kindAt(f)) })))
                 .concat(Files.items.map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", path: f.path, face: f.kind, go: () => Shell.openFile(f.path, f.kind) })))
                 .concat(q && seek.query ? seek.items.filter(f => !Files.items.some(d => d.path === f.path)).map(f => ({ name: f.name, kind: f.folder ? "Folder" : "File", path: f.path, face: f.kind, go: () => Shell.openFile(f.path, f.kind) })) : [])
-                .concat([{ name: "Edit the control center", kind: "Action", icon: "sliders", go: () => Shell.editControls() }, { name: "Lock", kind: "Action", icon: "lock", go: () => Shell.lock() }, { name: "Restart", kind: "Action", icon: "restart", go: () => Sys.restart() }, { name: "Shut down", kind: "Action", icon: "power", go: () => Sys.powerOff() }])
+                .concat(Layouts.saved.map((l, i) => ({ name: l.name, kind: "Layout", icon: "windows", go: () => Layouts.open(i) })))
+                .concat([{ name: "Workspaces and layouts", kind: "Action", icon: "windows", go: () => Shell.pane = "spaces" }, { name: "Clipboard history", kind: "Action", icon: "clipboard", go: () => Shell.pane = "clips" }, { name: "Show me around", kind: "Action", icon: "info", go: () => Shell.lookAround() }, { name: "Edit the control center", kind: "Action", icon: "sliders", go: () => Shell.editControls() }, { name: "Lock", kind: "Action", icon: "lock", go: () => Shell.lock() }, { name: "Restart", kind: "Action", icon: "restart", go: () => Sys.restart() }, { name: "Shut down", kind: "Action", icon: "power", go: () => Sys.powerOff() }])
             const hit = q ? all.filter(x => x.sure || x.name.toLowerCase().includes(q)) : all.filter(x => x.kind === "Opened lately").concat(all.slice(0, 5))
             return hit.sort((a, b) => q ? (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) : 0).slice(0, 7)
         }

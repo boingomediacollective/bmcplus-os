@@ -12,7 +12,7 @@ FocusScope {
     readonly property string title: path ? path.split("/").pop() : ""
     property bool still: false
     focus: true
-    function show(file) { path = file; others = Files.beside(file); play.source = Desk.fileUrl(file); play.play(); forceActiveFocus() }
+    function show(file) { path = file; relay.wipe(); others = Files.beside(file); play.source = Desk.fileUrl(file); play.play(); forceActiveFocus() }
     function step(n) { const i = others.indexOf(path) + n; if (i >= 0 && i < others.length) show(others[i]) }
     function toggle() { going ? play.pause() : play.play() }
     function time(ms) { const s = Math.floor(ms / 1000), m = Math.floor(s / 60), h = Math.floor(m / 60); return (h ? h + ":" + ("0" + m % 60).slice(-2) : m) + ":" + ("0" + s % 60).slice(-2) }

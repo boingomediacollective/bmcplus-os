@@ -77,17 +77,17 @@ QtObject {
     // `page` is the app's own file, such as "HubApp.qml", and `size` its window: [width, height, least width].
     // `later` says plainly what a not-yet-built app will do and when it comes.
     readonly property var ownApps: [
-        { id: "hub", name: "BMC Hub", group: 0, later: "Runs bmcplus.tv from your desktop: uploads, lives, scripts and shows.", when: "Arrives in stage 4" },
+        { id: "hub", name: "BMC Hub", group: 0, page: "HubApp.qml", size: [1120, 700, 780] },
         { id: "files", name: "Files", group: 0 },
         { id: "toolbox", name: "BMC+ Toolbox", group: 0, page: "ToolboxApp.qml", size: [960, 640, 700] },
         { id: "settings", name: "Settings", group: 0 },
-        { id: "brave", name: "Brave", group: 1, later: "Your web browser. It isn’t in this version.", when: "Arrives in the next version" },
-        { id: "obs", name: "OBS Studio", group: 1, later: "Records and goes live, linked to BMC Hub.", when: "Arrives with stage 4" },
-        { id: "photoshop", name: "Photoshop", group: 1, later: "Your Photoshop 2023 gets tested first when Windows apps start working.", when: "Tested in stage 2" },
+        { id: "brave", name: "Brave", group: 1, later: "Your web browser isn’t in this copy of bmcOS.", when: "Get it from the Toolbox" },
+        { id: "obs", name: "OBS Studio", group: 1, later: "Records and goes live, linked to BMC Hub.", when: "Get it from the Toolbox" },
+        { id: "photoshop", name: "Photoshop", group: 1, later: "Install it with your own Photoshop 2023 installer from Adobe.", when: "Open the installer in Files" },
         { id: "res", name: "DaVinci Resolve", group: 1, hint: "Stronger laptops", later: "Resolve asks for 32 GB of memory and a separate graphics chip.", when: "Comes with a stronger laptop" },
         { id: "text", name: "Text Editor", group: 2 }, { id: "photos", name: "Photos", group: 2 }, { id: "player", name: "Player", group: 2 },
-        { id: "calc", name: "Calculator", group: 2 }, { id: "recorder", name: "Recorder", group: 2 }, { id: "terminal", name: "Terminal", group: 2, later: "The command line.", when: "It isn’t in this version" },
-        { id: "shared", name: "BMC Shared", group: 3, later: "The folder you both share, on the drive at home.", when: "Arrives in stage 3" },
+        { id: "calc", name: "Calculator", group: 2 }, { id: "recorder", name: "Recorder", group: 2 }, { id: "terminal", name: "Terminal", group: 2, later: "The command line.", when: "Get it from the Toolbox" },
+        { id: "shared", name: "BMC Shared", group: 3, later: "The folder you both share, on the drive at home.", when: "Not set up yet" },
         { id: "trash", name: "Trash", group: 9 }]
     // Apps people add keep their own icon. One that already has a place, like Photoshop, takes it.
     readonly property var apps: ownApps.filter(a => a.group < 2)
@@ -222,7 +222,7 @@ QtObject {
         else if (kind === "video" || kind === "sound") openWith("player", path)
         else if (kind === "text") openWith("text", path)
         else if (kind === "pdf" && Programs.has("brave")) Programs.start("brave", [Desk.fileUrl(path)])
-        else notify("info", path.split("/").pop(), kind === "program" ? "Windows programs start working in the next stage." : "No app here opens this kind of file yet.")
+        else notify("info", path.split("/").pop(), kind === "program" ? "This copy of bmcOS can’t open Windows programs." : "No app here opens this kind of file yet.")
     }
     property Browser unzipper: Browser {
         onProblemChanged: if (problem) shell.notify("info", "ZIP", problem)
@@ -260,6 +260,15 @@ QtObject {
         toast(icon, title, body, acts ?? [])
     }
     signal flash()
+    // A screen that was just plugged in: more room, the same picture, or only the new one.
+    property var newScreen: null
+    function useScreen(how) {
+        const it = Screens.list.find(s => s.name === newScreen?.name), others = Screens.list.filter(s => s.name !== it?.name)
+        if (!it || !others.length) return
+        const main = others.find(s => s.built) ?? others.find(s => s.main) ?? others[0]
+        if (how === "mirror") { Screens.setOn(it.name, true); Screens.mirror(it.name, main.name) }
+        else { Screens.mirror(it.name, ""); Screens.setOn(it.name, true); if (how === "only") for (const o of others) Screens.setOn(o.name, false); else Screens.place(it.name, "right") }
+    }
     property rect dockPlace           // where the dock sits, for the look around
     function lookAround() { pane = "tour" }
     function lock() { if (inside) { pane = ""; Desk.lock() } }
