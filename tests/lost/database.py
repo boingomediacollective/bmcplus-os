@@ -36,7 +36,8 @@ class Database:
         self.pg("initdb", "-D", f"{self.dir}/d", "-A", "trust", "-E", "UTF8")
         self.pg("pg_ctl", "-D", f"{self.dir}/d", "-w", "-o", f"-k {self.dir} -c listen_addresses=''", "-l", f"{self.dir}/log", "start")
         self.sql(STUB)
-        self.sql((ROOT / "services/bmcplus-tv/lost_laptops.sql").read_text())
+        for name in ("lost_laptops", "laptop_health"):
+            self.sql((ROOT / f"services/bmcplus-tv/{name}.sql").read_text())
 
     def pg(self, name, *args):
         subprocess.run(["runuser", "-u", "postgres", "--", f"{self.bin}/{name}", *args], check=True, stdout=subprocess.DEVNULL, cwd="/")
