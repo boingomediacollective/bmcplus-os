@@ -87,7 +87,7 @@ const pages = {
       el("h2", {}, "Link a laptop"),
       el("label", { className: "field gap" }, "Whose laptop is it?", input),
       p("The other one sees this name when they’re on, and on files you both changed.", "quiet small gap"),
-      flip("lasting", lasting, "It’s a test USB that forgets everything. Keep the code working for 7 days.", on => { lasting = on; draw() }),
+      flip("lasting", lasting, "It runs bmcOS from a USB that starts fresh each time. Keep the code working for 7 days.", on => { lasting = on; draw() }),
       el("div", { className: "gap" }, btn("make", waiting ? "Making a code…" : "Show the code", make, "main wide")),
       el("div", { className: "gap" }, btn("back", "Cancel", () => go("home"), "bare")))]
   },

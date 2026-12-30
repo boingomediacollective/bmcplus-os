@@ -226,9 +226,35 @@ fn full_drive_and_limits() {
 fn another_drive_or_none_is_never_used() {
     let c = pc();
     assert_eq!(Store::open(&c.place, "someone else's", |_| {}).err(), Some(Fault::DriveGone));
-    fs::rename(&c.drive, c.drive.with_file_name("unplugged")).unwrap();
-    assert_eq!(c.s.stat(&p("a")), Err(Fault::DriveGone));
-    assert!(!c.drive.exists(), "never made again by itself");
+    #[cfg(unix)] // Windows won't move a folder in use
+    {
+        fs::rename(&c.drive, c.drive.with_file_name("unplugged")).unwrap();
+        assert_eq!(c.s.stat(&p("a")), Err(Fault::DriveGone));
+        assert!(!c.drive.exists(), "never made again by itself");
+    }
+}
+
+/// Anyone at the PC can make these without being an administrator.
+#[cfg(windows)]
+#[test]
+fn junctions_lead_nowhere() {
+    let c = pc();
+    let m = who("Malakai");
+    let files = c.place.join("Files");
+    c.s.make_folder(&p("real")).unwrap();
+    for (name, to) in [("out", c.drive.clone()), ("sys", c.place.join("System")), ("real\\win", "C:\\Windows".into())] {
+        assert!(std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(files.join(name)).arg(to).status().unwrap().success());
+    }
+    assert_eq!(c.names(""), ["real"]);
+    assert!(c.names("real").is_empty());
+    for bad in ["out", "out/secret.txt", "sys", "sys/drive.json", "real/win", "real/win/win.ini"] {
+        let b = p(bad);
+        assert_eq!(c.s.stat(&b), Err(Fault::NotFound), "{bad}");
+        assert_eq!(c.s.list(&b), Err(Fault::NotFound), "{bad}");
+        assert_eq!(c.s.read(&b, "", 0, 9), Err(Fault::NotFound), "{bad}");
+        assert_eq!(c.s.begin(&m, &b, true), Err(Fault::NotFound), "{bad}");
+        assert_eq!(c.s.delete(&m, &b, false), Err(Fault::NotFound), "{bad}");
+    }
 }
 
 #[cfg(unix)]

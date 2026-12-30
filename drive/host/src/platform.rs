@@ -70,7 +70,7 @@ mod here {
 #[cfg(windows)]
 mod here {
     use super::*;
-    use crate::sandbox::{self, Kind, Worker};
+    use bmc_sandbox::{self as sandbox, Kind, Worker};
     use anyhow::Context;
     use std::os::windows::ffi::OsStrExt;
     use windows::{

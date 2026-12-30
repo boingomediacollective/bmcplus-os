@@ -1,13 +1,9 @@
 //! BMC+ Share: the PC's side of the shared drive.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod app;
-#[cfg(all(windows, feature = "pretend"))]
-mod peek;
 mod platform;
 #[cfg(windows)]
 mod install;
-#[cfg(windows)]
-mod sandbox;
 #[cfg(windows)]
 mod window;
 mod worker;
@@ -16,10 +12,6 @@ fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("--worker") => worker::run(),
-        #[cfg(all(windows, feature = "pretend"))]
-        Some("--peek") => peek::peek(),
-        #[cfg(all(windows, feature = "pretend"))]
-        Some("--try-sandbox") => peek::try_sandbox(args[1].as_ref(), &args[2..]),
         #[cfg(feature = "pretend")]
         Some("--headless") => headless(args[1].as_ref()),
         #[cfg(windows)]

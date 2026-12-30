@@ -332,11 +332,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "bmc-sandbox"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "windows",
+]
+
+[[package]]
 name = "bmc-share"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "bmc-drive-core",
+ "bmc-sandbox",
  "env_logger",
  "fs4",
  "log",

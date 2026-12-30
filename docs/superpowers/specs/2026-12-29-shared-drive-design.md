@@ -39,9 +39,15 @@ On the chosen drive: `BMC+ Shared/Files` (what people see) and `BMC+ Shared/Syst
 - Short drops (up to about 30 s) are ridden out. After that every call fails at once instead of freezing the app.
 - "Keep on this laptop": chosen files and folders are copied, kept fresh, and can be opened (not changed) when the drive is off.
 
+## Backups
+
+- **On both laptops.** Either founder marks a folder "Back up on both laptops". The mark lives on the drive, and both laptops keep a copy. Files over 500 MB are left out, and a tenth of the laptop's disk always stays free. Not on the USB, which has little room.
+- **A second drive on the PC.** `BMC+ Backup/Files` is the folder as it is, copied a minute after things go quiet and at least every 15 minutes. Whatever a copy replaces or removes waits in `BMC+ Backup/Older` for 30 days. A missing or swapped shared drive is never read as "everything was deleted": the copy only runs while the drive's own name tag is there, before and after.
+- **When the drive breaks.** The PC fills a new one from the backup and gives it the old name tag, so the laptops just go on. Without a second drive, a laptop that sees a different drive keeps its copies and offers to put them on the new one.
+
 ## Not in this version
 
-Changing kept files while the drive is off, the second backup drive, updating the Windows app by itself, a signed Windows installer (needs a paid certificate).
+Changing kept files while the drive is off, updating the Windows app by itself, a signed Windows installer (needs a paid certificate).
 
 ## Threats considered
 

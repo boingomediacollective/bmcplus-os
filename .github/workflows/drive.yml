@@ -18,6 +18,15 @@ jobs:
       - uses: actions/cache@v4
         with: { path: "~/.cargo/registry\ndrive/target", key: "rules-${{ hashFiles('drive/Cargo.lock') }}" }
       - run: cargo test --locked -p bmc-drive-core --features pretend
+  sandbox:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --locked -p bmc-sandbox
+      - name: What it can and can't reach
+        shell: pwsh
+        run: tests/windows/sandbox.ps1 target/debug/bmc-sandbox.exe
   pc:
     runs-on: windows-latest
     timeout-minutes: 40
@@ -27,9 +36,9 @@ jobs:
         with: { path: "~/.cargo/registry\ndrive/target", key: "pc-${{ hashFiles('drive/Cargo.lock') }}" }
       - name: Build with test doors open
         run: cargo build --locked -p bmc-share --features pretend
-      - name: What the sandbox can reach
+      - name: Make the drives
         shell: pwsh
-        run: tests/windows/sandbox.ps1 target/debug/bmc-share.exe
+        run: . tests/windows/disks.ps1; Drive X ntfs
       - name: Share a drive
         shell: pwsh
         run: |
