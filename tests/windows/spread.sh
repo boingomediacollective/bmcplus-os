@@ -11,7 +11,7 @@ cp "$FILES/wins" "$OUT/wins"; chmod +x "$OUT/wins"; WINS=$OUT/wins   # nothing c
 tell() { [ -z "${TELL:-}" ] || { exec 7<> "/dev/tcp/${TELL%:*}/${TELL#*:}" && echo "$*" >&7 && read -r -t 20 <&7; exec 7>&-; } 2>/dev/null; }
 shot() { tell "shot $1"; command -v import >/dev/null && import -window root "$OUT/$1.png"; }
 note() { echo "$1" | tee -a "$OUT/results.txt"; tell "say $1"; }
-over() { $WIN stop "$sp"; sleep 2; }
+over() { $WIN stop "$sp"; pkill -f /brave/ ; sleep 2; }   # pages that programs open are closed too
 clear_last() { [ -z "${sp:-}" ] || [ "${KEEP:-1}" = 1 ] || rm -rf "${S:?}/$sp" ~/.local/share/applications/bmcwin-"$sp"-*; }
 while IFS='|' read -r name what file url args exe look more; do
 	case $name in ''|\#*) continue ;; esac
@@ -43,6 +43,7 @@ while IFS='|' read -r name what file url args exe look more; do
 	grep -qi 'winedbg\|program error' "$OUT/$id-windows.txt" && state="$state, with an error"
 	shot "$id"
 	note "$name|$state|install $took s, open $opened s|$(du -sm "$S/$sp" 2>/dev/null | cut -f1) MB|$what"
+	[ "$state" = opened ] || tail -n 6 "$(dirname "$S")/windows-notes/$sp.log" | cut -c1-300 | while read -r l; do note "    $l"; done
 	over
 done < "$HERE/spread.txt"
 tell done

@@ -146,14 +146,20 @@ def keys(names, hold=80):
 
 
 def listen(seconds):
-    """Does what the system inside asks for, until it says done or falls silent for too long."""
-    door = socket.create_server(("127.0.0.1", 8765)); end = time.time() + seconds
+    """Does what the system inside asks for, until it says done or the time is up."""
+    door = socket.create_server(("127.0.0.1", 8765)); end = time.time() + seconds; nudged = 0
     try:
         while time.time() < end:
-            door.settimeout(max(1, end - time.time()))
-            line, _ = door.accept()
+            door.settimeout(max(1, min(60, end - time.time())))
+            try: line, _ = door.accept()
+            except TimeoutError: line = None
+            if time.time() - nudged > 60:   # someone is there, so it doesn't lock or go to sleep
+                move(W - 2, H // 2 + int(time.time()) % 40); nudged = time.time()
+            if not line: continue
             with line, line.makefile("rw") as f:
-                line.settimeout(10); words = f.readline().strip()
+                line.settimeout(10)
+                try: words = f.readline().strip()
+                except TimeoutError: continue
                 kind, _, rest = words.partition(" ")
                 if kind == "shot": shot("".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in rest)[:60])
                 elif kind == "say":
@@ -161,8 +167,7 @@ def listen(seconds):
                     with open(out / "said.txt", "a") as said: said.write(rest + "\n")
                 f.write("ok\n"); f.flush()
                 if kind == "done": return
-    except TimeoutError:
-        print("nothing more was heard", flush=True)
+        print("time is up", flush=True)
     finally:
         door.close()
 

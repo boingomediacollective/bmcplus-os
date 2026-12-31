@@ -24,7 +24,7 @@ GIMP|photo editor, GTK|gimp-2.10.38-setup-1.exe|https://download.gimp.org/gimp/v
 Krita|painting, Qt and graphics card|krita-x64-5.2.9-setup.exe|https://download.kde.org/stable/krita/5.2.9/krita-x64-5.2.9-setup.exe|/S|Program Files/Krita (x64)/bin/krita.exe|Krita
 Inkscape|drawing, GTK 3|inkscape-1.4.msi|https://media.inkscape.org/dl/resources/file/inkscape-1.4_2024-10-11_86a8ad7-x64.msi|/qn|Program Files/Inkscape/bin/inkscape.exe|Inkscape
 Blender|3D, OpenGL|blender-4.2.3-windows-x64.msi|https://download.blender.org/release/Blender4.2/blender-4.2.3-windows-x64.msi|/qn ALLUSERS=1|Program Files/Blender Foundation/Blender 4.2/blender.exe|Blender
-LibreOffice|documents|LibreOffice_25.2.1_Win_x86-64.msi|https://downloadarchive.documentfoundation.org/libreoffice/old/25.2.1.2/win/x86_64/LibreOffice_25.2.1.2_Win_x86-64.msi|/qn|Program Files/LibreOffice/program/swriter.exe|LibreOffice
+LibreOffice|documents|LibreOffice_26.2.4_Win_x86-64.msi|https://download.documentfoundation.org/libreoffice/stable/26.2.4/win/x86_64/LibreOffice_26.2.4_Win_x86-64.msi|/qn|Program Files/LibreOffice/program/swriter.exe|LibreOffice
 REAPER|music and sound editor|reaper728_x64-install.exe|https://www.reaper.fm/files/7.x/reaper728_x64-install.exe|/S|Program Files/REAPER (x64)/reaper.exe|REAPER
 Visual C++ runtime|what many installers bring along|vc_redist.x64.exe|https://aka.ms/vs/17/release/vc_redist.x64.exe|/quiet /norestart|-|-
 Steam|games store|SteamSetup.exe|https://cdn.fastly.steamstatic.com/client/installer/SteamSetup.exe|/S|Program Files (x86)/Steam/steam.exe|Steam
