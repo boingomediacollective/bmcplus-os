@@ -68,11 +68,22 @@ end of trees
 """)
 env = dict(os.environ, BMC_GUARD_DIR=state, BMC_GUARD_RUN=run, BMC_GUARD_SOCKET=top + "/guard.sock", BMC_LOCK_SOCKET=top + "/lock.sock", BMC_GUARD_MODEL=top + "/model.txt", BMC_GUARD_FIREWALL="0")
 log = open(top + "/log", "w")
+# With systemd here, the service runs in the same box as in the image. That box once kept it from moving any file.
+box = []
+if os.path.isdir("/run/systemd/system"):
+    unit = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../image/parts/guard/files/etc/systemd/system/bmcplus-guard.service")
+    keep = ("NoNew", "Restrict", "Lock", "MemoryDeny", "SystemCall", "Capability", "UMask", "MemoryMax", "Limit")
+    box = ["systemd-run", "--quiet", "--unit=bmc-guard-test", "--pipe", "--wait", "--collect"] + ["-p" + l.strip() for l in open(unit) if l.startswith(keep)] + ["-E" + k for k in env if k.startswith("BMC_")]
 def start():
-    p = subprocess.Popen([guard, "serve"], env=env, stderr=log, stdout=log)
+    p = subprocess.Popen(box + [guard, "serve"], env=env, stderr=log, stdout=log)
     assert until(lambda: os.path.exists(top + "/guard.sock") and ask({"do": "state"}))
     time.sleep(.5)
     return p
+def stop(p):
+    if box: subprocess.run(["systemctl", "stop", "bmc-guard-test"])
+    else: p.terminate()
+    p.wait()
+def pid(p): return int(subprocess.run(["systemctl", "show", "-P", "MainPID", "bmc-guard-test"], capture_output=True, text=True).stdout) if box else p.pid
 def ask(q):
     try:
         s = socket.socket(socket.AF_UNIX); s.settimeout(40); s.connect(top + "/guard.sock")
@@ -133,7 +144,7 @@ try:
     write(prog, data); os.chmod(prog, 0o755); time.sleep(.5)
     says(as_founder([prog, "x"]).stdout == "x\n", "a program that isn't on the list runs")
     subprocess.run([guard, "list", top + "/var/guard-list/list", top + "/t.cvd"], check=True, stdout=log)
-    service.terminate(); service.wait(); os.remove(top + "/guard.sock")
+    stop(service); os.remove(top + "/guard.sock")
     c = json.load(open(state + "/choices.json")); c["last_scan"] = int(time.time()); json.dump(c, open(state + "/choices.json", "w"))  # no full look now
     service = start()
     says(os.path.exists(prog), "it is still there"); r = as_founder(["sh", "-c", '"$0" x', prog])
@@ -167,9 +178,9 @@ try:
     ask({"do": "defender", "value": True})
     s = socket.socket(socket.AF_UNIX); s.connect(top + "/guard.sock"); s.sendall(b"garbage\xff\n"); says("problem" in s.makefile().readline(), "nonsense gets a polite no")
     says(service.poll() is None, "the service is still running")
-    r = int(next(l for l in open(f"/proc/{service.pid}/status") if l.startswith("VmRSS")).split()[1]); says(r < 40000, f"it uses {r/1024:.0f} MB")
+    r = int(next(l for l in open(f"/proc/{pid(service)}/status") if l.startswith("VmRSS")).split()[1]); says(r < 40000, f"it uses {r/1024:.0f} MB")
 finally:
-    service.terminate(); service.wait()
+    stop(service)
     for d in (play, home + "/guardtest docs", home + "/.local/share/bmcplus/windows/guardtest"): shutil.rmtree(d, ignore_errors=True)
     print(open(top + "/log").read()[-3000:] if failed else ""); shutil.rmtree(top)
 sys.exit(bool(failed))
