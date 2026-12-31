@@ -1,6 +1,6 @@
 [Unit]
 Description=Notice crashes and look after this laptop's health
-After=bmcplus-lost.service systemd-journald.service dbus.socket
+After=bmcplus-lost.service bmcplus-firewall.service bmcplus-guard.service systemd-journald.service dbus.socket
 [Service]
 Type=notify
 NotifyAccess=main

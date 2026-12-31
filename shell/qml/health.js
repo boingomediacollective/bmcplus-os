@@ -6,35 +6,35 @@ const num = v => typeof v === "number" && isFinite(v) ? v : null
 const GOOD = "good", WAIT = "wait", LIVE = "live"
 function size(bytes) { const g = bytes / 1e9; return g >= 1000 ? (g / 1000).toFixed(1) + " TB" : g >= 10 ? Math.round(g) + " GB" : g.toFixed(1) + " GB" }
 
-// [{id, icon, name, value, tone, about}]. `about` says what to do, and is only there when there is something to do.
+// [{id, name, value, tone, about}]. `about` says what to do, and is only there when there is something to do.
 function checks(f) {
-    const out = [], put = (id, icon, name, value, tone, about) => out.push({ id: id, icon: icon, name: name, value: value, tone: tone, about: tone === GOOD ? "" : about })
+    const out = [], put = (id, name, value, tone, about) => out.push({ id: id, name: name, value: value, tone: tone, about: tone === GOOD ? "" : about })
     if (!f) return out
     const b = f.battery, d = f.drive, s = f.space, m = f.memory, h = f.heat, p = f.safe
-    if (b && num(b.health) !== null) put("battery", "battery", "Battery", "Holds " + b.health + "% of when it was new" + (num(b.cycles) ? ", " + b.cycles + " charges" : ""), b.health < 50 ? LIVE : b.health < 70 ? WAIT : GOOD,
+    if (b && num(b.health) !== null) put("battery", "Battery", "Holds " + b.health + "% of when it was new" + (num(b.cycles) ? ", " + b.cycles + " charges" : ""), b.health < 50 ? LIVE : b.health < 70 ? WAIT : GOOD,
         b.health < 50 ? "It runs out fast now. A new battery helps." : "It runs out sooner than it used to.")
-    else if (b) put("battery", "battery", "Battery", "Works. It doesn’t say how worn it is", GOOD)
+    else if (b) put("battery", "Battery", "Works. It doesn’t say how worn it is", GOOD)
     if (d) {
         const used = num(d.used), bad = num(d.bad)
-        if (d.failing) put("drive", "disk", "Drive", "Warns that it may fail", LIVE, "Copy your files to the shared drive now, then replace it.")
-        else if (used !== null) put("drive", "disk", "Drive", used >= 100 ? "Past the life it was made for" : (d.kind === "mmc" ? "Up to " : "") + used + "% of its life used", used >= 100 ? LIVE : used >= 80 ? WAIT : GOOD,
+        if (d.failing) put("drive", "Drive", "Warns that it may fail", LIVE, "Copy your files to the shared drive now, then replace it.")
+        else if (used !== null) put("drive", "Drive", used >= 100 ? "Past the life it was made for" : (d.kind === "mmc" ? "Up to " : "") + used + "% of its life used", used >= 100 ? LIVE : used >= 80 ? WAIT : GOOD,
             used >= 100 ? "It may stop without warning. Copy your files to the shared drive and replace it." : "Keep copies of important files, and plan for a new one.")
-        else if (bad) put("drive", "disk", "Drive", bad === 1 ? "1 spot can’t be used anymore" : bad + " spots can’t be used anymore", WAIT, "Keep copies of important files. If the number grows, replace the drive.")
-        else put("drive", "disk", "Drive", "Works. It doesn’t say how worn it is", GOOD)
+        else if (bad) put("drive", "Drive", bad === 1 ? "1 spot can’t be used anymore" : bad + " spots can’t be used anymore", WAIT, "Keep copies of important files. If the number grows, replace the drive.")
+        else put("drive", "Drive", "Works. It doesn’t say how worn it is", GOOD)
     }
     if (s && num(s.total) && num(s.free) !== null) {
         const part = s.free / s.total
-        put("space", "folder", "Space", size(s.free) + " free of " + size(s.total), part < .05 || s.free < 2e9 ? LIVE : part < .12 ? WAIT : GOOD,
+        put("space", "Space", size(s.free) + " free of " + size(s.total), part < .05 || s.free < 2e9 ? LIVE : part < .12 ? WAIT : GOOD,
             part < .05 || s.free < 2e9 ? "Updates and saving can fail. Clean up in Settings, Storage." : "It’s filling up. Settings, Storage shows what takes room.")
     }
     if (m && num(m.total)) {
         const waits = num(m.waits) ?? 0
-        put("memory", "chip", "Memory", waits >= 10 ? "Too full" : size(m.free) + " free of " + size(m.total), waits >= 40 ? LIVE : waits >= 10 ? WAIT : GOOD, "Apps are waiting for memory. Closing a few makes it faster.")
+        put("memory", "Memory", waits >= 10 ? "Too full" : size(m.free) + " free of " + size(m.total), waits >= 40 ? LIVE : waits >= 10 ? WAIT : GOOD, "Apps are waiting for memory. Closing a few makes it faster.")
     }
-    if (h && num(h.now)) put("heat", "sun", "Heat", h.now + "°C, at most " + h.top + "°C", h.top >= 100 ? LIVE : h.top >= 92 ? WAIT : GOOD, "It gets very hot, which makes it slow. Keep the vents free and don’t use it on a blanket.")
+    if (h && num(h.now)) put("heat", "Heat", h.now + "°C, at most " + h.top + "°C", h.top >= 100 ? LIVE : h.top >= 92 ? WAIT : GOOD, "It gets very hot, which makes it slow. Keep the vents free and don’t use it on a blanket.")
     if (p) {
         const off = [p.firewall === false ? "Firewall" : "", p.defender === false ? "defender" : ""].filter(x => x)
-        put("safe", "shield", "Protection", off.length ? off.join(" and ").replace(/^./, c => c.toUpperCase()) + " not running" : "Firewall and defender running", off.length ? WAIT : GOOD, "Look in Settings, Firewall and defender. If it stays, restart the laptop.")
+        put("safe", "Protection", off.length ? off.join(" and ").replace(/^./, c => c.toUpperCase()) + " not running" : "Firewall and defender running", off.length ? WAIT : GOOD, "Look in Settings, Firewall and defender. If it stays, restart the laptop.")
     }
     return out
 }
@@ -42,7 +42,7 @@ function checks(f) {
 function mood(list) { return list.some(c => c.tone === LIVE) ? LIVE : list.some(c => c.tone === WAIT) ? WAIT : GOOD }
 
 const NAMES = { "bmc-shell": "The desktop", kscreenlocker_greet: "The lock screen", kwin_wayland: "The window manager", "bmc-guard": "The defender", "bmc-lockd": "The lock", "bmc-apps": "The app installer",
-    "bmcplus-lost": "Lost laptop help", "bmcplus-guard": "The defender", "bmcplus-firewall": "The firewall", "bmcplus-disk": "Updates and drives", "bmcplus-session": "The desktop", "bmcplus-health": "Health and reports",
+    "bmc-talk": "Messages and calls", "bmcplus-lost": "Lost laptop help", "bmcplus-guard": "The defender", "bmcplus-firewall": "The firewall", "bmcplus-disk": "Updates and drives", "bmcplus-session": "The desktop", "bmcplus-health": "Health and reports",
     brave: "Brave", obs: "OBS", Xwayland: "Support for older apps", NetworkManager: "Wi-Fi and network", pipewire: "Sound", wireplumber: "Sound" }
 const SIGNALS = { SIGSEGV: "It used memory that wasn’t its own", SIGABRT: "It stopped itself after an error", SIGBUS: "It couldn’t read something it needed", SIGFPE: "It did an impossible sum", SIGILL: "It asked for something this processor can’t do", SIGSYS: "It tried something it isn’t allowed to", SIGTRAP: "It stopped itself after an error" }
 function called(program) { return NAMES[program] ?? (program ? program.charAt(0).toUpperCase() + program.slice(1) : "A program") }
