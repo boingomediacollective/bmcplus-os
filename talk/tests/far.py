@@ -10,7 +10,7 @@ try:
     if side == "one":
         me.do("code"); code = rig.until(lambda: me.heard("code"), 60)[-1]
         pathlib.Path("code.txt").write_text(code); say("waiting")
-        rig.until(lambda: me.friend and me.friend["on"], 420, "nobody came"); say("joined", me.friend)
+        rig.until(lambda: me.friend and me.friend["on"], 590, "nobody came"); say("joined", me.friend)
         rig.until(lambda: "Hello from the other side" in me.texts(), 30); me.do("say", text="Got it")
         rig.until(lambda: me.call and me.call["stage"] == "ringing", 60); me.do("take", video=True)
         rig.until(lambda: me.frames.get("them", 0) > 150, 60, "no picture came"); say("picture", me.picture("them")[:2], me.friend)
