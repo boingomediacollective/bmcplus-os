@@ -17,7 +17,7 @@ private Q_SLOTS:
     {
         QFile f(QStringLiteral(SHELL_QML "/health.js"));
         QVERIFY(f.open(QIODevice::ReadOnly));
-        const QJSValue r = js.evaluate(QString::fromUtf8(f.readAll()).remove(u".pragma library"_s) + u"\n;var tone = (id, f) => { const c = checks(f).find(c => c.id === id); return c ? c.tone + '|' + c.value : 'none' }"_s);
+        const QJSValue r = js.evaluate(QString::fromUtf8(f.readAll()).remove(u".pragma library"_s) + u"\n;function tone(id, f) { const c = checks(f).find(c => c.id === id); return c ? c.tone + '|' + c.value : 'none' }"_s);
         QVERIFY2(!r.isError(), qPrintable(r.toString()));
     }
     void judgesEachPart()
