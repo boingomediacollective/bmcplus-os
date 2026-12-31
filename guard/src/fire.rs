@@ -25,7 +25,7 @@ pub fn rules(on: bool, strict: bool, ssh: bool, home: &[&str], ports: &[Port]) -
         let home: Vec<String> = home.iter().filter(|d| plain(d)).map(|d| format!("\"{d}\"")).collect();
         if !home.is_empty() {
             let i = format!("  iifname {{ {} }}", home.join(", "));
-            r += &format!("{i} udp dport {{ 5353, 53317 }} accept\n{i} tcp dport 53317 accept\n{i} icmp type echo-request accept\n{i} icmpv6 type echo-request accept\n");
+            r += &format!("{i} udp dport {{ 5353, 53317 }} accept\n{i} tcp dport {{ 53317, 53318 }} accept\n{i} icmp type echo-request accept\n{i} icmpv6 type echo-request accept\n");
             if ssh { r += &format!("{i} tcp dport 22 accept\n"); }
         }
         for p in ports { r += &format!("  {} dport {} accept\n", if p.udp { "udp" } else { "tcp" }, p.port); }
@@ -90,7 +90,7 @@ mod tests {
         assert!(rules(true, false, false, &["wlan0", "a\"; drop"], &p).contains("tcp dport 25565 accept"));
         assert!(!rules(true, false, true, &["a\"; drop"], &p).contains("5353"));
         let s = rules(true, true, true, &["wlan0"], &p);
-        assert!(!s.contains("25565") && !s.contains("53317") && s.contains("policy drop"));
+        assert!(!s.contains("25565") && !s.contains("53317") && !s.contains("53318") && s.contains("policy drop"));
         assert!(!rules(false, false, false, &[], &[]).contains("policy"));
         assert!(rules(true, false, true, &["wlan0"], &[]).contains("tcp dport 22 ") && !rules(true, false, true, &[], &[]).contains("dport 22 ") && !rules(true, false, false, &["wlan0"], &[]).contains("dport 22 "));
     }

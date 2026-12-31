@@ -1,0 +1,416 @@
+#!/usr/bin/python3 -I
+"""Notices crashes and reads how the laptop is doing, for Settings on this laptop and for BMC Hub.
+
+A report holds a program's name, what happened, function names, the version, when, and how often. Never file names,
+window titles, what a program printed, or its memory. The desktop reads it all over /run/bmcplus/health.sock and can
+switch sending off; the laptop's key with BMC+ is the one the "lost" service made.
+"""
+import hashlib, importlib.machinery, importlib.util, json, os, pathlib, re, signal, ssl, subprocess, sys, threading, time, urllib.request
+
+sys.dont_write_bytecode = True
+_near = pathlib.Path(__file__).resolve().parent / "lost"
+_loader = importlib.machinery.SourceFileLoader("lost", os.environ.get("BMC_LOST_FILE", str(_near)))
+lost = importlib.util.module_from_spec(importlib.util.spec_from_loader("lost", _loader))
+_loader.exec_module(lost)
+
+HOME = pathlib.Path("/var/lib/bmcplus/health")
+RUN = pathlib.Path("/run/bmcplus")
+LOOK, SEND = 300, 1800            # seconds between looks at the journal, and between sending health
+KEEP = 50                         # reports kept on the laptop
+CRASHED = "fc2e22bc6ee647b6b90729ab34a250b1"       # systemd's own marks for a crashed program and a failed service
+FAILED = "d9b373ed55a64feb8242e02dbe79a49c"
+FIELDS = "MESSAGE,MESSAGE_ID,UNIT,UNIT_RESULT,COREDUMP_COMM,COREDUMP_EXE,COREDUMP_SIGNAL_NAME,_TRANSPORT,_PID,_SYSTEMD_UNIT"
+
+
+# ---- the laptop's own numbers
+
+def text(path):
+    try:
+        return pathlib.Path(path).read_text().strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def number(path):
+    try:
+        return int(text(path))
+    except ValueError:
+        return None
+
+
+def tool(*cmd, seconds=20):
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=seconds, check=False)
+        return r.stdout.decode(errors="replace") if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+class Laptop:
+    """Reads the laptop. `root` lets tests use a made-up one."""
+
+    def __init__(self, root="/", home=HOME, tool=tool):
+        self.root, self.home, self.tool = pathlib.Path(root), home, tool
+        self.top = 0
+
+    def battery(self):
+        for b in sorted(self.root.glob("sys/class/power_supply/*")):
+            if text(b / "type") != "Battery" or text(b / "scope") == "Device" or text(b / "present") == "0":
+                continue
+            out = {"percent": number(b / "capacity"), "charging": text(b / "status") != "Discharging"}
+            for unit in ("energy", "charge"):
+                full, new = number(b / f"{unit}_full"), number(b / f"{unit}_full_design")
+                if full and new:
+                    out["health"] = min(100, round(100 * full / new))
+                    break
+            if cycles := number(b / "cycle_count"):       # many laptops always say 0
+                out["cycles"] = cycles
+            return out
+        return None
+
+    def disk(self):
+        """The name of the whole drive bmcOS saves on, such as mmcblk0."""
+        at = self.root / "sys/dev/block"
+        n = os.stat(self.home).st_dev
+        at = (at / f"{os.major(n)}:{os.minor(n)}").resolve()
+        for _ in range(4):                                 # through the encryption to the partition
+            under = sorted((at / "slaves").glob("*"))
+            if not under:
+                break
+            at = under[0].resolve()
+        if (at / "partition").exists():
+            at = at.parent
+        return at if (at / "queue").exists() and not at.name.startswith(("loop", "ram", "zram")) else None
+
+    def drive(self):
+        at = self.disk()
+        if not at:
+            return None
+        out = {"kind": "usb" if re.search(r"/usb\d", str(at)) else "nvme" if at.name.startswith("nvme") else "mmc" if at.name.startswith("mmc") else "disk"}
+        if out["kind"] == "mmc":
+            life = [int(x, 16) for x in re.findall(r"0x[0-9a-fA-F]+", text(at / "device/life_time"))]
+            if any(life):
+                out["used"] = min(max(life), 11) * 10      # the drive counts in tenths, 11 is past its end
+            if (end := text(at / "device/pre_eol_info")) and int(end, 16) >= 2:
+                out["failing"] = True
+            return out
+        return out | self.smart(at.name)
+
+    def smart(self, name):
+        def ask(path, *words):
+            try:
+                return json.loads(self.tool("busctl", "--system", "--json=short", *words[:1], "org.freedesktop.UDisks2", path, *words[1:]))["data"]
+            except (ValueError, KeyError, TypeError):
+                return None
+        bus = "org.freedesktop.UDisks2."
+        where = ask(f"/org/freedesktop/UDisks2/block_devices/{name}", "get-property", bus + "Block", "Drive")
+        if not isinstance(where, str) or len(where) < 2:
+            return {}
+        out = {}
+        if name.startswith("nvme"):
+            face = bus + "NVMe.Controller"
+            ask(where, "call", face, "SmartUpdate", "a{sv}", "0")
+            warned = ask(where, "get-property", face, "SmartCriticalWarning")
+            if isinstance(warned, list) and warned:
+                out["failing"] = True
+            more = ask(where, "call", face, "SmartGetAttributes", "a{sv}", "0")
+            used = (((more or [{}])[0] or {}).get("percent_used") or {}).get("data") if isinstance(more, list) else None
+            if isinstance(used, int):
+                out["used"] = used
+        else:
+            face = bus + "Drive.Ata"
+            if ask(where, "get-property", face, "SmartSupported") is not True:
+                return {}
+            ask(where, "call", face, "SmartUpdate", "a{sv}", "1", "nowakeup", "b", "true")
+            if ask(where, "get-property", face, "SmartFailing") is True:
+                out["failing"] = True
+            bad = ask(where, "get-property", face, "SmartNumBadSectors")
+            if isinstance(bad, int) and bad > 0:
+                out["bad"] = bad
+        return out
+
+    def space(self):
+        s = os.statvfs(self.home)
+        return {"total": s.f_blocks * s.f_frsize, "free": s.f_bavail * s.f_frsize}
+
+    def memory(self):
+        m = dict(re.findall(r"^(\w+):\s+(\d+)", text(self.root / "proc/meminfo"), re.M))
+        out = {"total": int(m.get("MemTotal", 0)) * 1024, "free": int(m.get("MemAvailable", 0)) * 1024}
+        if p := re.search(r"some .*avg300=([\d.]+)", text(self.root / "proc/pressure/memory")):
+            out["waits"] = round(float(p[1]))              # how much of the last 5 minutes programs waited for memory
+        return out
+
+    def heat(self):
+        now = 0
+        for h in self.root.glob("sys/class/hwmon/hwmon*"):
+            if text(h / "name") in ("coretemp", "k10temp"):
+                now = max(now, round((number(h / "temp1_input") or 0) / 1000))
+        if not 0 < now < 130:
+            return None
+        self.top = max(self.top, now)
+        return {"now": now, "top": self.top}               # the hottest since it was turned on
+
+    def safe(self):
+        out = {}
+        for name, unit in (("firewall", "firewall"), ("defender", "guard")):
+            state = self.tool("systemctl", "show", "--value", "-p", "ActiveState", f"bmcplus-{unit}.service").strip()
+            if state in ("active", "inactive", "failed"):  # one that is still starting is neither on nor off
+                out[name] = state == "active"
+        return out
+
+    def facts(self):
+        out = {}
+        for name in ("battery", "drive", "space", "memory", "heat", "safe"):
+            try:
+                if (v := getattr(self, name)()) is not None:
+                    out[name] = v
+            except (OSError, ValueError) as e:             # one part that can't be read doesn't hide the rest
+                lost.log(f"{name}: {type(e).__name__}")
+        return out
+
+
+# ---- from the journal to a report
+
+def plain(s, most):
+    """One line of ordinary characters."""
+    return re.sub(r"\s+", " ", re.sub(r"[^\x20-\x7e]", " ", str(s))).strip()[:most]
+
+
+def frames(message):
+    """The functions a program was in when it crashed: names only, no addresses and no folders."""
+    first = message.split("Stack trace of thread", 2)[1] if "Stack trace of thread" in message else ""
+    out = []
+    for fn, module, offset in re.findall(r"#\d+\s+0x[0-9a-f]+\s+(\S+) \(([^()\s]+)(?: \+ (0x[0-9a-f]+))?\)", first):
+        module = module.rsplit("/", 1)[-1]
+        out.append(plain(f"{fn} ({module})" if fn != "n/a" else f"{module} + {offset}", 120))
+    return out[:16]
+
+
+def traceback(lines):
+    """The same for one of our own services: which lines it was on and the kind of error, never its words."""
+    out, kind = [], ""
+    for line in lines:
+        if line.startswith("Traceback (most recent"):
+            out, kind = [], ""
+        elif m := re.match(r'\s+File "/usr/(?:[^"]*/)?([\w.-]+)", line (\d+), in ([\w<>.]+)', line):
+            out.append(f"{m[3]} ({m[1]}:{m[2]})")
+        elif m := re.match(r"((?:\w+\.)*\w*(?:Error|Exception|Expired|Interrupt))\b", line):
+            kind = m[1]
+    return out[-16:][::-1], kind
+
+
+KERNEL = [
+    ("memory", r"Out of memory: Killed process \d+ \(([^)]*)\)", "Memory ran out"),
+    ("drive", r"(?:I/O error, dev |critical medium error, dev )(\w+)", "Reading or writing failed"),
+    ("drive", r"EXT4-fs error \(device (\S+?)\)", "The file system found an error"),
+    ("system", r"GPU HANG", "The graphics stopped responding"),
+    ("system", r"soft lockup|hard LOCKUP|detected stalls on CPUs", "The processor was stuck"),
+    ("system", r"blocked for more than \d+ seconds", "Something waited too long"),
+    ("system", r"kernel BUG at|^BUG: |^Oops|^general protection fault", "The kernel had an error"),
+]
+
+
+def report(e, version, service=lambda unit: ([], "")):
+    """A journal line as a report, or None when it isn't one. Anyone on the laptop can write to the journal, so
+    only the parts that the journal itself vouches for (they start with _) decide where a line came from."""
+    message = e.get("MESSAGE")
+    message = message if isinstance(message, str) else ""
+    r = {"kind": "", "program": "", "what": "", "trace": ""}
+    if e.get("MESSAGE_ID") == CRASHED and str(e.get("_SYSTEMD_UNIT", "")).startswith("systemd-coredump@"):
+        name = str(e.get("COREDUMP_EXE") or e.get("COREDUMP_COMM") or "").removesuffix(" (deleted)").rsplit("/", 1)[-1]
+        r.update(kind="program", program=plain(name, 60), what=plain(e.get("COREDUMP_SIGNAL_NAME", ""), 20), trace="\n".join(frames(message)))
+    elif e.get("MESSAGE_ID") == FAILED and str(e.get("_PID")) == "1" and e.get("UNIT"):
+        unit, result = str(e["UNIT"]), str(e.get("UNIT_RESULT", ""))
+        if result in ("core-dump", "oom-kill") or not unit.endswith(".service") or unit.startswith(("systemd-coredump@", "run-")):
+            return None                                    # the crash itself is reported already
+        calls, error = service(unit) if unit.startswith("bmcplus-") else ([], "")
+        r.update(kind="service", program=plain(re.sub(r"@.*", "", unit.removesuffix(".service")), 60), what=plain(error or result, 60), trace="\n".join(calls))
+    elif e.get("_TRANSPORT") == "kernel":
+        for kind, words, what in KERNEL:
+            if m := re.search(words, message):
+                r.update(kind=kind, program=plain(m[1], 60) if m.groups() else "", what=what)
+                break
+    if not r["kind"]:
+        return None
+    r["version"] = version
+    same = [r["kind"], r["program"], r["what"], version, re.sub(r"0x[0-9a-f]+|:\d+\)", "", "\n".join(r["trace"].split("\n")[:6]))]
+    r["id"] = hashlib.sha256("\0".join(same).encode()).hexdigest()[:32]
+    r["at"] = int(e.get("__REALTIME_TIMESTAMP", 0)) // 1_000_000 or int(time.time())
+    return r
+
+
+# ---- the work
+
+class Health:
+    def __init__(self, home=HOME, run=RUN, api=lost.API, version="", laptop=None, tool=tool, boot=None, me=lost.HOME / "me.json"):
+        self.home, self.run, self.api, self.version, self.tool, self.me = home, run, api, version, tool, me
+        self.laptop = laptop or Laptop(home=home, tool=tool)
+        self.boot = boot or text("/proc/sys/kernel/random/boot_id")
+        self.lock = threading.RLock()                      # the desktop asks from another thread
+        self.now = threading.Event()
+        self.stop = False
+        self.sent_at = self.asked_at = 0
+        self.known = False
+        self.facts = {}
+        self.ask_ = urllib.request.build_opener(lost.Same, urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+        home.mkdir(mode=0o700, parents=True, exist_ok=True)
+        s = lost.load(home / "state.json")
+        self.reports = [r for r in s.get("reports", []) if isinstance(r, dict)]
+        self.on = {"reports": s.get("send_reports") is not False, "health": s.get("send_health") is not False}
+        self.cursor = s.get("cursor", "") if s.get("boot") == self.boot else ""
+        self.started()
+
+    def keep(self):
+        try:
+            lost.save(self.home / "state.json", {"boot": self.boot, "cursor": self.cursor, "send_reports": self.on["reports"], "send_health": self.on["health"], "reports": self.reports})
+        except OSError as e:
+            lost.log(f"state.json: {e.strerror}")
+
+    # -- a laptop that stopped without shutting down
+
+    def started(self):
+        was = lost.load(self.home / "running.json")
+        if was and was.get("boot") != self.boot and not was.get("low"):
+            self.add({"kind": "stop", "program": "", "what": "", "trace": "", "version": plain(was.get("version", ""), 20), "at": int(time.time()),
+                      "id": hashlib.sha256(f"stop\0{was.get('version', '')}".encode()).hexdigest()[:32]})
+            self.keep()
+        self.low = None
+        self.running()
+
+    def running(self):
+        """An empty battery is no crash, so the note says when it was nearly empty."""
+        b = self.facts.get("battery") or {}
+        low = not b.get("charging", True) and (b.get("percent") or 0) <= 5
+        if low != self.low:
+            self.low = low
+            try:
+                lost.save(self.home / "running.json", {"boot": self.boot, "version": self.version, "low": low})
+            except OSError as e:
+                lost.log(f"running.json: {e.strerror}")
+
+    def ended(self):
+        (self.home / "running.json").unlink(missing_ok=True)
+
+    # -- reports
+
+    def add(self, r):
+        """The same crash again only counts up. `sent` is the count BMC+ knows."""
+        with self.lock:
+            at = r.pop("at")
+            old = next((o for o in self.reports if o.get("id") == r["id"]), None)
+            if old:
+                self.reports.remove(old)
+                if at - old["last"] > 10:                  # one problem often writes several lines
+                    old["times"] += 1
+                old["last"] = max(at, old["last"])
+            else:
+                old = r | {"times": 1, "first": at, "last": at, "sent": 0}
+            if not self.on["reports"]:
+                old["sent"] = old["times"]                 # what happened while it was off is never sent later
+            self.reports = [old, *self.reports][:KEEP]
+
+    def service_calls(self, unit):
+        out = self.tool("journalctl", "-b", "-u", unit, "-n", "60", "-o", "cat", "--no-pager")
+        return traceback(out.splitlines())
+
+    def read_journal(self):
+        after = ["--after-cursor", self.cursor] if self.cursor else []
+        out = self.tool("journalctl", "-b", "-o", "json", "--all", "--no-pager", "--output-fields", FIELDS, *after,
+                        f"MESSAGE_ID={CRASHED}", "+", f"MESSAGE_ID={FAILED}", "_PID=1", "+", "_TRANSPORT=kernel")
+        found = False
+        for line in out.splitlines():
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            self.cursor = e.get("__CURSOR", self.cursor)
+            found = True
+            if r := report(e, self.version, self.service_calls):
+                self.add(r)
+        if found:
+            with self.lock:
+                self.keep()
+
+    # -- BMC+
+
+    def send(self):
+        """Health, and the reports BMC+ hasn't had. Nothing at all when both are switched off."""
+        me = lost.load(self.me)
+        with self.lock:
+            on = dict(self.on)
+            fresh = [dict(r) for r in self.reports if r["times"] > r.get("sent", 0)][:20] if on["reports"] else []
+        if not me.get("id") or not me.get("key") or not (fresh or on["health"]):
+            return
+        body = {"laptop": me["id"], "key": me["key"], "facts": self.facts if on["health"] else None,
+                "crashes": [{k: r.get(k) for k in ("id", "kind", "program", "what", "trace", "version", "times", "first", "last")} for r in fresh]}
+        q = urllib.request.Request(self.api + "/rest/v1/rpc/os_laptop_report", json.dumps(body).encode(), {"Content-Type": "application/json", "apikey": lost.APP_KEY})
+        try:
+            with self.ask_.open(q, timeout=20) as f:
+                a = json.loads(f.read(65536))
+        except (OSError, ValueError):
+            return                                         # offline: again at the next look
+        self.asked_at = time.time()
+        self.known = isinstance(a, dict) and a.get("known") is True
+        if not self.known:
+            return
+        self.sent_at = time.time()
+        with self.lock:
+            told = {r["id"]: r["times"] for r in fresh}
+            for r in self.reports:
+                r["sent"] = max(r.get("sent", 0), told.get(r["id"], 0))
+            if fresh:
+                self.keep()
+
+    # -- the desktop's questions
+
+    def answer(self, q):
+        do = q.get("do")
+        if do == "switch" and q.get("what") in self.on and isinstance(q.get("on"), bool):
+            with self.lock:
+                self.on[q["what"]] = q["on"]
+                if q["what"] == "reports" and not q["on"]:
+                    for r in self.reports:
+                        r["sent"] = r["times"]
+                self.keep()
+        elif do == "send":
+            self.now.set()
+        elif do != "now":
+            return {"problem": "?"}
+        with self.lock:
+            return {"facts": self.facts, "reports": [dict(r) for r in self.reports], "sends": dict(self.on), "known": self.known, "sent": int(self.sent_at)}
+
+    def look(self):
+        self.facts = self.laptop.facts()
+        self.running()
+        self.read_journal()
+        if self.now.is_set() or time.time() - self.asked_at >= SEND or (self.known and any(r["times"] > r.get("sent", 0) for r in self.reports)):
+            self.now.clear()
+            self.send()
+
+    def watch(self):
+        while not self.stop:
+            self.look()
+            self.now.wait(LOOK)
+
+
+def main():
+    v = re.search(r'VERSION_ID="?([\w.-]+)', text("/etc/os-release"))
+    HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
+    health = Health(version=v[1] if v else "")
+
+    def end(*_):
+        health.ended()
+        os._exit(0)
+    signal.signal(signal.SIGTERM, end)
+    path = RUN / "health.sock"
+    path.unlink(missing_ok=True)
+    with lost.Server(str(path), lost.Talk) as s:
+        os.chown(path, lost.FOUNDER, lost.FOUNDER)
+        s.lost = health                                    # Talk hands questions to whatever stands here
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        lost.ready()
+        health.watch()
+
+
+if __name__ == "__main__":
+    main()

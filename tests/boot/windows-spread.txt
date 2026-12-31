@@ -1,15 +1,20 @@
 # Installs and opens every program in tests/windows/spread.txt inside bmcOS itself. Takes most of an hour. Wants 8192 MB of memory.
+# The start menu waits. Third choice: a fresh start.
+wait 20
+key down
+key down
+key ret
 wait 60
-click 1049 955
+click 1049 953
 wait 8
 shot desktop
 key ctrl-alt-t
 wait 6
-type P=$(ls -d /run/media/*/PROGRAMS /media/*/PROGRAMS 2>/dev/null | head -1); echo "at $P"; cat /run/bmcplus/space; free -m
+type udisksctl mount -b /dev/disk/by-label/PROGRAMS; P=$(ls -d /run/media/*/PROGRAMS /media/*/PROGRAMS 2>/dev/null | head -1); echo "at $P"; cat /run/bmcplus/space; free -m
 key ret
 wait 3
 type TELL=10.0.2.2:8765 KEEP=0 bash $P/t/spread.sh $P /tmp/out
 wait 1
 shot start
 key ret
-listen 3600
+listen 5400

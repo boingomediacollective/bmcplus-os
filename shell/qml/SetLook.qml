@@ -6,8 +6,12 @@ Column {
     readonly property var hours: Array.from({ length: 24 }, (_, i) => ({ id: i, name: Qt.formatTime(new Date(2026, 0, 1, i), Shell.clock24 ? "HH:mm" : "h AP") }))
     readonly property var whole: [
         { name: "BMC+ Platinum", wall: "dark", look: "dark", highlight: "blue", iconStyle: "platinum", iconTile: "dark" },
-        { name: "Black tie", wall: "black", look: "dark", highlight: "platinum", iconStyle: "platinum", iconTile: "dark" },
-        { name: "Blue neon", wall: "mid", look: "dark", highlight: "sky", iconStyle: "blue", iconTile: "dark" },
+        { name: "Monolith", wall: "monolith", look: "dark", highlight: "platinum", iconStyle: "platinum", iconTile: "dark" },
+        { name: "Midnight silk", wall: "silk", look: "dark", highlight: "sky", iconStyle: "blue", iconTile: "dark" },
+        { name: "Black tie", wall: "eclipse", look: "dark", highlight: "platinum", iconStyle: "platinum", iconTile: "dark" },
+        { name: "Deep glass", wall: "deep", look: "dark", highlight: "blue", iconStyle: "blue", iconTile: "dark" },
+        { name: "Formation", wall: "formation", look: "dark", highlight: "blue", iconStyle: "platinum", iconTile: "dark" },
+        { name: "Pearl", wall: "pearl", look: "light", highlight: "blue", iconStyle: "blue", iconTile: "light" },
         { name: "Daylight", wall: "ice", look: "light", highlight: "blue", iconStyle: "line", iconTile: "light" }]
     function wear(w) { Shell.wall = w.wall; Shell.look = w.look; Shell.highlight = w.highlight; Pref.iconStyle = w.iconStyle; Pref.iconTile = w.iconTile }
     T { text: "Whole looks"; quiet: true; font.weight: Font.Medium; leftPadding: 2; bottomPadding: 8 }

@@ -92,7 +92,7 @@ Glass {
         return [{ name: open ? "Show" : "Open", icon: "up", go: () => Shell.open(d.id) },
             more && open ? { name: "New window", icon: "window", go: () => Shell.another(d.id) } : null,
             d.id === "recorder" ? null : { line: true },
-            Shell.docked.includes(d.id) ? { name: "Remove from the dock", icon: "close", go: () => Shell.undock(d.id) } : { name: "Keep in the dock", icon: "dock", go: () => Shell.dockIn(d.id) },
+            ...(Shell.here(d.id) ? Shell.appRows(d.id) : Shell.appRows(d.id).slice(1)),
             open ? { name: "Quit", icon: "power", go: () => Shell.quit(d.id) } : null]
     }
 

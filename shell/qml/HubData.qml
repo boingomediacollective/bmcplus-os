@@ -23,6 +23,9 @@ QtObject {
     property var accounts: null        // read when the Accounts page opens
     property var laptops: null         // the founders' own bmcOS laptops; null until BMC+ has answered
     property string laptopsProblem
+    property var health: null          // what each laptop last said about itself; null until BMC+ has answered
+    property var crashes: null
+    property string healthProblem
     property var banner: null          // an unpublished change to the banner; null when there is none
     property var log: []
     property var totals: ({ accounts: 0, watched_this_week: 0 })
@@ -66,7 +69,7 @@ QtObject {
         }
     }
     function clear() {
-        series = []; episodes = []; streams = []; premieres = []; scripts = []; places = []; videos = null; binned = []; watched = []; daily = []; log = []; studios = []; rows = []; news = []; accounts = null; laptops = null; banner = null
+        series = []; episodes = []; streams = []; premieres = []; scripts = []; places = []; videos = null; binned = []; watched = []; daily = []; log = []; studios = []; rows = []; news = []; accounts = null; laptops = null; health = null; crashes = null; banner = null
         links = ({}); linked = 0; plans = ({}); streamKey = ""; ready = false; asking = false; problem = ""; waiting = 0
     }
 
@@ -81,7 +84,7 @@ QtObject {
     property int waiting: 0
     function load() {
         if (!Session.signedIn || waiting > 0) return
-        asking = true; now = Date.now(); loadLaptops()
+        asking = true; now = Date.now(); loadLaptops(); loadHealth()
         let bad = ""
         const parts = [
             ["rest/v1/series?select=*&order=sort_order,created_at", v => series = v], ["rest/v1/episodes?select=*&order=number", v => episodes = v],
@@ -112,6 +115,15 @@ QtObject {
     // On its own, so trouble here never gets in the way of the site's pages.
     function loadLaptops() {
         ask("GET", "rest/v1/os_laptops?select=id,name,model,kind,version,last_seen,state,message,ordered_at,did,did_at&order=joined_at", null, (bad, v) => { laptopsProblem = bad; if (!bad) { laptops = v; now = Date.now() } })
+    }
+    // On its own too: the laptops can still be locked when their health can't be read.
+    function loadHealth() {
+        const said = bad => healthProblem = !bad ? "" : /schema cache|does not exist/.test(bad) ? "Health and crash reports aren’t turned on in BMC+ yet." : "Health and crash reports can’t be shown right now. " + bad
+        ask("GET", "rest/v1/os_health?select=laptop,at,facts", null, (bad, v) => {
+            said(bad); if (bad) return
+            health = v
+            ask("GET", "rest/v1/os_crashes?select=laptop,id,kind,program,what,trace,version,times,last_at,done_at&order=last_at.desc&limit=400", null, (oops, c) => { said(oops); if (!oops && JSON.stringify(c) !== JSON.stringify(crashes)) crashes = c })
+        })
     }
     function studio(id) { return id === "bmc" || !id ? "BMC+" : studios.find(s => s.id === id)?.name ?? "" }
     function loadStreams() { ask("GET", "rest/v1/streams?select=*&order=starts_at.desc.nullsfirst&limit=60", null, (bad, v) => { if (!bad) { streams = v; now = Date.now() } }) }

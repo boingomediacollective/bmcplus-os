@@ -22,7 +22,7 @@ bmcOS is the operating system of Boingo Media Collective, made for its two found
 | BMC+ sign-in | Built. Tested against a pretend BMC+, not the live one yet | same |
 | USB maker for Mac | Works. Tested on a virtual disk | `claude/project-thread-63mami` |
 | Windows programs (EXE) | In progress. Photoshop 2023 is the first target and hasn't been proven | `claude/windows-programs` |
-| Shared drive | In progress | `claude/project-thread-759moe` |
+| Shared drive | Built. Tested on real Windows and over the internet with pretend accounts, not on the home PC yet | `claude/project-thread-759moe` |
 | BMC Hub | In progress | `claude/project-thread-9zumhk` |
 | BMC+ Toolbox | In progress | `claude/project-thread-llfgmj` |
 | Installing over Windows | Written, not tested | `claude/project-thread-jvwxo8` |
@@ -42,8 +42,8 @@ You need a Mac, one USB stick that can be erased, and a laptop to start from it.
 1. Download `BMC-USB-Maker-0.1.0.dmg` from [the USB maker release](https://github.com/boingomediacollective/bmcplus-os/releases/tag/usb-maker-preview). You have to be signed in to GitHub. bmcOS is already inside.
 2. Open the app. macOS blocks it the first time, because it has no Apple developer signature. Go to System Settings, Privacy & Security, and click **Open Anyway**.
 3. Pick your stick and let the app write it. **Everything on that stick is erased.** The app reads it back at the end to check it.
-4. In Windows on the laptop, plug in the stick and the charger. Open the Start menu, click the power button, then hold **Shift** and click **Restart**.
-5. Choose **Use a device**, then pick the USB stick. (F7 doesn't work on Malakai's Gateway.)
+4. In Windows on the laptop, plug in the stick and the charger. Open **Settings, Update & Security, Recovery**, and under Advanced startup click **Restart now**.
+5. Choose **Use a device**, then pick the USB stick. Malakai started bmcOS on the Gateway this way on December 30, 2026. (F7 doesn't work there.)
 6. Choose **Look around without signing in**, or set the laptop up. In the look-around mode the PIN is `1234`.
 
 To get back to Windows, shut down, pull the stick out and turn the laptop on.
@@ -71,7 +71,7 @@ In 0.1.0, sign-in uses a test account that is shown on the screen.
 - **Top bar:** BMC+ menu, search, power modes, notifications, Wi-Fi, sound, battery and clock.
 - **Dock:** choose the apps, the size, and the bottom or left side. Drop a file or folder on it to keep it there (new since 0.1.0).
 - **Widgets:** performance, exports, calendar, clock and notes. Drag them where you want them.
-- **Five backgrounds:** Sapphire, Platinum, Black tie, Blue neon and Ice, in dark or light, with a choice of highlight color.
+- **Nine backgrounds:** Sapphire, Platinum, Monolith, Silk, Eclipse, Deep glass, Formation, Pearl and Ice, plus your own pictures, in dark or light, with a choice of highlight color.
 - **Search:** apps, settings, files and actions like Lock or Shut down.
 - **Notifications:** pop-ups on the right, a list of recent ones, and Do not disturb.
 
@@ -84,7 +84,8 @@ In 0.1.0, sign-in uses a test account that is shown on the screen.
 | Brave | The web browser, with its rewards, wallet, VPN, news and AI chat turned off |
 | Text Editor, Photos, Player, Calculator, Terminal | Small everyday apps |
 | Recorder | Screenshots and screen recording, with the microphone on its own track. See the known problem above |
-| BMC Hub, BMC+ Toolbox, BMC Shared, OBS, Photoshop | Icons only for now. Opening one says what it will do |
+| BMC Shared | The shared drive, inside Files. It needs BMC+ Share running on the home PC (`drive/`) |
+| BMC Hub, BMC+ Toolbox, OBS, Photoshop | Icons only for now. Opening one says what it will do |
 | DaVinci Resolve | Waits for a stronger laptop |
 
 ![Files, with a folder being kept in the dock](docs/pictures/files.jpg)
@@ -159,6 +160,7 @@ On the touchpad, swipe three fingers up for all windows, down for the desktop, a
 | AI | No AI assistant. The planned defender uses a small model that runs on the laptop |
 | Shared drive | One folder on a drive at home. Nothing outside it can be reached |
 | Lost laptop | Planned: encrypt, lock and erase, with a second confirmation before erasing |
+| Crash reports | Sent to the founders, shown in BMC Hub with each laptop's health. Never file names or what was on screen. Each laptop can switch it off |
 | Updates | Planned: one laptop first, then the other. Never a restart by itself |
 
 The [bmcOS plan](https://claude.ai/artifact/9dxdqQ7WmqN24upF4vQ595) has all the answers and the reasons. It belongs to Malakai's Claude account, so ask for access if it doesn't open.

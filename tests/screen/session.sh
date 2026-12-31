@@ -25,7 +25,10 @@ python3 -c 'import os, socketserver
 class H(socketserver.StreamRequestHandler):
     def handle(self): self.rfile.readline(); self.wfile.write(b"{\"id\":\"me\",\"print\":\"\",\"known\":true,\"kind\":\"laptop\"}\n")
 socketserver.ThreadingUnixStreamServer(os.environ["BMC_LOST_DIR"] + "/lost.sock", H).serve_forever()' & P3=$!
-trap "kill $P1 $P2 $P3" EXIT
+# The real health service, reading this computer. HEALTH=0 leaves it out.
+export BMC_HEALTH_SOCKET=$XDG_RUNTIME_DIR/health/health.sock; mkdir "$XDG_RUNTIME_DIR/health"
+[ "${HEALTH:-1}" = 0 ] || python3 -B "$HERE/pretend-health.py" "$XDG_RUNTIME_DIR/health" 2>/dev/null & P4=$!
+trap "kill $P1 $P2 $P3 $P4" EXIT
 # READY=1 skips setup: PIN 1234, signed in to BMC+ as Sam.
 if [ "${READY:-}" = 1 ]; then
   mkdir -p "$HOME/.local/share/bmc"

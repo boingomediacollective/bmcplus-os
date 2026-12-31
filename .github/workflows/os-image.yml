@@ -16,7 +16,7 @@ permissions:
 jobs:
   image:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 150
     permissions:
       contents: write
       actions: read
@@ -53,7 +53,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", TOUR: "${{ inputs.tour }}" }
         run: |
           case $TOUR in ''|tour.txt) NAME=pictures-${GITHUB_REF_NAME##*/}.zip ;; *) NAME=pictures-${GITHUB_REF_NAME##*/}-$(basename "$TOUR" .txt).zip ;; esac
-          (cd shots && zip -q "../$NAME" *.png *.txt) || true
+          (cd shots && zip -q "../$NAME" ./*.png ./*.txt) || true
           gh release view test-pictures >/dev/null 2>&1 || gh release create test-pictures --draft --title "Test pictures" --notes "Screens from the last start in a virtual laptop. Not a version of bmcOS."
           gh release upload test-pictures "$NAME" --clobber
       - name: Share it

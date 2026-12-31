@@ -5,8 +5,10 @@ New-Item -Force -ItemType Directory $Out | Out-Null
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type 'using System; using System.Runtime.InteropServices; public class W { [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string n); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr a, IntPtr b); }'
 function Shot($n) { $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $i.Save("$Out\$n.png") }
+# Waits for the program itself, not for what it starts.
+function Run($e, $a) { $p = if ($a) { Start-Process $e $a -PassThru } else { Start-Process $e -PassThru }; if (!$p.WaitForExit(40000)) { Shot "stuck"; throw "$e $a is stuck" } }
 $place = "$env:LOCALAPPDATA\Programs\BMC+ Share\BMC+ Share.exe"; $set = "$env:LOCALAPPDATA\BMC+ Share"
-& $Exe --yes | Out-Null; Start-Sleep 12; Shot "1-first"
+Run $Exe "--yes"; Start-Sleep 12; Shot "1-first"
 if (!(Test-Path $place)) { throw "not installed" }
 if (!(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\BMC+ Share.lnk")) { throw "no Start menu entry" }
 if (!(Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run)."BMC+ Share") { throw "doesn't start with Windows" }
@@ -18,11 +20,11 @@ $s = Get-Content "$set\share.json" | ConvertFrom-Json; "shared: $($s.saved.place
 [W]::PostMessage($h, 16, 0, 0) | Out-Null; Start-Sleep 2
 if ([W]::IsWindowVisible($h)) { throw "closing should hide it" }
 if (!(Get-Process "BMC+ Share")) { throw "closing should keep sharing" }
-& $place | Out-Null; Start-Sleep 2; if (![W]::IsWindowVisible($h)) { throw "opening again should show it" }
+Run $place; Start-Sleep 2; if (![W]::IsWindowVisible($h)) { throw "opening again should show it" }
 Shot "3-again"
 Get-Process "BMC+ Share" | Format-Table Id, Name, WorkingSet64
 Get-Content "$set\log.txt"
-& $place --uninstall --yes | Out-Null; Start-Sleep 5
+Run $place "--uninstall --yes"; Start-Sleep 5
 if (Test-Path $place) { throw "still there" }
 if (Get-Process "BMC+ Share" -ErrorAction SilentlyContinue) { throw "still running" }
 if ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run)."BMC+ Share") { throw "still starts with Windows" }

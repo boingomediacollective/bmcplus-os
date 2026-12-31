@@ -103,6 +103,7 @@ fn link(exe: &Path) -> Result<()> {
 pub fn uninstall() -> Result<()> {
     let _ = platform::at_start(Some(false));
     let _ = fs::remove_file(shortcut()?);
+    bmc_sandbox::forget();
     // SAFETY: a constant name.
     unsafe {
         let _ = RegDeleteKeyW(HKEY_CURRENT_USER, REMOVE);
@@ -111,7 +112,7 @@ pub fn uninstall() -> Result<()> {
         Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e.into()),
         _ => {}
     }
-    // A running program can't delete itself; it can step aside, and Windows clears that at the next start.
+    // A running program can't delete itself; it steps aside into the temporary files, which Windows clears now and then.
     let me = place()?;
     let old = std::env::temp_dir().join(format!("bmc-share-old-{}.exe", std::process::id()));
     if fs::rename(&me, &old).is_ok() {

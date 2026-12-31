@@ -1,7 +1,7 @@
 # Settings on the real thing: the parts behind it, every page, and changes that must really happen.
 film start 95 5
 shot intro
-click 1085 988
+click 1049 953
 wait 8
 shot desktop
 key ctrl-alt-t

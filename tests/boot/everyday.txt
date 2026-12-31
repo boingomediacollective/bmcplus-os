@@ -1,8 +1,15 @@
 # The everyday apps on the real system: a pretend camera, a second USB stick to erase, the alarm that wakes the laptop.
 words modules_load=vivid
-wait 55
-click 1085 988
+# The start menu waits. Third choice: a fresh start, so the tour never depends on what is saved.
+wait 20
+key down
+key down
+key ret
+wait 50
+shot intro
+click 1049 953
 wait 6
+shot desktop
 key meta-s
 wait 2
 type camera
@@ -33,6 +40,15 @@ wait 2
 key ret
 wait 3
 shot disks
+click 847 467
+wait 2
+type TEST
+shot disks-erase
+click 1110 743
+wait 10
+shot disks-erased
+key ctrl-w
+wait 1
 key meta-s
 wait 2
 type clock
@@ -40,6 +56,22 @@ wait 2
 key ret
 wait 3
 shot clock
+click 895 313
+wait 1
+click 810 532
+wait 1
+shot clock-timers
+click 1068 585
+wait 2
+key meta-l
+wait 63
+shot lock-rings
+wait 5
+type 1234
+wait 4
+shot back
+key ctrl-w
+wait 1
 key meta-s
 wait 2
 type task manager

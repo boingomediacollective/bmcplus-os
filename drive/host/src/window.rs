@@ -122,9 +122,11 @@ fn start(args: &[String]) -> Result<()> {
     crate::clock(send.clone());
 
     let icon = include_bytes!("../ui/tray.rgba").to_vec();
+    // Small screens: leave room for the taskbar.
+    let tall = events.primary_monitor().map_or(760.0, |m| (m.size().to_logical::<f64>(m.scale_factor()).height - 90.0).clamp(480.0, 760.0));
     let window = WindowBuilder::new()
         .with_title("BMC+ Share")
-        .with_inner_size(LogicalSize::new(460.0, 760.0))
+        .with_inner_size(LogicalSize::new(460.0, tall))
         .with_min_inner_size(LogicalSize::new(400.0, 480.0))
         .with_theme(Some(Theme::Dark))
         .with_window_icon(Some(Icon::from_rgba(icon.clone(), 32, 32)?))

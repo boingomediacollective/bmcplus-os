@@ -108,6 +108,7 @@ jobs:
         if: steps.kept.outputs.cache-hit != 'true'
         with: { path: "~/.cargo/registry\ndrive/target", key: "app-${{ hashFiles('drive/Cargo.lock') }}" }
       - name: Install it, look at it, remove it
+        timeout-minutes: 5
         shell: pwsh
         run: |
           . tests/windows/disks.ps1
