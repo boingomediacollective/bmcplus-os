@@ -21,18 +21,17 @@ type clear; echo 'echo runs' > ~/ok.sh; chmod +x ~/ok.sh; time bash -c ~/ok.sh; 
 key ret
 wait 9
 shot still-works
-type clear; dbus-send --session --dest=tv.bmcplus.Shell /Shell tv.bmcplus.Shell.trigger string:settings/security
+type clear; bwrap --dev-bind / / --unshare-net -- curl -sIm 5 https://github.com; echo no internet: $?; dbus-send --session --print-reply --dest=tv.bmcplus.Shell /Shell tv.bmcplus.Shell.trigger string:settings/security
 key ret
-wait 5
+wait 9
 shot page
+move 1300 800
 scroll 12
 wait 2
 shot page-below
-key ctrl-alt-t
-wait 4
+key alt-f4
+wait 2
 type clear; mkdir -p ~/Pictures/Trip; for i in $(seq 60); do head -c 20000 /dev/urandom > ~/Pictures/Trip/$i.jpg.locked; sleep .1; done; echo not stopped
 key ret
-wait 5
+wait 10
 shot scrambling
-wait 5
-shot scrambling-held
